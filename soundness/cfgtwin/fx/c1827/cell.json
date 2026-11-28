@@ -3,7 +3,7 @@
  "deps": [],
  "id": "c1827",
  "lib": false,
- "note": "R1827: a raw identifier as a macro name, at the call and at the definition",
+ "note": "R1827: a raw identifier as a macro name, at the call and at the definition; Fable block 1: keyword-raw names (item level, nested in a template, `r#try`) stay raw",
  "probes": [
   {
    "kind": "e",
@@ -24,6 +24,22 @@
   {
    "kind": "e",
    "name": "r1827c_e"
+  },
+  {
+   "kind": "e",
+   "name": "r1827kw_top_e"
+  },
+  {
+   "kind": "e",
+   "name": "r1827kw_async_e"
+  },
+  {
+   "kind": "e",
+   "name": "r1827kw_try_e"
+  },
+  {
+   "kind": "e",
+   "name": "r1827kw_nested_e"
   }
  ]
 }

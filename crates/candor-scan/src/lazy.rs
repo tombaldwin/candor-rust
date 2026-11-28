@@ -20,6 +20,10 @@ pub(crate) const LAZY_UNIT_PREFIX: &str = "<lazy>";
 /// inflated the coverage ledger's call counts, which the envelope test caught.
 pub(crate) const DROP_MARKER: &str = "<drop>";
 
+/// SOUNDNESS R1701 — `cr::<await>::Type`: a `.await` on a value of the dependency type `Type`. Same containment as `DROP_MARKER`:
+/// joined against the chained report's `Type::into_future` and `Type::poll` rows only, never resolved locally or classified.
+pub(crate) const AWAIT_MARKER: &str = "<await>";
+
 /// `Type::<construct>` — a LOCAL construction of a type whose `Drop` is effectful (or that transitively
 /// owns one through a field), emitted by `CallCollector::note_construction` at the construction
 /// EXPRESSION and consumed only by scan.rs's drop-glue block. Same containment as the markers above:

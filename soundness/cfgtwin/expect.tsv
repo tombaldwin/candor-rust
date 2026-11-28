@@ -222,6 +222,10 @@ c1827	r1827_q	none	-	-	-	U0F0	U0F0	U0F0
 c1827	r1827b_e	Fs	-	-	E	U0F0	U0F0	U0F1
 c1827	r1827b_q	none	-	-	-	U0F0	U0F0	U0F0
 c1827	r1827c_e	Fs	E	E	E	U0F1	U0F1	U0F1
+c1827	r1827kw_async_e	Fs	E	E	E	U0F1	U0F1	U0F1
+c1827	r1827kw_nested_e	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1
+c1827	r1827kw_top_e	Fs	E	E	E	U0F1	U0F1	U0F1
+c1827	r1827kw_try_e	Fs	E	E	E	U0F1	U0F1	U0F1
 d10v1	d10v1_e	Fs	-	E	E	U0F0	U0F1	U0F1
 d10v1	d10v1_q	none	-	-	-	U0F0	U0F0	U0F0
 d10v2	d10v2_e	Fs	-	E	E	U0F0	U0F1	U0F1
@@ -516,6 +520,14 @@ f3	f3_q	none	-	-	-	U0F0	U0F0	U0F0
 f4	f4_e	Fs	E	E	E	U0F1	U0F1	U0F1
 f4	f4_q	none	-	-	-	U0F0	U0F0	U0F0
 f5	f5_e	Fs	E	E	E	U0F1	U0F1	U0F1
+fh3aw	fh3aw_bound_e	Fs	[]	[]	E	U0F0	U0F0	U0F1
+fh3aw	fh3aw_bound_e@chained	Fs	[]	[]	E	U0F0	U0F0	U0F1
+fh3aw	fh3aw_dep_ready_q	none	-	-	[]	U0F0	U0F0	U0F0
+fh3aw	fh3aw_dep_ready_q@chained	none	-	-	-	U0F0	U0F0	U0F0
+fh3aw	fh3aw_dep_socket_q	none	[]	[]	[]	U0F0	U0F0	U0F0
+fh3aw	fh3aw_dep_socket_q@chained	none	-	-	-	U0F0	U0F0	U0F0
+fh3aw	fh3aw_local_ready_e	Fs	E	E	E	U0F1	U0F1	U0F1
+fh3aw	fh3aw_local_ready_e@chained	Fs	E	E	E	U0F1	U0F1	U0F1
 fh3b	fh3b_await_e	Fs	[]	[]	E	U0F0	U0F0	U0F1
 fh3b	fh3b_await_q	none	[]	[]	[]	U0F0	U0F0	U0F0
 fh3b	fh3b_gparam_e	Fs	-	-	U	U0F0	U0F0	U1F0

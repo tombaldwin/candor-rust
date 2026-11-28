@@ -5555,6 +5555,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     // invent an edge from a name no source text spells.
                     if alt.contains(LAZY_UNIT_PREFIX)
                         || alt.contains(DROP_MARKER)
+                        || alt.contains(AWAIT_MARKER)
                         || alt.contains(CONSTRUCT_MARKER)
                         || alt.contains(UNTYPED_RECV_MARKER)
                         || alt.contains(CHAIN_GUESS_MARKER)
@@ -5881,6 +5882,26 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 if deps.contains(cr) {
                     *dep_seen.entry(cr.to_string()).or_insert(0) += 1;
                     blind_direct.entry(f.qual.clone()).or_default().insert(cr.to_string());
+                }
+                continue;
+            }
+            if let Some(ty) = c.path.strip_prefix(&format!("{cr}::{AWAIT_MARKER}::")) {
+                // unchained, the κ ledger names the dependency the awaited value's `into_future`/`poll` belong to, as for any call into it
+                if deps.contains(cr) && !deps_idx.crates.contains(cr_real) {
+                    *dep_seen.entry(cr.to_string()).or_insert(0) += 1;
+                    blind_direct.entry(f.qual.clone()).or_default().insert(cr.to_string());
+                }
+                if deps_idx.crates.contains(cr_real) {
+                    for m in ["into_future", "poll"] {
+                        if let Some(de) = deps_idx.by_key.get(&format!("{cr_real}#{ty}::{m}")) {
+                            apply_dep_fn(de, &f.qual, DepSink {
+                                direct: &mut direct, hosts: &mut hosts, cmds: &mut cmds, paths: &mut paths,
+                                tables: &mut tables, incomplete: &mut incomplete, unknown_why: &mut unknown_why,
+                                blind_direct: &mut blind_direct, dep_invisible: &mut dep_invisible,
+                                unknown_via_dep: &mut unknown_via_dep,
+                            });
+                        }
+                    }
                 }
                 continue;
             }

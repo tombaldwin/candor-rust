@@ -6638,6 +6638,15 @@ pub(crate) fn is_receiver_only_adapter(method: &str) -> bool {
 /// definition and read ABSENT over the expansion's effect (EXECUTED). The `r#` of a macro-name position (an identifier followed by
 /// `!`, or the name after `macro_rules!`) is blanked to two spaces, which keeps every byte offset, line and column; a raw string
 /// (`r#"..`) is not an identifier and is untouched.
+/// Every Rust keyword, strict, reserved and edition-dependent (`async`, `await`, `dyn`, `try`, `gen`): an identifier spelled `r#<kw>`.
+fn is_rust_keyword(s: &str) -> bool {
+    matches!(s, "as" | "break" | "const" | "continue" | "crate" | "else" | "enum" | "extern" | "false" | "fn" | "for" | "if" | "impl"
+        | "in" | "let" | "loop" | "match" | "mod" | "move" | "mut" | "pub" | "ref" | "return" | "self" | "Self" | "static" | "struct"
+        | "super" | "trait" | "true" | "type" | "unsafe" | "use" | "where" | "while" | "async" | "await" | "dyn" | "abstract"
+        | "become" | "box" | "do" | "final" | "macro" | "override" | "priv" | "typeof" | "unsized" | "virtual" | "yield" | "try"
+        | "gen" | "union" | "macro_rules" | "raw" | "safe")
+}
+
 fn unraw_macro_names(text: &str) -> std::borrow::Cow<'_, str> {
     if !text.contains("r#") {
         return std::borrow::Cow::Borrowed(text);
@@ -6659,7 +6668,10 @@ fn unraw_macro_names(text: &str) -> std::borrow::Cow<'_, str> {
             }
             let bang = k < b.len() && b[k] == b'!' && !(k + 1 < b.len() && b[k + 1] == b'=');
             let before = text[..i].trim_end();
-            if bang || before.ends_with("macro_rules!") {
+            // A name that is raw BECAUSE it is a keyword (`r#yield`, `r#async`, `r#try`) stays raw: unblanked it no longer parses
+            // as a macro name (Fable merge review, block 1: the file went unanalyzed), and it cannot mismatch, because a keyword
+            // macro name must be spelled raw at every site.
+            if (bang || before.ends_with("macro_rules!")) && !is_rust_keyword(&text[i + 2..j]) {
                 out[i] = b' ';
                 out[i + 1] = b' ';
                 changed = true;

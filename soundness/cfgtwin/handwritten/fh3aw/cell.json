@@ -1,0 +1,30 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_fh3aw",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_fh3aw"
+ ],
+ "id": "fh3aw",
+ "lib": false,
+ "note": "Fable merge review block 2: a dependency owner (`fxdep_fh3aw::Socket`, `::Ready`) sharing a leaf with a LOCAL future-returning trait and a local future must not take the local `poll`; the local controls charge",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "fh3aw_bound_e"
+  },
+  {
+   "kind": "e",
+   "name": "fh3aw_local_ready_e"
+  },
+  {
+   "kind": "q",
+   "name": "fh3aw_dep_socket_q"
+  },
+  {
+   "kind": "q",
+   "name": "fh3aw_dep_ready_q"
+  }
+ ]
+}

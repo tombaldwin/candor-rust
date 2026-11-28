@@ -3,3 +3,7 @@ r1827_q
 r1827b_e
 r1827b_q
 r1827c_e
+r1827kw_top_e
+r1827kw_async_e
+r1827kw_try_e
+r1827kw_nested_e

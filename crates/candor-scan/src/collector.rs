@@ -8669,7 +8669,14 @@ impl<'a> CallCollector<'a> {
                 continue;
             }
             let head = &c.path[..c.path.len() - m.len() - 2];
-            let head = head.strip_prefix("crate::").unwrap_or(head);
+            // ONLY a crate-anchored owner (`crate::Sock`) or a bare one that is no dependency's: a dependency-headed callee
+            // (`adep::Socket::flush`) is the dependency's, and its leaf names a LOCAL declaration only by coincidence (Fable
+            // merge review, block 2: a local `trait Socket`'s `Flush::poll` was charged to `adep::Socket::flush().await`).
+            let head = match head.strip_prefix("crate::") {
+                Some(h) => h,
+                None if !head.contains("::") && !self.is_dependency_type(head) => head,
+                None => continue,
+            };
             let owner = head.rsplit("::").next().unwrap_or(head).to_string();
             // a TWIN owner leaf's declared return is leaf-keyed and may be the other twin's (R1719's reqwest 0.11 measurement)
             let twin = self.assign_drop.twin_leaves.is_none_or(|t| t.contains(&owner)) || self.ambiguous_type_leaves.contains(&format!("{owner}\u{1f}*"));
@@ -15907,17 +15914,20 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
         }
         // SOUNDNESS R1701 — `.await` on a value of a DEPENDENCY type (`async fn hold(a: mg::Aggregate) { a.await }`): the await runs
         // `IntoFuture::into_future` and then `Future::poll` on it, both the dependency's impls, and nothing named either: ABSENT
-        // chained over the dependency's `into_future` write (EXECUTED; ra's arm is silent too, there being no call site). The
-        // two members are formed as typed calls on the dependency type, so the chained join (or, unchained, the κ ledger)
-        // answers them; a future whose `into_future` is std's blanket identity misses the join and reads as before.
+        // chained over the dependency's `into_future` write (EXECUTED; ra's arm is silent too, there being no call site). A chained
+        // report that publishes the type's `into_future` / `poll` answers them; a future whose `into_future` is std's blanket
+        // identity publishes nothing and reads as before.
         if let Some(t) = self.resolve_recv_type(b).filter(|t| self.is_dependency_type(t) && !t.contains('<') && !t.contains(crate::decls::ALIAS_ALT_SEP)) {
             if candor_report::env::trace("CANDOR_FH3_INSTR") {
                 eprintln!("R1701AWAIT\t{}\t{t}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
             }
-            for m in ["into_future", "poll"] {
-                self.calls.push(Call { sp: None, assoc_via: None, cside: None, prov: None, exact_ty: None, recv_form: 0, dot: true, argc: 0, entropy_arg: false,
-                    path: format!("{t}::{m}"), leaf: m.to_string(), str_arg: None, path_lits_partial: false, path_lit2: None,
-                    typed: true, method: true, is_macro: false });
+            // A JOIN-ONLY marker (`cr::<await>::Type`, like the drop marker): answered by the chained report's `Type::into_future` /
+            // `Type::poll` rows and nothing else, never by a crate-local declaration of the same leaf (Fable merge review, block 2:
+            // typed `adep::Ready::poll` was bound to a local `Ready::poll`).
+            if let Some((cr, rest)) = t.split_once("::") {
+                self.calls.push(Call { sp: None, assoc_via: None, cside: None, prov: None, exact_ty: None, recv_form: 0, dot: false, argc: 0, entropy_arg: false,
+                    path: format!("{cr}::{AWAIT_MARKER}::{rest}"), leaf: "poll".to_string(), str_arg: None, path_lits_partial: false, path_lit2: None,
+                    typed: false, method: false, is_macro: false });
             }
         }
         let c0 = self.calls.len();

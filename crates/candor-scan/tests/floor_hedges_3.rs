@@ -199,3 +199,22 @@ fn r1827_a_raw_identifier_macro_name_expands() {
     assert!(has(&r, "r1827_e", "Fs") && has(&r, "r1827b_e", "Fs") && has(&r, "r1827c_e", "Fs"), "{r:?}");
     assert!(pure(&r, "r1827_q") && pure(&r, "r1827b_q"), "{r:?}");
 }
+
+#[test]
+fn round2_a_keyword_raw_macro_name_stays_raw_and_still_expands() {
+    // Fable merge review block 1: `r#yield` / `r#async` / `r#try` blanked to bare keywords stopped parsing (item level: the file went unanalyzed)
+    let (r, _) = scan("c1827", None);
+    for p in ["r1827kw_top_e", "r1827kw_async_e", "r1827kw_try_e", "r1827kw_nested_e"] {
+        assert!(has(&r, p, "Fs"), "{p}: {r:?}");
+    }
+}
+
+#[test]
+fn round2_a_dependency_owner_sharing_a_local_leaf_takes_no_local_poll() {
+    // Fable merge review block 2: `dep::Socket::flush().await` and `dep::Ready.await` beside a local `trait Socket` / `Flush` / `Ready`
+    let (s, c) = scan("fh3aw", Some("fxdep_fh3aw"));
+    for r in [&s, &c] {
+        assert!(has(r, "fh3aw_bound_e", "Fs") && has(r, "fh3aw_local_ready_e", "Fs"), "local controls: {r:?}");
+        assert!(!has(r, "fh3aw_dep_socket_q", "Fs") && !has(r, "fh3aw_dep_ready_q", "Fs"), "dependency owners are not charged: {r:?}");
+    }
+}
