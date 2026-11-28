@@ -4733,6 +4733,40 @@ fn meta_hides(m: &syn::Meta) -> bool {
     }
     path_hides(p)
 }
+/// SOUNDNESS R2063 — the first ATTRIBUTE MACRO among `attrs` (a non-builtin path, or one inside `cfg_attr`), as written, for the
+/// per-unit disclosure of a body the macro may rewrite. A `derive` is not an attribute macro here (it adds items, it does not
+/// rewrite the decorated one).
+pub(crate) fn attr_macro_path(attrs: &[syn::Attribute]) -> Option<String> {
+    fn of(m: &syn::Meta) -> Option<String> {
+        let p = m.path();
+        if p.is_ident("derive") {
+            return None;
+        }
+        if p.is_ident("cfg_attr") {
+            let syn::Meta::List(l) = m else { return None };
+            let metas = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated).ok()?;
+            return metas.iter().skip(1).find_map(of);
+        }
+        // a TOOL attribute namespace (`#[diagnostic::on_unimplemented]`, `#[rustfmt::skip]`, `#[clippy::..]`) is no macro
+        let first = p.segments.first().map(|s| s.ident.to_string()).unwrap_or_default();
+        if matches!(first.as_str(), "diagnostic" | "rustfmt" | "clippy" | "rustversion" | "rust_analyzer" | "miri" | "rustdoc") {
+            return None;
+        }
+        path_hides(p).then(|| p.segments.iter().map(|s| s.ident.to_string()).collect::<Vec<_>>().join("::"))
+    }
+    attrs.iter().find_map(|a| of(&a.meta))
+}
+
+/// SOUNDNESS R2062 — does `attrs` carry a `derive` of a trait outside std's derivable set (`#[derive(pm::Loud)]`)? Its impl
+/// has no source the scan can read.
+pub(crate) fn has_foreign_derive(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().filter(|a| a.path().is_ident("derive")).any(|a| {
+        a.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated)
+            .map(|l| l.iter().any(|d| !crate::std_bounds::is_std_trait_leaf(&d.segments.last().map(|s| s.ident.to_string()).unwrap_or_default())))
+            .unwrap_or(true)
+    })
+}
+
 fn attrs_hide(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|a| meta_hides(&a.meta))
 }

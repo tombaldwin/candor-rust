@@ -10847,6 +10847,37 @@
       ]
     },
     {
+      "fn": "depsig::DepSigs::is_proc_macro_dep",
+      "loc": "crates/candor-scan/src/depsig.rs:3360:5: 3360:91",
+      "inferred": [
+        "Env",
+        "Fs"
+      ],
+      "direct": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Env",
+        "Fs"
+      ],
+      "overdeclared": [],
+      "hash": "9aa667a9d7b3c1ffc4aab065d80e508e",
+      "fs": [
+        "read"
+      ],
+      "calls": [
+        "depsig::DepSigs::tree_source"
+      ],
+      "invisible": [
+        "candor_report",
+        "toml"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
       "fn": "depsig::DepSigs::judged",
       "loc": "crates/candor-scan/src/depsig.rs:1946:5: 1954:39",
       "inferred": [

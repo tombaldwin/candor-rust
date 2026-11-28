@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "c1827",
+ "lib": false,
+ "note": "R1827: a raw identifier as a macro name, at the call and at the definition",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r1827_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1827_q"
+  },
+  {
+   "kind": "e",
+   "name": "r1827b_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1827b_q"
+  },
+  {
+   "kind": "e",
+   "name": "r1827c_e"
+  }
+ ]
+}

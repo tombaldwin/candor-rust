@@ -2142,6 +2142,8 @@ pub(crate) type ConvTargets = Option<BTreeSet<(String, String)>>;
 /// Per-scan cache of parsed dependency sources, keyed by the source directory.
 #[derive(Default)]
 pub(crate) struct DepSigs {
+    /// SOUNDNESS R2064 — `is_proc_macro_dep` answers, per package.
+    pm_dep: HashMap<String, bool>,
     idx: HashMap<std::path::PathBuf, Option<SrcIndex>>,
     dirs: HashMap<String, Vec<std::path::PathBuf>>,
     /// SOUNDNESS R1186 — `conversion_targets` answers, per (alias, callee, position).
@@ -3352,6 +3354,26 @@ impl DepSigs {
     }
 
     /// Count one call site typed through `alias`'s source (`dependencySources[].typed`).
+    /// SOUNDNESS R2064 — is dependency `alias` (package `real`) a `proc-macro` crate (`[lib] proc-macro = true` in its tree
+    /// source's manifest: lock-pinned, or a path dependency)? A source read that answers yes is recorded in `dependencySources`,
+    /// as every read that moves a report is. No tree source: `false` (the κ ledger's `invisible` stands, as before).
+    pub(crate) fn is_proc_macro_dep(&mut self, dir: &str, alias: &str, real: &str) -> bool {
+        if let Some(v) = self.pm_dep.get(real) {
+            return *v;
+        }
+        let src = self.tree_source(dir, alias, real);
+        let pm = src.as_ref().is_some_and(|s| {
+            std::fs::read_to_string(s.dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()).is_some_and(|doc| {
+                doc.get("lib").and_then(|l| l.get("proc-macro").or_else(|| l.get("proc_macro"))).and_then(|v| v.as_bool()) == Some(true)
+            })
+        });
+        if let (true, Some(s)) = (pm, src) {
+            self.consulted.entry(s.package.clone()).or_insert_with(|| s.clone()).typed += 1;
+        }
+        self.pm_dep.insert(real.to_string(), pm);
+        pm
+    }
+
     pub(crate) fn note_typed(&mut self, alias: &str) {
         if let Some(Some(src)) = self.locked.get(alias) {
             self.consulted.entry(src.package.clone()).or_insert_with(|| src.clone()).typed += 1;

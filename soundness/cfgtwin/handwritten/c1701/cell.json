@@ -1,0 +1,22 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_c1701",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_c1701"
+ ],
+ "id": "c1701",
+ "lib": false,
+ "note": "R1701: `.await` on a dependency type whose IntoFuture writes",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r1701_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1701_q"
+  }
+ ]
+}

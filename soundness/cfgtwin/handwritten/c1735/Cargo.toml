@@ -1,0 +1,9 @@
+[package]
+name = "cf_c1735"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+fxdep_c1735 = { path = "fxdep_c1735" }
+
+[workspace]

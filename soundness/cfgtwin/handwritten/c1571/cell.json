@@ -1,0 +1,22 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_c1571",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_c1571"
+ ],
+ "id": "c1571",
+ "lib": false,
+ "note": "R1571: a dependency enum variant payload bound by a match arm, then a member call; chained must not delete the standalone `invisible`",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r1571_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1571_q"
+  }
+ ]
+}

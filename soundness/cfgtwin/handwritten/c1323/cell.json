@@ -1,0 +1,30 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_c1323",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_c1323"
+ ],
+ "id": "c1323",
+ "lib": false,
+ "note": "R1323 (dependency half): a dependency method value bound by a match/if-let Some payload, then a member call; chained must not delete the standalone `invisible`",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r1323_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1323_q"
+  },
+  {
+   "kind": "e",
+   "name": "r1323b_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1323b_q"
+  }
+ ]
+}

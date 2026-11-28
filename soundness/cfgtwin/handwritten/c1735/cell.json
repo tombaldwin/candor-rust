@@ -1,0 +1,30 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_c1735",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_c1735"
+ ],
+ "id": "c1735",
+ "lib": false,
+ "note": "R1735: `<Loud as Deserialize>::deserialize` with the trait only through a dependency glob, beside the path and plain spellings",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r1735_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1735_q"
+  },
+  {
+   "kind": "e",
+   "name": "r1735c_e"
+  },
+  {
+   "kind": "e",
+   "name": "r1735d_e"
+  }
+ ]
+}

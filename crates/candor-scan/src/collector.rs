@@ -173,6 +173,8 @@ pub(crate) struct AssignDrop<'a> {
     /// SOUNDNESS R1207/R1208 — every identifier a macro invocation in the body carries: a macro may re-bind it
     /// (`tokio::pin!(x)`), so neither its parameter type nor its `let` says what form it holds.
     pub(crate) macro_idents: std::collections::HashSet<String>,
+    /// lane rust-floor-hedges-3 — names bound inside a tuple nested in a std `Some`/`Ok`/`Err` pattern (`decls`' `Bound`).
+    pub(crate) tuple_payload: std::collections::HashSet<String>,
     /// Type leaves declared at two or more quals (`ElemIndexes::twin_type_leaves`).
     pub(crate) twin_leaves: Option<&'a std::collections::HashSet<String>>,
     /// SOUNDNESS R1624 — `ElemIndexes::fields_q`, for `CallCollector::owner_qual`.
@@ -3477,6 +3479,135 @@ impl<'a> CallCollector<'a> {
         self.returns.contains_key(&crate::model::withdrawn_impl_ret_key(leaf, &m.method.to_string()))
     }
 
+    /// lane rust-floor-hedges-3 ((B) cc `StderrForwarder::forward_available`) — a method on a name a tuple PAYLOAD pattern bound
+    /// (`if let Some((stderr, buffer)) = self.inner.as_mut() { stderr.read(..) }` over `Option<(ChildStderr, Vec<u8>)>`). No route
+    /// types it, and the R1095 floor only weighs crate methods, so a std handle's effectful member read ABSENT. Where the member
+    /// is effectful on a std I/O handle (`candor_classify`), the site discloses `Unknown` naming the handle. A crate method of the
+    /// name is the floor's (it also sees this site).
+    fn fh3_tuple_payload_hedge(&mut self, recv: &syn::Expr, leaf: &str) {
+        let syn::Expr::Path(p) = peel_recv(recv) else { return };
+        let Some(n) = p.path.get_ident().map(|i| i.to_string()) else { return };
+        if !self.assign_drop.tuple_payload.contains(&n) || self.vars.contains_key(&n) || self.trait_vars.contains_key(&n) {
+            return;
+        }
+        // (handle, the std I/O traits it implements): the member must be one the handle HAS — its own inherent fn
+        // (`std_assoc`) or a driving member of one of those traits — and classify as an effect there.
+        const HANDLES: &[(&str, &[&str])] = &[
+            ("std::fs::File", &["Read", "Write", "Seek"]), ("std::net::TcpStream", &["Read", "Write"]), ("std::net::UdpSocket", &[]),
+            ("std::net::TcpListener", &[]), ("std::process::Command", &[]), ("std::process::Child", &[]),
+            ("std::process::ChildStdin", &["Write"]), ("std::process::ChildStdout", &["Read"]), ("std::process::ChildStderr", &["Read"]),
+            ("std::os::unix::net::UnixStream", &["Read", "Write"]), ("std::os::unix::net::UnixDatagram", &[]),
+            ("std::os::unix::net::UnixListener", &[]),
+        ];
+        let hs: Vec<String> = HANDLES
+            .iter()
+            .filter(|(h, trs)| {
+                let hl = h.rsplit("::").next().unwrap_or(h);
+                (crate::std_assoc::has_inherent(hl, leaf) || trs.iter().any(|t| crate::lang::is_driving_io_member(t, leaf)))
+                    && candor_classify::classify("std", &format!("{h}::{leaf}")).is_some()
+            })
+            .map(|(h, _)| h.rsplit("::").next().unwrap_or(h).to_string())
+            .collect();
+        if hs.is_empty() {
+            return;
+        }
+        if candor_report::env::trace("CANDOR_FH3_INSTR") {
+            eprintln!("FH3TUPLE\t{}\t{n}.{leaf}\t{}", self.modpath, hs.join(",")); // §E1 REACH COUNTER, on the ADDED branch only
+        }
+        self.mark_unresolved(format!("dispatch:untyped tuple-payload binding `{n}` (`{leaf}` is effectful on std {})", hs.join(", ")));
+    }
+
+    /// SOUNDNESS R1764 — `T5::m()` / `t5.m()` on a crate type whose only visible source of `m` can be a PROVIDED method of a trait the
+    /// crate does not declare and names only through a GLOB (`use pdep::*; impl Tr for T5 {}`; a child's `use super::*`): there is no
+    /// unit `T5::m`, the trait's leaf is in no `use`, so no dependency key formed and the call read ABSENT over the default's write
+    /// (EXECUTED; the explicit `use pdep::Tr` spelling joins). Disclosed at the site with the trait named.
+    fn r1764_glob_trait_default(&mut self, tl: &str, m: &str) {
+        // a glob must be in scope (a dependency glob, or `use super::*` & co.): without one no trait can be named only through one
+        let globbed = [crate::lang::GLOB_KEY, crate::lang::ALLGLOB_KEY].iter().any(|k| self.uses.get(*k).is_some_and(|v| !v.is_empty()));
+        // a name std has (`clone`, `iter`, `into_iter`, `saturating_add`) is std's on that value (a derive, a deref, an inherent
+        // std member) far more often than an unseen trait default: measured in the lane A/B, 220 of the first cut's sites were these
+        if !globbed || self.local_fn_on(tl, m) || crate::std_methods::is_std_method_name(m) {
+            return;
+        }
+        let Some(tr) = self
+            .trait_impls
+            .iter()
+            .find(|(tr, tys)| {
+                tys.iter().any(|x| x == tl)
+                    && !self.local_traits.contains_key(*tr)
+                    && !self.uses.contains_key(*tr)
+                    && !crate::std_bounds::is_std_trait_leaf(tr)
+                    // the impl WROTE the bare leaf and no `use` expanded it: the trait was in scope there through a glob (a
+                    // path-written `impl dep::Tr for T` names a trait a bare `T::m()` reaches only when it is imported)
+                    && self.impl_members.contains(&crate::model::impl_local_trait_key(tr, tl, tr))
+            })
+            .map(|(tr, _)| tr.clone())
+        else {
+            return;
+        };
+        if candor_report::env::trace("CANDOR_FH3_INSTR") {
+            eprintln!("R1764SITE\t{}\t{tl}::{m}\t{tr}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+        }
+        self.mark_unresolved(format!("dispatch:`{tl}::{m}` may be a provided method of `{tr}`, named only through a glob import"));
+    }
+
+    /// SOUNDNESS R2062 — a method called on a value of a LOCAL type that carries a third-party derive (`#[derive(pm::Loud)] struct
+    /// A;` then `A.go()`), where no visible impl gives that type the member: no inherent or trait-impl member `A::go`, and no
+    /// visible `impl Tr for A` whose trait declares `go` (a default). The derive's impl is the only place `go` can come from and
+    /// the scan cannot read it, so the call read ABSENT over the derive's body (pmfx `p_derive_e`, EXECUTED). Disclosed at the
+    /// site. A std derive (`Debug`, `Clone`, ...) is not counted: its members are std's.
+    fn r2062_derived_member_hedge(&mut self, node: &syn::ExprMethodCall, leaf: &str) {
+        let Some(t) = self.resolve_recv_type(&node.receiver) else { return };
+        let tl = t.split('<').next().unwrap_or(&t).rsplit("::").next().unwrap_or(&t).to_string();
+        if self.is_local_type_leaf(&tl) && !self.is_dependency_type(&t) {
+            self.r1764_glob_trait_default(&tl, leaf);
+        }
+        if !self.impl_members.contains(&crate::model::foreign_derive_key(&tl)) || self.local_fn_on(&tl, leaf) {
+            return;
+        }
+        let visible_default = self.trait_impls.iter().any(|(tr, tys)| {
+            tys.iter().any(|x| x == &tl) && self.local_traits.get(tr).is_some_and(|lt| lt.methods.contains(leaf))
+        });
+        if visible_default || crate::std_methods::is_std_method_name(leaf) && !self.local_traits.values().any(|lt| lt.methods.contains(leaf)) {
+            return;
+        }
+        if candor_report::env::trace("CANDOR_FH3_INSTR") {
+            eprintln!("R2062SITE\t{}\t{tl}.{leaf}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+        }
+        self.mark_unresolved(format!("macro:a third-party derive on `{tl}` may implement `{leaf}`"));
+    }
+
+    /// SOUNDNESS R2061 — the receiver is `self.<field>` whose declared type is the impl's self struct's generic PARAMETER at a
+    /// position this impl fills with something other than one of its own type parameters (`impl Floating<Live>`, `impl<DB>
+    /// Floating<DB, Live<DB>>`): a value of the instantiating type, which the hand typer does not substitute.
+    fn r2061_instantiated_param_field(&self, recv: &syn::Expr) -> bool {
+        if self.unbound_gen_fields.is_empty() {
+            return false;
+        }
+        let syn::Expr::Field(fe) = peel_recv(recv) else { return false };
+        let syn::Member::Named(f) = &fe.member else { return false };
+        let syn::Expr::Path(p) = peel_value(&fe.base) else { return false };
+        if !p.path.is_ident("self") {
+            return false;
+        }
+        let Some(base) = self.resolve_recv_type(&fe.base) else { return false };
+        let base_leaf = base.split('<').next().unwrap_or(&base).rsplit("::").next().unwrap_or(&base).to_string();
+        let Some(positions) = self.unbound_gen_fields.get(&base_leaf).and_then(|m| m.get(&f.to_string())) else { return false };
+        let Some(args) = self.uses.get(crate::decls::IMPL_ARGS_KEY) else { return false };
+        let args: Vec<&str> = args.split(',').collect();
+        // only a field declared AS the parameter (`inner: C`), not one merely mentioning it (`m: &Mutex<T>`)
+        let declared = self.fields.get(&base_leaf).and_then(|m| m.get(&f.to_string())).cloned();
+        positions.iter().any(|p| {
+            let Some((i, param)) = p.split_once('\u{1f}') else { return false };
+            if declared.as_deref() != Some(param) {
+                return false;
+            }
+            let Some(a) = i.parse::<usize>().ok().and_then(|i| args.get(i)) else { return false };
+            // the impl fills the position with something other than one of its own (bounded) parameters
+            !self.generic_bounds.contains_key(*a) && !self.impl_generic_bounds.contains_key(*a)
+        })
+    }
+
     fn note_untyped_method(&mut self, node: &syn::ExprMethodCall, leaf: &str,
         start: (usize, usize, bool, usize, usize)) {
         let (c0, w0, u0, d0, f0) = start;
@@ -3509,6 +3640,36 @@ impl<'a> CallCollector<'a> {
         // gets R1540's std-name rule.
         // Off with `CANDOR_R1692_OFF`.
         let r1692 = !candor_report::env::switch("CANDOR_R1692_OFF");
+        // SOUNDNESS R2061 — `self.inner.m()` where `inner` is declared by the struct's generic PARAMETER (`struct Floating<DB, C> {
+        // inner: C }`) and THIS impl instantiates that position (`impl<DB> Floating<DB, Live<DB>>`). The field reads as the parameter
+        // NAME (`C`), so the typed call `C::m` names no unit and the floor stood aside as if it were typed: ABSENT over the
+        // instantiation's effect (sqlx-core `Floating::into_idle` -> `Live::into_idle`, `Clock`). The hand typer does not substitute the
+        // instantiation, so the site is an untyped receiver and goes to the floor below. Additive (a disclosure), so no switch.
+        if self.r2061_instantiated_param_field(&node.receiver) {
+            if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                eprintln!("R2061SITE\t{}\t.{leaf}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            self.untyped_methods.insert(leaf.to_string());
+            return;
+        }
+        // lane rust-floor-hedges-3 ((B) async-lock `LockInner::poll_with_strategy`) — a TYPED call on `Option`/`Result` of a method neither
+        // declares, nor any std type, nor a crate impl on them (`this.acquire_slow.as_pin_mut().unwrap().poll_with_strategy(..)`): the chain
+        // typer carried the `Option` through `unwrap`, so the typed call names nothing that exists and the site read as typed. The
+        // payload's type is not bound by the hand typer; the site is an untyped receiver and goes to the floor.
+        if !crate::std_methods::is_std_method_name(leaf)
+            && !self.local_fn_on("Option", leaf)
+            && !self.local_fn_on("Result", leaf)
+            && self.calls[c0..].iter().any(|c| {
+                c.typed && c.method && c.leaf == leaf
+                    && matches!(c.path.rsplit_once("::").map(|(h, _)| h), Some("Option" | "Result" | "std::option::Option" | "core::option::Option" | "std::result::Result" | "core::result::Result"))
+            })
+        {
+            if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                eprintln!("FH3OPTMIS\t{}\t.{leaf}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            self.untyped_methods.insert(leaf.to_string());
+            return;
+        }
         let mut inert_roots: Vec<String> = Vec::new();
         for c in &self.calls[c0..] {
             if std_untyped(c) || !(c.typed || c.path != leaf || !c.method) {
@@ -3539,6 +3700,7 @@ impl<'a> CallCollector<'a> {
         if self.resolve_recv_type_for(&node.receiver, leaf).is_some() {
             return;
         }
+        self.fh3_tuple_payload_hedge(&node.receiver, leaf);
         // A receiver known to be a slice / array / tuple / collection (its element or positions are recorded)
         // is typed — by `nonpath_recv_calls`, which forms the crate's own `[T]`/`(..)` impl key where one
         // exists and leaves std's inherent surface (`b.len()` on `&[u8]`) to std. Nothing a crate `self`
@@ -3546,7 +3708,20 @@ impl<'a> CallCollector<'a> {
         match peel_recv(&node.receiver) {
             syn::Expr::Path(p) => {
                 if let Some(n) = p.path.get_ident().map(|i| i.to_string()) {
-                    if self.elem_of.contains_key(&n) || self.tuple_of.contains_key(&n) || self.elem_trait_of.contains_key(&n) {
+                    // lane rust-floor-hedges-3 ((B) ureq-proto `Call::read`) — …but not a name bound ONCE to an Option/Result PAYLOAD
+                    // (`let rbm = self.st.reader.as_mut().unwrap()`): the element route carries `Option<BodyReader>`'s element through
+                    // the element-preserving `as_mut`/`unwrap`, so `rbm` holds that element ITSELF, not a collection of it, and no
+                    // `[T]` call forms for `rbm.read(..)`. Read as typed, the floor stood aside over a crate `read` that logs. The
+                    // hand typer does not bind the payload; the site is an untyped receiver.
+                    let payload = !self.vars.contains_key(&n)
+                        && self.elem_of.contains_key(&n)
+                        && self.assign_drop.let_inits.get(&n).and_then(|(t, i)| t.is_none().then_some(i.as_ref()).flatten()).is_some_and(|i| {
+                            matches!(peel_value(i), syn::Expr::MethodCall(m) if matches!(m.method.to_string().as_str(), "unwrap" | "expect"))
+                        });
+                    if payload && candor_report::env::trace("CANDOR_FH3_INSTR") {
+                        eprintln!("FH3PAYLOAD\t{}\t.{leaf}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+                    }
+                    if !payload && (self.elem_of.contains_key(&n) || self.tuple_of.contains_key(&n) || self.elem_trait_of.contains_key(&n)) {
                         return;
                     }
                 }
@@ -3588,6 +3763,16 @@ impl<'a> CallCollector<'a> {
             }
         } else {
             self.untyped_methods.insert(format!("{}{}\u{1}{leaf}", crate::lazy::INERT_MARK_PREFIX, inert_roots.join(",")));
+            // lane rust-floor-hedges-3 — a receiver whose provenance is a PEELED payload (`Some(x)` of a dependency method's value,
+            // R1323/R1571) is a GUESS at the crate the value comes from, not a type: the floor still judges the site as the untyped
+            // receiver it was before the provenance was recorded, so a crate candidate's disclosure is never traded for the
+            // κ ledger's `invisible` (async-executor `State::try_tick`, measured in the lane A/B).
+            let peeled = matches!(peel_recv(&node.receiver), syn::Expr::Path(p) if p.path.get_ident().is_some_and(|i| {
+                self.dep_bound_vars.get(&i.to_string()).is_some_and(|v| r1578_path(v).ends_with(crate::lazy::PEELED_SEG))
+            }));
+            if peeled {
+                self.untyped_methods.insert(leaf.to_string());
+            }
         }
     }
 
@@ -5319,6 +5504,61 @@ impl<'a> CallCollector<'a> {
         }
     }
 
+    /// SOUNDNESS R1323 (dependency half) — the provenance a `Some(x)`/`Ok(x)` payload of `expr` carries when `expr` is a dependency
+    /// METHOD's or path FACTORY's value the typer does not answer: the call's provenance, PEELED (`lazy::PEELED_SEG`).
+    fn fh3_payload_dep_prov(&self, expr: &syn::Expr) -> Option<String> {
+        if self.type_of(expr).is_some() {
+            return None;
+        }
+        if let Some(p) = self.dep_method_provenance(expr).filter(|p| self.is_dependency_type(p)) {
+            return Some(format!("{p}::{}", crate::lazy::PEELED_SEG));
+        }
+        if let syn::Expr::Call(c) = peel_recv(expr) {
+            if let syn::Expr::Path(p) = &*c.func {
+                let full = expand(&crate::lang::path_to_string_lc(&p.path), &self.uses);
+                let root = full.split("::").next().unwrap_or("");
+                if full.contains("::") && !full.starts_with("::") && !matches!(root, "std" | "core" | "alloc" | "crate" | "self" | "super")
+                    && self.is_dependency_type(&full)
+                {
+                    return Some(format!("{full}::{}", crate::lazy::PEELED_SEG));
+                }
+            }
+        }
+        None
+    }
+
+    /// SOUNDNESS R1571 — `dep::Enum::Variant(x)` (or `&..`, a single-binding tuple variant whose expanded path is multi-segment and
+    /// rooted outside std and the crate): `(x, "<variant path>::<peeled>")`. A local enum's variant is R77's (`enum_variant_binding_s`);
+    /// the root is checked against the manifest at consumption, so a local module of that shape files an inert marker.
+    fn fh3_dep_variant_binding(&self, pat: &syn::Pat) -> Option<(String, String)> {
+        let mut pat = pat;
+        while let syn::Pat::Reference(r) = pat {
+            pat = &r.pat;
+        }
+        let syn::Pat::TupleStruct(ts) = pat else { return None };
+        if ts.elems.len() != 1 || ts.qself.is_some() || ts.path.segments.len() < 3 || crate::lang::std_some_ok_pat(pat) {
+            return None;
+        }
+        let name = single_pat_ident(ts.elems.first()?)?;
+        let full = expand(&crate::lang::path_to_string_lc(&ts.path), &self.uses);
+        let root = full.split("::").next().unwrap_or("");
+        if full.starts_with("::") || full.split("::").count() < 3 || matches!(root, "std" | "core" | "alloc" | "crate" | "self" | "super" | "Self")
+            || !self.is_dependency_type(&full)
+        {
+            return None;
+        }
+        Some((name, format!("{full}::{}", crate::lazy::PEELED_SEG)))
+    }
+
+    /// SOUNDNESS R1323 (dependency half) — `match <dep value> { Some(x) => x, .. }` as a `let` initializer: the payload's provenance.
+    fn fh3_let_match_payload_prov(&self, init: &syn::Expr) -> Option<String> {
+        let syn::Expr::Match(m) = peel_recv(init) else { return None };
+        let yields = m.arms.iter().any(|a| {
+            some_ok_binding(&a.pat).is_some_and(|b| matches!(peel_recv(&a.body), syn::Expr::Path(p) if p.path.is_ident(&b)))
+        });
+        yields.then(|| self.fh3_payload_dep_prov(&m.expr)).flatten()
+    }
+
     fn dep_method_provenance(&self, expr: &syn::Expr) -> Option<String> {
         let syn::Expr::MethodCall(m) = peel_recv(expr) else { return None };
         let mut steps = vec![m.method.to_string()];
@@ -5707,7 +5947,19 @@ impl<'a> CallCollector<'a> {
                 (Some(_), true) => None,
                 // Nothing declared. `unwrap`/`expect` are the `?` of a method chain, and every fact above
                 // is recorded with `Result`/`Option` already unwrapped, so they pass the receiver's type on.
-                (None, false) => matches!(name.as_str(), "unwrap" | "expect" | "unwrap_unchecked").then_some(base),
+                (None, false) if matches!(name.as_str(), "unwrap" | "expect" | "unwrap_unchecked") => Some(base),
+                // lane rust-floor-hedges-3 ((B) criterion `base_dir_exists`) — std's OWN signature: these `Path` members return an owned
+                // `PathBuf` (`ToOwned for Path` has `Owned = PathBuf`), so `let mut d = out.to_owned(); d.exists()` is a `PathBuf`
+                // receiver. Untyped, the `exists` formed nothing and the row read ABSENT over a file-system probe. Only for the std
+                // types themselves (a crate type of the same name is not std's), and only these five members.
+                (None, false) => (matches!(base.as_str(), "std::path::Path" | "std::path::PathBuf")
+                    && matches!(name.as_str(), "to_owned" | "to_path_buf" | "join" | "with_extension" | "with_file_name"))
+                .then(|| {
+                    if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                        eprintln!("FH3PATHBUF\t{}\t.{name}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+                    }
+                    "std::path::PathBuf".to_string()
+                }),
             }
         };
         if base.contains(crate::decls::ALIAS_ALT_SEP) {
@@ -8401,6 +8653,54 @@ impl<'a> CallCollector<'a> {
 
     /// Every caller is a TRAIT's member reached by coercion or dispatch (`tr`: an operator, `Display`, `From`, `Future`, a
     /// UFCS `Tr::m`), so the edge names `tr`'s implementation (SOUNDNESS R1537 (c), `Call::cside`).
+    /// `.await` on a METHOD CALL whose receiver no route typed (a generic parameter's field, `self.socket.flush().await` with
+    /// `socket: S`, `S: Socket`) but whose callee the method visit DID form — a crate-local member reached through the bound
+    /// (`crate::Socket::flush`, and the implementor fan-out). R1719 reads the operand's type from `type_of`, which answers
+    /// through the receiver and so had nothing; the `poll` the await runs formed no edge and no disclosure (sqlx-core
+    /// `BufferedSocket::flush`, `Flush::poll`: ABSENT over a socket flush). The callee's DECLARED return is a fact about the
+    /// declaration (`impl_ret_key`, the trait's own default or an implementor's member): where it names a crate-local
+    /// future, the await drives that future's `poll`. Additive (an edge), so no switch.
+    fn fh3_await_formed_callee(&mut self, b: &syn::Expr, c0: usize) {
+        let syn::Expr::MethodCall(mc) = b else { return };
+        let m = mc.method.to_string();
+        let mut owners: Vec<String> = Vec::new();
+        for c in &self.calls[c0..] {
+            if c.leaf != m || !c.path.ends_with(&format!("::{m}")) || c.path.contains(UNTYPED_RECV_MARKER) {
+                continue;
+            }
+            let head = &c.path[..c.path.len() - m.len() - 2];
+            let head = head.strip_prefix("crate::").unwrap_or(head);
+            let owner = head.rsplit("::").next().unwrap_or(head).to_string();
+            // a TWIN owner leaf's declared return is leaf-keyed and may be the other twin's (R1719's reqwest 0.11 measurement)
+            let twin = self.assign_drop.twin_leaves.is_none_or(|t| t.contains(&owner)) || self.ambiguous_type_leaves.contains(&format!("{owner}\u{1f}*"));
+            if !owner.is_empty() && !twin && !owners.contains(&owner) {
+                owners.push(owner);
+            }
+        }
+        let mut futs: Vec<String> = Vec::new();
+        for o in &owners {
+            let Some(r) = self.returns.get(&crate::model::impl_ret_key(o, &m)).or_else(|| {
+                self.local_traits.contains_key(o).then(|| self.returns.get(&crate::model::local_trait_ret_key(o, &m))).flatten()
+            }) else {
+                continue;
+            };
+            if let Some(l) = self.local_future_leaf(r) {
+                if !futs.contains(&l) {
+                    futs.push(l);
+                }
+            }
+        }
+        for l in futs {
+            if self.calls[c0..].iter().any(|c| c.path == format!("{l}::poll")) {
+                continue;
+            }
+            if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                eprintln!("FH3AWAIT\t{l}\t.{m}"); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            self.push_coercion_edge(&l, "poll", "Future");
+        }
+    }
+
     fn push_coercion_edge(&mut self, ty_leaf: &str, method: &str, tr: &str) {
         self.calls.push(Call { sp: None, assoc_via: None, cside: Some(tr.to_string()), prov: None, exact_ty: None, recv_form: 0, dot: false, argc: 0, entropy_arg: false,
             path: format!("{ty_leaf}::{method}"),
@@ -15467,10 +15767,43 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
                                 Some(q) => q.position == 0,
                             })
                         .then(String::new);
+                        // SOUNDNESS R1735 — `<Loud as Deserialize>::deserialize(1)` where the trait reached the module only through a
+                        // GLOB of a dependency (`use sdep::de::*`): the trait path expands to nothing, so the call named no unit and the
+                        // LOCAL impl's member, which is the body Rust runs (`<T as Tr>::m` is T's impl of Tr), formed no edge: ABSENT
+                        // (EXECUTED) while `Loud::deserialize(1)` charged. Where the qself type is a crate type with a visible `impl
+                        // <trait leaf> for <T>` and a unit `T::m`, the call also names it, written as the plain `T::m` spelling.
+                        let r1735_extra = p.qself.as_ref().filter(|q| q.position + 1 == p.path.segments.len() && q.position >= 1).and_then(|q| {
+                            let syn::Type::Path(tp) = &*q.ty else { return None };
+                            let tl = tp.path.segments.last()?.ident.to_string();
+                            let tr = p.path.segments[q.position - 1].ident.to_string();
+                            let m = p.path.segments.last()?.ident.to_string();
+                            (tp.qself.is_none() && self.trait_impls.get(&tr).is_some_and(|v| v.contains(&tl)) && self.local_fn_on(&tl, &m)
+                                // the TRAIT impl itself declares `m` (an inherent `T::m` beside a defaulted impl is not what runs)
+                                && self.impl_members.contains(&crate::model::impl_member_key(&tr, &tl, &m)))
+                                .then(|| expand(&format!("{}::{m}", crate::lang::path_to_string_lc(&tp.path)), &self.uses))
+                                // a CRATE type only: a std or dependency self type's path is the classifier's / the join's
+                                .filter(|x| !matches!(x.split("::").next(), Some("std" | "core" | "alloc")) && !self.is_dependency_type(x))
+                        });
                         if !self.r1759_ufcs_overridden(p) {
                             self.calls.push(Call { sp: None, assoc_via: None, cside, prov: None, exact_ty: None, recv_form: 0, dot: false, argc: node.args.len().min(255) as u8,
                                                    entropy_arg: args_name_entropy_source(&node.args),
-                                                   path, leaf, str_arg, typed: false, method,
+                                                   path: path.clone(), leaf: leaf.clone(), str_arg: str_arg.clone(), typed: false, method,
+                                                   is_macro: false, path_lits_partial, path_lit2: path_lit2.clone() });
+                        }
+                        if p.qself.is_none() && p.path.segments.len() == 2 && !method {
+                            let tl = p.path.segments[0].ident.to_string();
+                            let full = expand(&tl, &self.uses);
+                            if self.is_local_type_leaf(&tl) && !self.is_dependency_type(&full) && !matches!(full.split("::").next(), Some("std" | "core" | "alloc")) {
+                                self.r1764_glob_trait_default(&tl, &p.path.segments[1].ident.to_string());
+                            }
+                        }
+                        if let Some(x) = r1735_extra.filter(|x| *x != path) {
+                            if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                                eprintln!("R1735QSELF\t{}\t{x}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+                            }
+                            self.calls.push(Call { sp: None, assoc_via: None, cside: None, prov: None, exact_ty: None, recv_form: 0, dot: false, argc: node.args.len().min(255) as u8,
+                                                   entropy_arg: args_name_entropy_source(&node.args),
+                                                   path: x, leaf, str_arg, typed: false, method,
                                                    is_macro: false, path_lits_partial, path_lit2 });
                         }
                     }
@@ -15572,7 +15905,24 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
             }
             self.push_coercion_edge(&l, "poll", "Future");
         }
+        // SOUNDNESS R1701 — `.await` on a value of a DEPENDENCY type (`async fn hold(a: mg::Aggregate) { a.await }`): the await runs
+        // `IntoFuture::into_future` and then `Future::poll` on it, both the dependency's impls, and nothing named either: ABSENT
+        // chained over the dependency's `into_future` write (EXECUTED; ra's arm is silent too, there being no call site). The
+        // two members are formed as typed calls on the dependency type, so the chained join (or, unchained, the κ ledger)
+        // answers them; a future whose `into_future` is std's blanket identity misses the join and reads as before.
+        if let Some(t) = self.resolve_recv_type(b).filter(|t| self.is_dependency_type(t) && !t.contains('<') && !t.contains(crate::decls::ALIAS_ALT_SEP)) {
+            if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                eprintln!("R1701AWAIT\t{}\t{t}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            for m in ["into_future", "poll"] {
+                self.calls.push(Call { sp: None, assoc_via: None, cside: None, prov: None, exact_ty: None, recv_form: 0, dot: true, argc: 0, entropy_arg: false,
+                    path: format!("{t}::{m}"), leaf: m.to_string(), str_arg: None, path_lits_partial: false, path_lit2: None,
+                    typed: true, method: true, is_macro: false });
+            }
+        }
+        let c0 = self.calls.len();
         syn::visit::visit_expr_await(self, node);
+        self.fh3_await_formed_callee(b, c0);
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
@@ -17235,6 +17585,7 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
         } else {
             Vec::new()
         };
+        self.r2062_derived_member_hedge(node, &leaf);
         self.note_untyped_method(node, &leaf, r1095_start);
         // SOUNDNESS R1111 (boundary) — a std algorithm/collection method or a provided comparison method
         // that runs the element's or key's own `PartialEq`/`PartialOrd`/`Ord`/`Hash` inside std. AFTER the
@@ -17444,6 +17795,23 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
                     }
                     return;
                 }
+                // SOUNDNESS R1323 (dependency half) — `if let Some(inner) = h.inner()` with `h: dep::Handle`: the payload of a
+                // dependency method's value, which the hand typer cannot type, keeps the call's PROVENANCE (peeled), so a member
+                // call on it forms the cross-package marker and discloses (`dispatch:untyped cross-package receiver` chained,
+                // `invisible` unchained) instead of dropping. Without it the unchained scan's only cover was the κ ledger's
+                // `invisible` for `inner()` itself, which chaining removes (SPEC.md:5407): ABSENT chained, EXECUTED.
+                if let Some(prov) = self.fh3_payload_dep_prov(&el.expr) {
+                    self.visit_expr(&el.expr);
+                    let b2 = binding.clone();
+                    self.scoped_binding(&binding, Bound::Unknown, |s| {
+                        s.dep_bound_vars.insert(b2, prov);
+                        s.visit_block(&node.then_branch)
+                    });
+                    if let Some((_, else_b)) = &node.else_branch {
+                        self.visit_expr(else_b);
+                    }
+                    return;
+                }
             } else if let Some((name, leaves, ty)) = self.enum_variant_binding_s(&el.pat, Some(&el.expr)) {
                 // R77: a LOCAL enum tuple-variant if-let (`if let Msg::Cb(f) = m { f() }`) — NOT
                 // `Some`/`Ok`, so the branch above never fires; type from the VARIANT's own declared
@@ -17622,6 +17990,52 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
                 self.scrut_args = prev;
                 return;
             }
+        }
+        // SOUNDNESS R1571 — an arm binding the payload of a DEPENDENCY enum's variant (`so2::ConnType::Shared(c) => c.ping()`): the
+        // binding is a dependency value the hand typer does not type (the variant's payload type is in the dependency), so it keeps
+        // the variant path as PEELED provenance and a member call on it forms the cross-package marker. Without it the only
+        // cover was the κ ledger's `invisible` for the scrutinee's own dependency call, which chaining removes (SPEC.md:5407).
+        // (`CANDOR_R1657_OFF` restores the pre-R1667 reading of such an arm whole, so it stands this route down too.)
+        if !candor_report::env::switch("CANDOR_R1657_OFF") && node.arms.iter().any(|a| self.fh3_dep_variant_binding(&a.pat).is_some()) {
+            self.visit_expr(&node.expr);
+            for arm in &node.arms {
+                match self.fh3_dep_variant_binding(&arm.pat) {
+                    Some((binding, prov)) => {
+                        let b2 = binding.clone();
+                        self.scoped_binding(&binding, Bound::Unknown, |s| {
+                            s.dep_bound_vars.insert(b2, prov);
+                            if let Some((_, guard)) = &arm.guard {
+                                s.visit_expr(guard);
+                            }
+                            s.visit_expr(&arm.body);
+                        })
+                    }
+                    None => self.visit_arm(arm),
+                }
+            }
+            self.scrut_args = prev;
+            return;
+        }
+        // SOUNDNESS R1323 (dependency half) — the match twin of the `if let` route: `match h.inner() { Some(inner) => inner.queue(), .. }`.
+        if let Some(prov) = node.arms.iter().any(|a| some_ok_binding(&a.pat).is_some()).then(|| self.fh3_payload_dep_prov(&node.expr)).flatten() {
+            self.visit_expr(&node.expr);
+            for arm in &node.arms {
+                match some_ok_binding(&arm.pat) {
+                    Some(binding) => {
+                        let (b2, p2) = (binding.clone(), prov.clone());
+                        self.scoped_binding(&binding, Bound::Unknown, |s| {
+                            s.dep_bound_vars.insert(b2, p2);
+                            if let Some((_, guard)) = &arm.guard {
+                                s.visit_expr(guard);
+                            }
+                            s.visit_expr(&arm.body);
+                        })
+                    }
+                    None => self.visit_arm(arm),
+                }
+            }
+            self.scrut_args = prev;
+            return;
         }
         syn::visit::visit_expr_match(self, node);
         self.scrut_args = prev;
@@ -18904,6 +19318,9 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
                                     self.dep_bound_vars.insert(id.ident.to_string(), r1578_join(&full, pv.as_deref()));
                                 }
                             }
+                        } else if let Some(prov) = self.with_pre_bindings(&pre_bindings, |s| s.fh3_let_match_payload_prov(&init.expr)) {
+                            // SOUNDNESS R1323 (dependency half) — `let inner = match h.inner() { Some(inner) => inner, None => return };`
+                            self.dep_bound_vars.insert(id.ident.to_string(), prov);
                         } else if let Some(prov) = self.with_pre_bindings(&pre_bindings, |s| {
                             // SOUNDNESS R856/R857 — the BOUND spelling of a dependency-value receiver:
                             // `let p = &n.parent; p.visit()`, `let s = &ratescore::SHARED; s.ping()`.

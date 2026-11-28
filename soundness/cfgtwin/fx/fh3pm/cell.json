@@ -1,0 +1,38 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_fh3pm",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_fh3pm"
+ ],
+ "id": "fh3pm",
+ "lib": false,
+ "note": "R2062/R2063/R2064: a derive, an attribute and a function-like macro of a proc-macro dependency (the design's pmfx); each twin is the same macro kind writing nothing, so it reads disclosed too",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "fh3pm_derive_e"
+  },
+  {
+   "kind": "q",
+   "name": "fh3pm_derive_q"
+  },
+  {
+   "kind": "e",
+   "name": "fh3pm_attr_e"
+  },
+  {
+   "kind": "q",
+   "name": "fh3pm_attr_q"
+  },
+  {
+   "kind": "e",
+   "name": "fh3pm_fnlike_e"
+  },
+  {
+   "kind": "q",
+   "name": "fh3pm_fnlike_q"
+  }
+ ]
+}

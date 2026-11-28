@@ -150,6 +150,7 @@ pub(crate) fn scan_items(
                 let n = f.sig.ident.to_string();
                 let loc = next_loc(locs, loc_idx);
                 let mut info = fninfo(&n, &qual(&n), modpath, &loc, &f.sig, &f.block, None, None, None, include_tests, uses, &use_alts, fields, returns, traits, elems, lazy_statics, const_strings, local_macros, drop_relevant);
+                r2063_attr_refusal(&mut info, &f.attrs, &[]);
                 if crate::mbe::is_gated(&f.attrs) {
                     info.i1_cand = Some(format!("||{n}")); // I1 stage 2c — consulted only under the measured `all` scope
                 }
@@ -277,6 +278,7 @@ pub(crate) fn scan_items(
                         };
                         let loc = next_loc(locs, loc_idx);
                         let mut info = fninfo(&n, &q, modpath, &loc, &m.sig, &m.block, self_name.as_deref(), Some(&im.generics), Some(&*im.self_ty), include_tests, uses, &use_alts, fields, returns, traits, elems, lazy_statics, const_strings, local_macros, drop_relevant);
+                        r2063_attr_refusal(&mut info, &m.attrs, &im.attrs);
                         info.derive_synth = crate::model::is_derive_synth(&im.attrs);
                         info.mbe_prim_op = mbe_prim.is_some(); // R1157
                         info.mbe_op = im.attrs.iter().any(|a| a.path().is_ident(crate::model::MBE_OP_ATTR)); // R1180
@@ -436,6 +438,7 @@ pub(crate) fn scan_items(
                             None, // R549 impl_generics — a trait-DEFAULT body has no impl block
                             None, // R1024 impl_self — nor a written self type
                             include_tests, tr_gen.as_ref().unwrap_or(uses), &use_alts, fields, returns, traits, elems, lazy_statics, const_strings, local_macros, drop_relevant);
+                        r2063_attr_refusal(&mut info, &m.attrs, &tr.attrs);
                         if m.attrs.iter().any(|a| a.path().is_ident(crate::model::MBE_TWIN_ATTR)) {
                             info.refusals.push(crate::model::MBE_TWIN_WHY.to_string()); // I1 stage 2 (`mbe::mark_hidden_twins`)
                         }
@@ -4281,6 +4284,18 @@ fn seed_trait_vars_by(
     m
 }
 
+/// SOUNDNESS R2063 — a unit decorated by an ATTRIBUTE MACRO (its own attribute, or its `impl`/trait block's: `#[pm::inject] fn
+/// f() {}`, `#[async_trait] impl ..`, `#[tracing::instrument]`). The macro's output is what runs, and the scan reads the body as
+/// written; a body-replacing macro read ABSENT over the replacement's effect (pmfx `p_attr_e`, EXECUTED). Disclosed on the unit.
+fn r2063_attr_refusal(info: &mut FnInfo, own: &[syn::Attribute], block: &[syn::Attribute]) {
+    if let Some(p) = crate::mbe::attr_macro_path(own).or_else(|| crate::mbe::attr_macro_path(block)) {
+        if candor_report::env::trace("CANDOR_FH3_INSTR") {
+            eprintln!("R2063UNIT\t{}\t{p}", info.qual); // §E1 REACH COUNTER, on the ADDED branch only
+        }
+        info.refusals.push(format!("macro:attribute macro `{}` may rewrite this body", p.replace("::", "_")));
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn fninfo(
     leaf: &str,
@@ -4904,8 +4919,33 @@ pub(crate) fn fninfo(
             lets: HashMap<String, (Option<syn::Type>, Option<syn::Expr>)>,
             recv: bool,
             macro_idents: std::collections::HashSet<String>,
+            tuple_payload: std::collections::HashSet<String>,
         }
         impl<'ast> syn::visit::Visit<'ast> for Bound {
+            // lane rust-floor-hedges-3 ((B) cc `StderrForwarder::forward_available`) — every name a TUPLE nested in a std
+            // `Some`/`Ok`/`Err` pattern binds (`if let Some((stderr, buffer)) = self.inner.as_mut()`): the hand typer binds no
+            // tuple payload, so such a name is an untyped receiver (`CallCollector::fh3_tuple_payload_hedge`).
+            fn visit_pat_tuple_struct(&mut self, n: &'ast syn::PatTupleStruct) {
+                if n.path.segments.last().is_some_and(|s| matches!(s.ident.to_string().as_str(), "Some" | "Ok" | "Err")) {
+                    struct Ids<'b>(&'b mut std::collections::HashSet<String>);
+                    impl<'ast> syn::visit::Visit<'ast> for Ids<'_> {
+                        fn visit_pat_ident(&mut self, i: &'ast syn::PatIdent) {
+                            self.0.insert(i.ident.to_string());
+                            syn::visit::visit_pat_ident(self, i);
+                        }
+                    }
+                    for e in &n.elems {
+                        let mut e = e;
+                        while let syn::Pat::Reference(r) = e {
+                            e = &r.pat;
+                        }
+                        if let syn::Pat::Tuple(t) = e {
+                            syn::visit::Visit::visit_pat_tuple(&mut Ids(&mut self.tuple_payload), t);
+                        }
+                    }
+                }
+                syn::visit::visit_pat_tuple_struct(self, n);
+            }
             fn visit_pat_ident(&mut self, n: &'ast syn::PatIdent) {
                 self.names.insert(n.ident.to_string());
                 *self.count.entry(n.ident.to_string()).or_default() += 1;
@@ -4956,6 +4996,7 @@ pub(crate) fn fninfo(
             .filter(|(n, _)| b.count.get(n) == Some(&1) && !sig_names.contains(n) && !b.macro_idents.contains(n))
             .collect();
         let macro_idents = std::mem::take(&mut b.macro_idents);
+        let tuple_payload = std::mem::take(&mut b.tuple_payload);
         let nested_self = b.recv;
         let mut params: HashMap<String, syn::Type> = HashMap::new();
         for input in &sig.inputs {
@@ -4988,6 +5029,7 @@ pub(crate) fn fninfo(
             let_inits,
             nested_self,
             macro_idents,
+            tuple_payload,
         }
     };
     // SOUNDNESS R200 (caller half) — every name a parameter pattern binds: a call through one is a call
@@ -7593,6 +7635,13 @@ pub(crate) fn collect_decls(
                         // never mis-reads `Trait::assoc(&x)` as a receiver call on `x`.
                         if matches!(m.sig.inputs.first(), Some(syn::FnArg::Receiver(_))) {
                             e.methods.insert(m.sig.ident.to_string());
+                            // lane rust-floor-hedges-3 ((B) sqlx-core `BufferedSocket::flush`) — the nominal return a local trait DECLARES for a receiver member (`fn flush(&mut self) ->
+                            // Flush<'_, Self>`), read only by `.await` over a call whose callee the bound formed (`model::local_trait_ret_key`).
+                            if let (syn::ReturnType::Type(_, rt), None) = (&m.sig.output, m.sig.asyncness) {
+                                if let Some(tp) = crate::lang::type_path(rt, uses_ty) {
+                                    file_decl_fact(rets, crate::model::local_trait_ret_key(&t.ident.to_string(), &m.sig.ident.to_string()), tp);
+                                }
+                            }
                             // SOUNDNESS R1347 — a receiver method declared `-> Self::<Assoc>` (`model::trait_ret_assoc_key`).
                             if let syn::ReturnType::Type(_, rt) = &m.sig.output {
                                 if let syn::Type::Path(tp) = &**rt {

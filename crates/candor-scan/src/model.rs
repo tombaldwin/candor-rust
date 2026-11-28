@@ -782,6 +782,12 @@ pub(crate) const RET_IMPL_ELEM: &str = "<implelem>";
 /// member `m` is filed (read from the lock-pinned dependency source), for a PATH call through a generic bounded by that trait
 /// (`E::find()` under `E: EntityTrait`), or by a local trait whose supertraits reach it. Angle-bracketed: no identifier
 /// lookup can reach it.
+/// lane rust-floor-hedges-3 ((B) sqlx-core `BufferedSocket::flush`) — the nominal return a LOCAL trait's receiver member declares (`fn flush(&mut self) -> Flush<'_, Self>`), keyed by
+/// the trait leaf. Read only by `CallCollector::fh3_await_formed_callee`. Angle-bracketed: no identifier lookup can reach it.
+pub(crate) fn local_trait_ret_key(trait_leaf: &str, m: &str) -> String {
+    format!("<ltret>{trait_leaf}\u{1f}{m}")
+}
+
 pub(crate) fn r1605_trait_ret_key(trait_leaf: &str, m: &str) -> String {
     format!("<r1605ret>{trait_leaf}\u{1f}{m}")
 }
@@ -1680,6 +1686,12 @@ pub(crate) fn norm_type_path(p: &str) -> String {
 /// what lets a comparison over the type reach its fields. The LEADING separator makes the first segment
 /// empty, so no reader that splits a key into `(trait, type, member)` can mistake it for an impl block
 /// (`""` is no trait leaf, and its "type" segment is the literal `derive`).
+/// SOUNDNESS R2062 — the local type `<ty>` carries a `derive` of a trait outside std's derivable set: an impl of SOME trait for it
+/// exists that no source shows. `*` is no trait leaf, so no reader of `derive_key` can mistake it for one.
+pub(crate) fn foreign_derive_key(ty: &str) -> String {
+    format!("\u{1f}derive\u{1f}*\u{1f}{ty}")
+}
+
 pub(crate) fn derive_key(trait_leaf: &str, ty: &str) -> String {
     format!("\u{1f}derive\u{1f}{trait_leaf}\u{1f}{ty}")
 }

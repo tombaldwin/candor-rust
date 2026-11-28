@@ -1,0 +1,34 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_c1764",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_c1764"
+ ],
+ "id": "c1764",
+ "lib": false,
+ "note": "R1764: `T5::m()` for a provided method of a dependency trait named only through a glob (parent glob, child `use super::*`), beside the explicit-import spelling",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r1764_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1764_q"
+  },
+  {
+   "kind": "e",
+   "name": "r1764b_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1764b_q"
+  },
+  {
+   "kind": "e",
+   "name": "r1764c_e"
+  }
+ ]
+}

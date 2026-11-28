@@ -1,0 +1,9 @@
+[package]
+name = "cf_fh3pm"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+fxdep_fh3pm = { path = "fxdep_fh3pm" }
+
+[workspace]

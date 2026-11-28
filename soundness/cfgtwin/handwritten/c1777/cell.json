@@ -1,0 +1,30 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_c1777",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_c1777"
+ ],
+ "id": "c1777",
+ "lib": false,
+ "note": "R1777/R1778: a path head naming both a local module and a dependency (a leading `::`, a child module's `use`); chaining must not delete the standalone `invisible`",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r1777_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1777_q"
+  },
+  {
+   "kind": "e",
+   "name": "r1778_e"
+  },
+  {
+   "kind": "q",
+   "name": "r1778_q"
+  }
+ ]
+}

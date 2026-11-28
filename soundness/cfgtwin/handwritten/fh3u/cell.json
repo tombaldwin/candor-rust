@@ -1,0 +1,22 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_fh3u",
+  "kind": "dep"
+ },
+ "deps": [
+  "fxdep_fh3u"
+ ],
+ "id": "fh3u",
+ "lib": false,
+ "note": "lane rust-floor-hedges-3: (B) ureq-proto `maybe_with_port` -- a local extension trait implemented for a dependency type, called on a dependency-provenance value",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "fh3u_e"
+  },
+  {
+   "kind": "q",
+   "name": "fh3u_q"
+  }
+ ]
+}

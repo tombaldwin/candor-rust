@@ -4234,8 +4234,19 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 let leaf = match leaf.strip_prefix(crate::lazy::INERT_MARK_PREFIX) {
                     Some(rest) => {
                         let Some((roots, l)) = rest.split_once('\u{1}') else { continue };
-                        if candor_report::env::switch("CANDOR_R1692_OFF") || roots.split(',').any(|r| deps.contains(r)) {
+                        // lane rust-floor-hedges-3 ((B) ureq-proto `maybe_with_port`) — a value whose provenance is a DEPENDENCY
+                        // reaches a crate body only through a LOCAL trait the crate implements for a foreign type (`impl SchemeExt
+                        // for http::uri::Scheme`, then `scheme.default_port()`). The κ ledger's `invisible` (or the chained join)
+                        // answers for the dependency's own member and no gate reads it as `Unknown`; where a local trait declares
+                        // the member, the crate impl is a candidate and the floor judges the site as it judges an inert root.
+                        let dep_root = roots.split(',').any(|r| deps.contains(r));
+                        if candor_report::env::switch("CANDOR_R1692_OFF")
+                            || (dep_root && !merged.trait_decls.values().any(|t| t.methods.contains(l)))
+                        {
                             continue;
+                        }
+                        if dep_root && candor_report::env::trace("CANDOR_FH3_INSTR") && self_methods_by_leaf.contains_key(l) {
+                            eprintln!("FH3DEPEXT\t{}\t{roots}\t{l}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
                         }
                         if candor_report::env::trace("CANDOR_R1692_INSTR") && self_methods_by_leaf.contains_key(l) {
                             eprintln!("R1692SITE\t{}\t{roots}\t{l}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
@@ -6492,6 +6503,18 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 // SAME disclosure the standalone scan makes and no more: `invisible:[D]`, never a charge and never `Unknown`.
                 // EXACTLY the crates the chain flipped (blind unchained, covered chained), so a classifier-covered macro head
                 // (`classified`, e.g. `log::info!`), a calibrated or reviewed-pure crate and an unchained one are untouched.
+                // SOUNDNESS R2064 — a FUNCTION-LIKE macro of a `proc-macro` dependency (`pm::mkw!()` in a body). Its expansion is
+                // the dependency's code generator's output, which no report holds and no scan reads (a proc-macro crate exports
+                // no runtime item, so the κ ledger's `invisible` is all either arm said, chained or not: pmfx `p_fnlike_e` read
+                // `[] invisible:[pm]` over an executed write, `deny Fs` and `deny Unknown` both exit 0). Disclosed on the
+                // caller with the macro named. A `macro_rules!` dependency macro keeps R1911's reading.
+                if c.is_macro && classified.is_none() && deps.contains(cr) && r1578_sigs.borrow_mut().is_proc_macro_dep(dir, cr, cr_real) {
+                    if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                        eprintln!("R2064SITE\t{}\t{}", f.qual, c.path); // §E1 REACH COUNTER, on the ADDED branch only
+                    }
+                    direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                    unknown_why.entry(f.qual.clone()).or_default().insert(format!("macro:proc-macro `{}!` expansion not read", c.path.replace("::", "_")));
+                }
                 if c.is_macro && classified.is_none() && !kappa_blind(&cr.to_string()) && kappa_blind_at(&cr.to_string(), false) {
                     blind_direct.entry(f.qual.clone()).or_default().insert(format!("{MACRO_BLIND_PREFIX}{cr}"));
                     *macro_dep_seen.entry(cr.to_string()).or_insert(0) += 1;
@@ -6704,6 +6727,24 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         }
                         hit
                     });
+                // SOUNDNESS R1777/R1778 — a non-method path call that resolved to a LOCAL unit through a head that ALSO names a
+                // declared dependency (`mod dl { pub fn w() {} }` beside the dependency `dl`). Which one the path names is Rust's
+                // scope rule (`::dl::w` and a child module's `use dl::w` are the extern crate; a bare `dl::w` beside the root's
+                // `mod dl` is the module), and the spelling that decided it does not reach here; the local edge read the
+                // dependency's effect as the module's purity, and chaining the dependency withdrew the κ ledger's `invisible`
+                // (SPEC.md:5407). Disclosed on the caller; the local edge stands.
+                if !c.method && !c.typed {
+                    if let (Some((h, _)), Some(ts)) = (c.path.split_once("::"), targets) {
+                        // only where the local edge goes THROUGH a module of that name (not a tail match elsewhere)
+                        if h != "crate" && deps.contains(h) && ts.iter().any(|t| t.starts_with(&format!("{h}::"))) {
+                            if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                                eprintln!("FH3DEPHEAD\t{}\t{}", f.qual, c.path); // §E1 REACH COUNTER, on the ADDED branch only
+                            }
+                            direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                            unknown_why.entry(f.qual.clone()).or_default().insert(format!("ambiguous:`{h}` names a local module and a dependency"));
+                        }
+                    }
+                }
                 if let Some(targets) = targets {
                     resolved_local = true;
                     // SOUNDNESS R1649 — A TAIL TWO IMPLS CLAIM, ONE OF THEM ON `&T`. `impl Exec for &mut Conn` is keyed at module

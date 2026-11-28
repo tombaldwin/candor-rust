@@ -6633,7 +6633,54 @@ pub(crate) fn is_receiver_only_adapter(method: &str) -> bool {
 /// resolution. `Fn`/`FnMut`/`FnOnce` followed by `(` are unambiguous — they are traits, never types —
 /// which is the whole family the row names and the only one attempted. The match additionally requires
 /// a preceding `&`, `<` or `:` so a `Fn(` inside a string literal is not touched.
+/// SOUNDNESS R1827 — a RAW identifier as a macro's name (`r#mrf!()` calling `macro_rules! mrf`, `mrg!()` calling `macro_rules!
+/// r#mrg`) names the same macro as the plain one, and every macro reader compares names as strings, so the call bound to no
+/// definition and read ABSENT over the expansion's effect (EXECUTED). The `r#` of a macro-name position (an identifier followed by
+/// `!`, or the name after `macro_rules!`) is blanked to two spaces, which keeps every byte offset, line and column; a raw string
+/// (`r#"..`) is not an identifier and is untouched.
+fn unraw_macro_names(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains("r#") {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let b = text.as_bytes();
+    let is_id = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut out: Vec<u8> = b.to_vec();
+    let mut changed = false;
+    let mut i = 0usize;
+    while i + 2 < b.len() {
+        if b[i] == b'r' && b[i + 1] == b'#' && (i == 0 || !is_id(b[i - 1])) && (b[i + 2].is_ascii_alphabetic() || b[i + 2] == b'_') {
+            let mut j = i + 2;
+            while j < b.len() && is_id(b[j]) {
+                j += 1;
+            }
+            let mut k = j;
+            while k < b.len() && (b[k] == b' ' || b[k] == b'\t') {
+                k += 1;
+            }
+            let bang = k < b.len() && b[k] == b'!' && !(k + 1 < b.len() && b[k + 1] == b'=');
+            let before = text[..i].trim_end();
+            if bang || before.ends_with("macro_rules!") {
+                out[i] = b' ';
+                out[i + 1] = b' ';
+                changed = true;
+            }
+            i = j;
+            continue;
+        }
+        i += 1;
+    }
+    if !changed {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    match String::from_utf8(out) {
+        Ok(s) => std::borrow::Cow::Owned(s),
+        Err(_) => std::borrow::Cow::Borrowed(text),
+    }
+}
+
 pub(crate) fn parse_file_2015_tolerant(text: &str) -> Option<(syn::File, bool)> {
+    let unraw = unraw_macro_names(text);
+    let text: &str = &unraw;
     let first = match syn::parse_file(text) {
         Ok(f) => return Some((f, false)),
         Err(e) => e,
@@ -8620,6 +8667,11 @@ pub(crate) fn collect_local_impl_members(
                     syn::Item::Enum(en) => (&en.ident, &en.attrs),
                     _ => continue,
                 };
+                // SOUNDNESS R2062 — a derive of a trait std does not derive (`#[derive(pm::Loud)]`): the type has an impl no
+                // source shows (`model::foreign_derive_key`).
+                if crate::mbe::has_foreign_derive(attrs) {
+                    out.insert(crate::model::foreign_derive_key(&ident.to_string()));
+                }
                 for a in attrs.iter().filter(|a| a.path().is_ident("derive")) {
                     let Ok(paths) = a.parse_args_with(
                         syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated)
