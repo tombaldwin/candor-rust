@@ -200,7 +200,15 @@ fn parse_one(t: &[String], i: &mut usize) -> Option<Pred> {
         *i += 1;
         let v = t.get(*i)?.strip_prefix('"')?.to_string();
         *i += 1;
+        if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || id.is_empty() {
+            return None;
+        }
         return Some(Pred::Atom(id, Some(v)));
+    }
+    // an atom is an identifier; anything else (`...` in a doc comment's `cfg(...)`) is not a predicate
+    let ok = |s: &str| s.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if !ok(&id) {
+        return None;
     }
     Some(Pred::Atom(id, None))
 }

@@ -127,15 +127,21 @@ fn fn_path(db: &RootDatabase, f: hir::Function) -> (String, &'static str) {
 
 fn has_cfg_ancestor(n: &SyntaxNode) -> bool {
     n.ancestors().any(|a| {
-        ast::AnyHasAttrs::cast(a).is_some_and(|h| h.attrs().any(|at| at.path().is_some_and(|p| p.syntax().text() == "cfg")))
+        ast::AnyHasAttrs::cast(a).is_some_and(|h| h.attrs().any(|at| is_cfg_attr(&at)))
     })
+}
+
+/// `#[cfg(…)]`, by its text: in this syntax version a cfg attribute is a `CfgMeta` with a `cfg` KEYWORD and no
+/// `Path`, so `attr.path()` is None for it (measured: a path test never matched).
+fn is_cfg_attr(at: &ast::Attr) -> bool {
+    crate::cover::meta_split(at).is_some_and(|(n, _)| n == "cfg")
 }
 
 fn enclosing_cfg(n: &SyntaxNode) -> String {
     for a in n.ancestors() {
         if let Some(h) = ast::AnyHasAttrs::cast(a) {
             for at in h.attrs() {
-                if at.path().is_some_and(|p| p.syntax().text() == "cfg") {
+                if is_cfg_attr(&at) {
                     return crate::cover::meta_split(&at).map(|x| x.1).unwrap_or_default();
                 }
             }
@@ -282,9 +288,25 @@ impl<'a> Ctx<'a> {
             "config_dependent": cfgdep})
     }
 
+    /// A site whose enclosing fn has NO definition in ra. That is cfg-inactive only when a cfg attribute encloses it.
+    /// ra also gives no def to a fn under an attribute proc macro it could not expand (measured: tokio's
+    /// `#[tokio::test]` fns, 6,301 sites of tokio's tests read as inactive in every configuration): such a site is
+    /// ProcMacro(Attr), and one with neither a cfg nor a recorded attribute is Unresolved, never InactiveCfg.
+    fn no_def(&self, node: &SyntaxNode) -> Value {
+        let pred = enclosing_cfg(node);
+        if !pred.is_empty() {
+            return Self::not_typed("InactiveCfg", pred);
+        }
+        let (_, r, _) = self.range_key(node);
+        if let Some((_, name)) = self.attr_pm.iter().find(|(q, _)| q.contains_range(r)) {
+            return json!({"r": "not-typed", "why": "ProcMacro", "kind": "Attr", "detail": name});
+        }
+        Self::not_typed("Unresolved", "enclosing fn has no definition")
+    }
+
     fn unresolved(&self, node: &SyntaxNode, in_macro: bool, what: &str) -> Value {
         if !in_macro && self.caller_of(node) == "<inactive>" {
-            return Self::not_typed("InactiveCfg", enclosing_cfg(node));
+            return self.no_def(node);
         }
         if !self.deps_full {
             return Self::not_typed("DepMissing", format!("{what}; deps not full"));
@@ -397,7 +419,7 @@ impl<'a> Ctx<'a> {
             let callish = ast::MethodCallExpr::can_cast(node.kind()) || ast::CallExpr::can_cast(node.kind());
             if callish && self.caller_of(&node) == "<inactive>" {
                 tick(&mut self.out.tally, "inactive");
-                let b = Self::not_typed("InactiveCfg", enclosing_cfg(&node));
+                let b = self.no_def(&node);
                 self.emit(&node, "call", in_macro, b);
                 continue;
             }

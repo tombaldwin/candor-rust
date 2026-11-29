@@ -124,6 +124,10 @@ use pa::*;
 #[cfg(windows)]
 use pb::pick;
 pub fn p2_inverse() { pick(); }
+#[cfg(unix)]
+fn cfgd_callee() { std::fs::write("/tmp/u", "1").unwrap(); }
+#[cfg(unix)]
+pub fn calls_cfgd() { cfgd_callee(); }
 '''
 
 
@@ -188,6 +192,12 @@ def check_rules(a):
     ok(bool(r) and all(r[0]['answers'][c]['r'] == 'resolved' for c in win) and any(r[0]['answers'][c]['r'] == 'not-typed' for c in cfgs if c not in win),
        'cfg(windows) arm: resolved under the windows configuration(s) %s, InactiveCfg elsewhere' % win)
     ok(bool(r) and not r[0]['config_dependent'], 'a site whose CALLER is cfg-gated answers per configuration and is not config_dependent (§3.4 scopes it to the binding)')
+    r, bs = ans('std::fs::remove_file')
+    ok(bool(r) and all(r[0]['answers'][c].get('detail') for c in cfgs if c not in win),
+       'an InactiveCfg answer names its predicate (`cfg(windows)`), not an empty reason: %s' % sorted({r[0]['answers'][c].get('detail') for c in cfgs if c not in win} if r else []))
+    r, bs = ans('cfgd_callee()')
+    ok(bool(r) and any(b.get('r') == 'resolved' and b.get('config_dependent') for b in bs),
+       '§3.4(a): a resolved callee under a cfg attribute is config_dependent')
     r, bs = ans('pick()')
     cores = {(b.get('callee'), b.get('r')) for b in bs}
     ok(bool(r) and r[0]['config_dependent'] and len(cores) == 2,
