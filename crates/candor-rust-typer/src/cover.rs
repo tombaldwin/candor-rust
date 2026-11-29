@@ -378,7 +378,10 @@ impl Walker<'_> {
                         let line = text[..off.min(text.len())].bytes().filter(|b| *b == b'\n').count() + 1;
                         let w = format!("{at}:{line}");
                         self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(ctx, p.clone()), at: w.clone() });
-                        self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(ctx, Pred::Not(Box::new(p.clone()))), at: w });
+                        // a `#[test]` item has no "absent" arm worth typing (nothing else binds its name)
+                        if !test_attr {
+                            self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(ctx, Pred::Not(Box::new(p.clone()))), at: w });
+                        }
                         if is_cfg {
                             my.push(p);
                             gated = true;
