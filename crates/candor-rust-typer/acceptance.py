@@ -118,6 +118,12 @@ pub fn quiet_on() { std::fs::write("/tmp/q", "1").unwrap(); }
 #[cfg(not(QUIET))]
 pub fn quiet_off() { std::fs::write("/tmp/q", "0").unwrap(); }
 pub fn plain() { std::fs::create_dir("/tmp/d").unwrap(); }
+mod pa { pub fn pick() {} }
+mod pb { pub fn pick() { std::fs::write("/tmp/p", "1").unwrap(); } }
+use pa::*;
+#[cfg(windows)]
+use pb::pick;
+pub fn p2_inverse() { pick(); }
 '''
 
 
@@ -181,7 +187,11 @@ def check_rules(a):
     win = [c for c, x in cfgs.items() if 'windows' in x['triple']]
     ok(bool(r) and all(r[0]['answers'][c]['r'] == 'resolved' for c in win) and any(r[0]['answers'][c]['r'] == 'not-typed' for c in cfgs if c not in win),
        'cfg(windows) arm: resolved under the windows configuration(s) %s, InactiveCfg elsewhere' % win)
-    ok(bool(r) and r[0]['config_dependent'], 'cfg(windows) site is config_dependent')
+    ok(bool(r) and not r[0]['config_dependent'], 'a site whose CALLER is cfg-gated answers per configuration and is not config_dependent (§3.4 scopes it to the binding)')
+    r, bs = ans('pick()')
+    cores = {(b.get('callee'), b.get('r')) for b in bs}
+    ok(bool(r) and r[0]['config_dependent'] and len(cores) == 2,
+       'P2-inverse (a cfg(windows) `use` shadowing a glob): the binding differs by configuration and the site is config_dependent: %s' % sorted(map(str, cores)))
     for fn in ('"/tmp/q", "1"', '"/tmp/q", "0"'):
         r, bs = ans(fn)
         ok(any(b['r'] == 'resolved' for b in bs), 'tree-set atom QUIET (build.rustflags --cfg): the arm with %s is typed in some configuration (both arms bound)' % fn)

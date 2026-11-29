@@ -350,7 +350,24 @@ impl<'a> Ctx<'a> {
         }
         if matches!(name.as_str(), "include" | "include_str" | "include_bytes") {
             let lit = tt.trim_matches(|c| c == '(' || c == ')').trim().trim_matches('"').to_string();
-            if lit.starts_with('/') || lit.contains("..") || lit.starts_with('\\') {
+            // relative to the including file; outside the scanned tree (absolute, or `..` past the root) is unreadable
+            let escapes = if lit.starts_with('/') || lit.starts_with('\\') || lit.contains(':') {
+                true
+            } else {
+                let base = std::path::Path::new(&self.paths.tree).join(&self.file);
+                let mut p = base.parent().map(|d| d.to_path_buf()).unwrap_or_default();
+                for c in std::path::Path::new(&lit).components() {
+                    match c {
+                        std::path::Component::ParentDir => {
+                            p.pop();
+                        }
+                        std::path::Component::Normal(x) => p.push(x),
+                        _ => {}
+                    }
+                }
+                !p.starts_with(&self.paths.tree) || self.file.starts_with("sysroot:") || self.file.starts_with("dep:")
+            };
+            if escapes {
                 self.emit(node, "macro", in_macro, Self::not_typed("SourceUnreadable", lit));
                 return true;
             }
