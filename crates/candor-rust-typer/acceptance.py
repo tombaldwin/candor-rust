@@ -340,8 +340,10 @@ def check_audit(a):
     shutil.copytree(t, ctl)
     tcb = os.path.join(rh, 'toolchains', rn, 'bin')
     pb = subprocess.run([os.path.join(tcb, 'cargo'), 'build', '--offline', '--manifest-path', os.path.join(ctl, 'Cargo.toml'),
-                         '--target-dir', os.path.join(a.scratch, 'ctl-target')], capture_output=True, text=True,
-                        env=dict(os.environ, RUSTUP_TOOLCHAIN=rn, RUSTC=os.path.join(tcb, 'rustc'), PATH=tcb + ':' + os.environ.get('PATH', '')))
+                         '--target-dir', os.path.join(a.scratch, 'ctl-target')], capture_output=True, text=True, cwd=a.scratch,
+                        # cwd outside any repo and RUSTFLAGS= : run from the checkout, this control read candor-rust's own
+                        # .cargo/config.toml (`linker=dylint-link`) and failed on CI -- the cwd-config hazard the typer avoids
+                        env=dict(os.environ, RUSTUP_TOOLCHAIN=rn, RUSTC=os.path.join(tcb, 'rustc'), RUSTFLAGS='', PATH=tcb + ':' + os.environ.get('PATH', '')))
     why = '' if os.path.exists(m4) and os.path.exists(m5) else ' (cargo build rc=%d: %s)' % (pb.returncode, pb.stderr.strip()[-300:])
     ok(os.path.exists(m4), 'audit CONTROL s4: `cargo build` runs the build.rs and fires its marker' + why)
     ok(os.path.exists(m5), 'audit CONTROL s5: `cargo build` expands the proc macro and fires its marker' + why)
