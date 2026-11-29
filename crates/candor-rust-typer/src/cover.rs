@@ -450,11 +450,9 @@ impl Walker<'_> {
                     }
                     continue;
                 }
-                if mc.path().is_none_or(|p| p.syntax().text() != "cfg") {
-                    if let Some(tt) = mc.token_tree() {
-                        let w = format!("{at}:macro-arg");
-                        self.tt_arms(&tt.syntax().text().to_string(), &my, &w);
-                    }
+                if let Some(tt) = mc.token_tree().filter(|_| mc.path().is_none_or(|p| p.syntax().text() != "cfg")) {
+                    let w = format!("{at}:macro-arg");
+                    self.tt_arms(&tt.syntax().text().to_string(), &my, &w);
                 }
             }
             if let Some(m) = ast::Module::cast(ch.clone()) {
@@ -837,7 +835,11 @@ pub fn cover(inp: &CoverInput) -> Cover {
                 // target feature the triple does not enable by default (`-C target-feature`, the operator's
                 // choice too, but platform-shaped: reported apart); otherwise BOUND (no real triple, or
                 // contradictory) -- the S-C question
-                let class = if feature_free_sat(a, &classes, &tmap, &platform, false) {
+                let class = if !logically_sat(a) {
+                    // no build of any kind compiles it (`all(test, not(test))`, two `target_arch` values at once):
+                    // dead code, not a configuration arm
+                    "contradictory"
+                } else if feature_free_sat(a, &classes, &tmap, &platform, false) {
                     "feature"
                 } else if feature_free_sat(a, &classes, &tmap, &platform, true) {
                     "target-feature"
@@ -853,6 +855,33 @@ pub fn cover(inp: &CoverInput) -> Cover {
         .map(|(t, m, fr, why)| Config { triple: t, feat: m, free: fr.iter().map(render_atom).collect(), why: why.into() })
         .collect();
     Cover { configs, residue, arms_total: inp.arms.len(), arms_distinct: distinct.len() }
+}
+
+/// Single-valued cfg keys: at most one value at a time on any real build.
+const SINGLE: &[&str] = &["target_arch", "target_os", "target_env", "target_vendor", "target_endian", "target_pointer_width", "target_abi", "panic"];
+
+/// Is the arm satisfiable by ANY assignment of its atoms (single-valued keys taking one value)?
+fn logically_sat(a: &Arm) -> bool {
+    let mut fa = BTreeSet::new();
+    a.pred.atoms(&mut fa);
+    let atoms: Vec<Atom> = fa.into_iter().collect();
+    let n = atoms.len().min(18);
+    'm: for mask in 0..(1u32 << n) {
+        let mut s = BTreeSet::new();
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        for (j, at) in atoms.iter().take(n).enumerate() {
+            if mask & (1 << j) != 0 {
+                if SINGLE.contains(&at.0.as_str()) && !seen.insert(at.0.as_str()) {
+                    continue 'm;
+                }
+                s.insert(at.clone());
+            }
+        }
+        if a.pred.eval(&s) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Is the arm satisfiable when feature atoms are as free as the free atoms (any combination)?
