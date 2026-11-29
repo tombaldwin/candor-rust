@@ -1,0 +1,5 @@
+# The toolchain that BUILDS the typer (ra_ap 0.0.358 needs 1.98+). candor-rust's root `rust-toolchain` pins a
+# nightly for the dylint lint; this file overrides it for this crate only. It is NOT the toolchain the typer
+# scans with: that one is the operator's (rustup settings read as data, never from the scanned tree).
+[toolchain]
+channel = "1.99.1"

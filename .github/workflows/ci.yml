@@ -536,6 +536,38 @@ jobs:
       - name: Soundness per-function oracle
         run: bash soundness/oracle_pf.sh 40
 
+  # candor-rust-typer (rust-real-typer-design lane T1): the rust-analyzer typer, a SEPARATE crate with its own lock
+  # and toolchain (ra_ap 0.0.358 needs 1.98+), outside this workspace. No candor report reads it yet. This job is
+  # its acceptance: the rule seeds (proc macros, quarantine, build-script output, include reach, cfg arms), the
+  # EXEC AUDIT under strace (every execve must be the typer, the pinned toolchain's cargo/rustc or a marker shim,
+  # over six hostile seeds whose markers are shown able to fire first), std typed per configuration, two cold runs
+  # byte-identical, and serve == cold.
+  typer:
+    runs-on: ubuntu-latest
+    # measured locally: a cold ra_ap build is ~6-8 min on 4 cores, the acceptance ~2 min
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          components: rust-src, clippy
+      - name: Cache cargo (typer)
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/candor-rust-typer/target
+          key: ${{ runner.os }}-candor-typer-v1-${{ hashFiles('crates/candor-rust-typer/Cargo.lock') }}
+      - name: Install strace
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq strace
+      # RUSTFLAGS= (set-but-empty): the repo's .cargo/config.toml links with dylint-link, which this job does not
+      # install and the typer does not need.
+      - name: Build and lint the typer (own lock, --locked)
+        run: cd crates/candor-rust-typer && RUSTFLAGS= cargo +1.99.1 build --release --locked && RUSTFLAGS= cargo +1.99.1 clippy --release --locked -- -D warnings
+      - name: Typer acceptance (rules, exec audit under strace, std per configuration, determinism, serve)
+        run: CANDOR_TYPER_TEST_TOOLCHAIN=1.99.1 python3 -I crates/candor-rust-typer/acceptance.py --typer crates/candor-rust-typer/target/release/candor-rust-typer --scratch "$RUNNER_TEMP/typer-acc" --strace
+
   # The stable crates on macOS — cheap cross-OS coverage for the surface adopters `cargo install`
   # (scan/query/report/classify only; the dylint lint + soundness lanes stay Linux-only — the pinned
   # nightly build is expensive and OS-independent in what it checks).
