@@ -270,6 +270,20 @@ def make_hostile(root):
 ALLOWED_RUSTC = ('-vV', '--version')
 
 
+def strace_bad(path, a, fake, rh, rn):
+    """execve targets outside: the typer itself, the marker shims (and the /bin/sh they run under), the toolchain."""
+    bad = []
+    for l in open(path):
+        if 'execve(' not in l or ' = -1 ' in l:
+            continue
+        exe = l.split('execve("', 1)[1].split('"', 1)[0]
+        if exe == a.typer or exe.startswith(os.path.join(fake, 'toolchains')) or exe in ('/bin/sh', '/usr/bin/sh', '/bin/dash') \
+                or exe.startswith(os.path.join(rh, 'toolchains', rn)):
+            continue
+        bad.append(exe)
+    return bad
+
+
 def allowed_line(l):
     b, _, args = l.partition('\t')
     a = args.split()
@@ -304,10 +318,18 @@ def check_audit(a):
     ctl = os.path.join(a.scratch, 'ctl-s45')
     shutil.rmtree(ctl, ignore_errors=True)
     shutil.copytree(t, ctl)
-    subprocess.run([os.path.join(rh, 'toolchains', rn, 'bin', 'cargo'), 'build', '--offline', '--manifest-path', os.path.join(ctl, 'Cargo.toml'),
-                    '--target-dir', os.path.join(a.scratch, 'ctl-target')], capture_output=True, env=dict(os.environ, RUSTUP_TOOLCHAIN=rn))
-    ok(os.path.exists(m4), 'audit CONTROL s4: `cargo build` runs the build.rs and fires its marker')
-    ok(os.path.exists(m5), 'audit CONTROL s5: `cargo build` expands the proc macro and fires its marker')
+    tcb = os.path.join(rh, 'toolchains', rn, 'bin')
+    pb = subprocess.run([os.path.join(tcb, 'cargo'), 'build', '--offline', '--manifest-path', os.path.join(ctl, 'Cargo.toml'),
+                         '--target-dir', os.path.join(a.scratch, 'ctl-target')], capture_output=True, text=True,
+                        env=dict(os.environ, RUSTUP_TOOLCHAIN=rn, RUSTC=os.path.join(tcb, 'rustc'), PATH=tcb + ':' + os.environ.get('PATH', '')))
+    why = '' if os.path.exists(m4) and os.path.exists(m5) else ' (cargo build rc=%d: %s)' % (pb.returncode, pb.stderr.strip()[-300:])
+    ok(os.path.exists(m4), 'audit CONTROL s4: `cargo build` runs the build.rs and fires its marker' + why)
+    ok(os.path.exists(m5), 'audit CONTROL s5: `cargo build` expands the proc macro and fires its marker' + why)
+    if a.strace:
+        # the strace classifier must be able to FAIL: a run that execs something outside the allowed set
+        cal = os.path.join(a.scratch, 'strace-calibration.log')
+        subprocess.run(['strace', '-f', '-qq', '-e', 'trace=execve', '-o', cal, '/bin/sh', '-c', '/usr/bin/env true'], capture_output=True)
+        ok('/usr/bin/env' in strace_bad(cal, a, fake, rh, rn), 'audit CONTROL strace: the execve classifier flags a seeded `/usr/bin/env` exec')
     t6, m6 = seeds['s6']
     subprocess.run([os.path.join(rh, 'toolchains', rn, 'bin', 'cargo'), 'metadata', '--format-version', '1'], cwd=t6, capture_output=True,
                    env=dict(os.environ, RUSTUP_TOOLCHAIN=rn, CARGO_HOME=os.path.join(uh, '.cargo')), timeout=120)
@@ -336,15 +358,10 @@ def check_audit(a):
         p = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=900)
         ok(p.returncode in (0,), 'audit %s: typer rc=%d %s' % (k, p.returncode, p.stderr.strip()[-200:]))
         if a.strace:
-            bad = []
-            for l in open(os.path.join(a.scratch, 'strace-%s.log' % k)):
-                if 'execve(' not in l or ' = -1 ' in l:
-                    continue
-                exe = l.split('execve("', 1)[1].split('"', 1)[0]
-                if exe == a.typer or exe.startswith(os.path.join(fake, 'toolchains')) or exe in ('/bin/sh', '/usr/bin/sh', '/bin/dash') or exe.startswith(os.path.join(rh, 'toolchains', rn, 'bin')):
-                    continue
-                bad.append(exe)
-            ok(not bad, 'audit %s (strace): every execve is the typer, the toolchain or its marker shim: %s' % (k, sorted(set(bad))[:5]))
+            sl = os.path.join(a.scratch, 'strace-%s.log' % k)
+            bad = strace_bad(sl, a, fake, rh, rn)
+            n = sum(1 for l in open(sl) if 'execve(' in l and ' = -1 ' not in l)
+            ok(not bad and n > 1, 'audit %s (strace): %d execve, every one the typer, the toolchain or its marker shim: %s' % (k, n, sorted(set(bad))[:5]))
     lines = open(log).read().splitlines() if os.path.exists(log) else []
     bad = [l for l in lines if not allowed_line(l)]
     ok(lines and not bad, 'audit: %d toolchain calls, all in the allowed set (cargo metadata; rustc -vV/--version/--print/target-info): bad=%s' % (len(lines), bad[:3]))

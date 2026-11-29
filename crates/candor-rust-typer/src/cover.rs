@@ -283,7 +283,76 @@ impl Walker<'_> {
         self.out.files += 1;
         let sf = SourceFile::parse(&text, syntax::Edition::CURRENT).tree();
         let at = rp.strip_prefix(self.root).unwrap_or(&rp).display().to_string();
+        // a file's own inner `#![cfg(P)]` gates the whole file (tokio's tests/*.rs are `#![cfg(feature = "full")]`)
+        let mut ctx = ctx;
+        for a in sf.attrs() {
+            if let Some((is_cfg, p)) = attr_cfg(&a) {
+                let w = format!("{at}:1");
+                self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(&ctx, p.clone()), at: w.clone() });
+                self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(&ctx, Pred::Not(Box::new(p.clone()))), at: w });
+                if is_cfg {
+                    ctx.push(p);
+                }
+            }
+        }
         self.node(sf.syntax(), dir, &ctx, &at, &text);
+    }
+
+    /// Every `cfg(…)` predicate written in a token-tree text (a `macro_rules!` body, a macro call's input): the
+    /// `#[cfg(P)]`, `#[cfg_attr(P, …)]` and `cfg!(P)` spellings. A predicate naming a macro metavariable does not
+    /// parse and is skipped.
+    fn tt_arms(&mut self, tt: &str, ctx: &[Pred], w: &str) {
+        let b = tt.as_bytes();
+        let mut i = 0;
+        while let Some(off) = tt[i..].find("cfg") {
+            let j = i + off;
+            i = j + 3;
+            let prev_ok = j == 0 || !(b[j - 1].is_ascii_alphanumeric() || b[j - 1] == b'_');
+            let rest = &tt[i..];
+            let rest = rest.strip_prefix("_attr").unwrap_or(rest);
+            let rest = rest.strip_prefix('!').unwrap_or(rest).trim_start();
+            if !prev_ok || !rest.starts_with('(') {
+                continue;
+            }
+            let mut depth = 0;
+            let mut end = None;
+            for (k, c) in rest.char_indices() {
+                match c {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = Some(k);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let Some(e) = end else { continue };
+            let inner = &rest[1..e];
+            // cfg_attr(P, …): the predicate is up to the first top-level comma
+            let mut d = 0;
+            let mut cut = inner.len();
+            for (k, c) in inner.char_indices() {
+                match c {
+                    '(' => d += 1,
+                    ')' => d -= 1,
+                    ',' if d == 0 => {
+                        cut = k;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            if inner[..cut].contains('$') {
+                continue;
+            }
+            if let Some(p) = parse_pred(&inner[..cut]) {
+                self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(ctx, p.clone()), at: w.to_string() });
+                self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(ctx, Pred::Not(Box::new(p))), at: w.to_string() });
+            }
+        }
     }
 
     fn node(&mut self, n: &syntax::SyntaxNode, dir: &Path, ctx: &[Pred], at: &str, text: &str) {
@@ -358,6 +427,35 @@ impl Walker<'_> {
                             self.out.arms.push(Arm { package: self.pkg.clone(), pred: conj(ctx, Pred::Not(Box::new(p))), at: w });
                         }
                     }
+            }
+            // a macro_rules! body that writes `#[cfg(P)] $item` (tokio's `cfg_rt!`, `cfg_net!`, …): its predicates are
+            // arms. An item-position macro CALL's input is walked as source, so a `mod` declared inside one is followed
+            // and its own cfgs are collected (the gate the macro adds is the macro body's, already an arm).
+            if let Some(mr) = ast::MacroRules::cast(ch.clone()) {
+                if let Some(tt) = mr.token_tree() {
+                    let w = format!("{at}:macro_rules");
+                    self.tt_arms(&tt.syntax().text().to_string(), &my, &w);
+                }
+                continue;
+            }
+            if let Some(mc) = ast::MacroCall::cast(ch.clone()) {
+                if matches!(n.kind(), syntax::SyntaxKind::SOURCE_FILE | syntax::SyntaxKind::ITEM_LIST | syntax::SyntaxKind::MACRO_ITEMS) {
+                    if let Some(tt) = mc.token_tree() {
+                        let txt = tt.syntax().text().to_string();
+                        let inner = txt.get(1..txt.len().saturating_sub(1)).unwrap_or("").to_string();
+                        let w = format!("{at}:macro-call");
+                        self.tt_arms(&inner, &my, &w);
+                        let sf = SourceFile::parse(&inner, syntax::Edition::CURRENT).tree();
+                        self.node(sf.syntax(), dir, &my, &w, &inner);
+                    }
+                    continue;
+                }
+                if mc.path().is_none_or(|p| p.syntax().text() != "cfg") {
+                    if let Some(tt) = mc.token_tree() {
+                        let w = format!("{at}:macro-arg");
+                        self.tt_arms(&tt.syntax().text().to_string(), &my, &w);
+                    }
+                }
             }
             if let Some(m) = ast::Module::cast(ch.clone()) {
                 let name = m.name().map(|n| n.text().to_string()).unwrap_or_default();

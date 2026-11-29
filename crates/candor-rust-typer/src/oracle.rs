@@ -361,7 +361,11 @@ pub fn merge(p: &Prepared, outs: &[(String, WalkOut)], mode_serve: bool, hash_be
         let mut dep = false;
         for id in &ids {
             let b = ans.get(*id).cloned().unwrap_or_else(|| json!({"r": "not-typed", "why": "InactiveCfg", "detail": "not walked in this configuration"}));
-            cores.insert(answer_core(&b));
+            // configurations where the site is compiled and answer differently (an arm inactive in one
+            // configuration is that configuration's own answer, kept per configuration, not a disagreement)
+            if b["why"] != "InactiveCfg" {
+                cores.insert(answer_core(&b));
+            }
             dep |= b["config_dependent"] == true;
             answers.insert(id.to_string(), b);
         }
