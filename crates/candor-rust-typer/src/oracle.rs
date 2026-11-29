@@ -41,6 +41,8 @@ pub struct Cfg {
     pub conditions: Vec<String>,
     /// this configuration's own deps state (`full`, or `members-only:<cause>`)
     pub deps: String,
+    /// member crate root -> its cfg list in this configuration's project file
+    pub crate_cfgs: BTreeMap<String, Vec<String>>,
 }
 
 pub struct Prepared {
@@ -239,6 +241,12 @@ pub fn prepare(o: &Opts) -> Result<Prepared> {
             std::fs::create_dir_all(&pdir)?;
             std::fs::write(pdir.join("rust-project.json"), serde_json::to_vec(&pj)?)?;
             // the configuration's conditions: platform + free atoms, and every member's resolved features
+            let mut crate_cfgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            for cr in pj["crates"].as_array().unwrap() {
+                if cr["is_workspace_member"] == true {
+                    crate_cfgs.insert(cr["root_module"].as_str().unwrap().to_string(), cr["cfg"].as_array().unwrap().iter().filter_map(|x| x.as_str().map(String::from)).collect());
+                }
+            }
             let mut cond: BTreeSet<String> = BTreeSet::new();
             for cr in pj["crates"].as_array().unwrap() {
                 if cr["is_workspace_member"] == true {
@@ -247,7 +255,7 @@ pub fn prepare(o: &Opts) -> Result<Prepared> {
                     }
                 }
             }
-            cfgs.push(Cfg { id, config: c.clone(), pdir, local, conditions: cond.into_iter().collect(), deps: cdeps });
+            cfgs.push(Cfg { id, config: c.clone(), pdir, local, conditions: cond.into_iter().collect(), deps: cdeps, crate_cfgs });
         }
     }
     dependencies.sort_by_key(|a| a.to_string());
@@ -271,6 +279,12 @@ pub fn load(c: &Cfg) -> Result<Loaded> {
         bail!("refusing to load {}: a project directory holds candor's rust-project.json and no Cargo.toml", c.pdir.display());
     }
     let mut cc = CargoConfig { sysroot: Some(RustLibSource::Discover), all_targets: true, target: Some(c.config.triple.clone()), ..Default::default() };
+    // ra adds a `rust_analyzer` cfg atom to every workspace member; no real build sets it, so it is switched off:
+    // `#[cfg(not(rust_analyzer))]` code is typed as a build compiles it
+    cc.cfg_overrides = project_model::CfgOverrides {
+        global: ra_ap_cfg::CfgDiff::new(vec![], vec![ra_ap_cfg::CfgAtom::Flag(ra_ap_intern::Symbol::intern("rust_analyzer"))]),
+        selective: Default::default(),
+    };
     cc.extra_env.insert("RUSTC_WRAPPER".into(), Some(String::new()));
     cc.extra_env.insert("RUSTC_WORKSPACE_WRAPPER".into(), Some(String::new()));
     let lc = LoadCargoConfig { load_out_dirs_from_check: false, with_proc_macro_server: ProcMacroServerChoice::None, prefill_caches: false, num_worker_threads: 1, proc_macro_processes: 0 };
@@ -291,7 +305,7 @@ pub fn load(c: &Cfg) -> Result<Loaded> {
 
 pub fn walk_one(p: &Prepared, c: &Cfg, l: &Loaded, tree: &Path) -> WalkOut {
     let paths = Paths { tree: tree.display().to_string(), sysroot_src: p.tc.rust_src.as_ref().unwrap().display().to_string() };
-    walk::walk_members(&l.db, &l.vfs, &paths, &l.dep_roots, &p.data_env, &p.cfg_names, c.deps == "full")
+    walk::walk_members(&l.db, &l.vfs, &paths, &l.dep_roots, &p.data_env, &p.cfg_names, c.deps == "full", &c.crate_cfgs)
 }
 
 fn site_key(s: &Value) -> (String, u64, u64, String, u64) {

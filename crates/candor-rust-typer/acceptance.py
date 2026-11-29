@@ -124,6 +124,8 @@ use pa::*;
 #[cfg(windows)]
 use pb::pick;
 pub fn p2_inverse() { pick(); }
+#[cfg(not(rust_analyzer))]
+pub fn real_build_only() { std::fs::write("/tmp/r", "1").unwrap(); }
 #[cfg(unix)]
 fn cfgd_callee() { std::fs::write("/tmp/u", "1").unwrap(); }
 #[cfg(unix)]
@@ -195,6 +197,8 @@ def check_rules(a):
     r, bs = ans('std::fs::remove_file')
     ok(bool(r) and all(r[0]['answers'][c].get('detail') for c in cfgs if c not in win),
        'an InactiveCfg answer names its predicate (`cfg(windows)`), not an empty reason: %s' % sorted({r[0]['answers'][c].get('detail') for c in cfgs if c not in win} if r else []))
+    r, bs = ans('std::fs::write("/tmp/r", "1")')
+    ok(any(b.get('r') == 'resolved' for b in bs), 'ra\'s own `rust_analyzer` cfg atom is switched off: `#[cfg(not(rust_analyzer))]` code is typed')
     r, bs = ans('cfgd_callee()')
     ok(bool(r) and any(b.get('r') == 'resolved' and b.get('config_dependent') for b in bs),
        '§3.4(a): a resolved callee under a cfg attribute is config_dependent')

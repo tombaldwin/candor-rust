@@ -69,8 +69,10 @@ version = "0.44.1"
 dependencies = [
  "anyhow",
  "either",
+ "ra_ap_cfg",
  "ra_ap_hir",
  "ra_ap_ide_db",
+ "ra_ap_intern",
  "ra_ap_load-cargo",
  "ra_ap_paths",
  "ra_ap_project_model",

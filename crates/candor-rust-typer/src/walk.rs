@@ -71,6 +71,8 @@ struct Ctx<'a> {
     /// rule 5: original-file ranges of items under a proc-macro attribute, with the attribute's name
     attr_pm: Vec<(TextRange, String)>,
     adt_open: HashMap<hir::Adt, Option<String>>,
+    /// the cfg atoms of the crate being walked (from candor's own project file), to evaluate an enclosing cfg
+    crate_atoms: BTreeSet<crate::cover::Atom>,
     ordinal: HashMap<(String, u32, u32, &'static str), u32>,
 }
 
@@ -137,18 +139,6 @@ fn is_cfg_attr(at: &ast::Attr) -> bool {
     crate::cover::meta_split(at).is_some_and(|(n, _)| n == "cfg")
 }
 
-fn enclosing_cfg(n: &SyntaxNode) -> String {
-    for a in n.ancestors() {
-        if let Some(h) = ast::AnyHasAttrs::cast(a) {
-            for at in h.attrs() {
-                if is_cfg_attr(&at) {
-                    return crate::cover::meta_split(&at).map(|x| x.1).unwrap_or_default();
-                }
-            }
-        }
-    }
-    String::new()
-}
 
 impl<'a> Ctx<'a> {
     fn range_key(&self, node: &SyntaxNode) -> (String, TextRange, bool) {
@@ -293,9 +283,22 @@ impl<'a> Ctx<'a> {
     /// `#[tokio::test]` fns, 6,301 sites of tokio's tests read as inactive in every configuration): such a site is
     /// ProcMacro(Attr), and one with neither a cfg nor a recorded attribute is Unresolved, never InactiveCfg.
     fn no_def(&self, node: &SyntaxNode) -> Value {
-        let pred = enclosing_cfg(node);
-        if !pred.is_empty() {
-            return Self::not_typed("InactiveCfg", pred);
+        // InactiveCfg only when an enclosing cfg is FALSE in this crate's configuration; a cfg that holds (or no
+        // cfg at all) means ra had another reason to give the fn no definition
+        for a in node.ancestors() {
+            let Some(h) = ast::AnyHasAttrs::cast(a) else { continue };
+            for at in h.attrs() {
+                if !is_cfg_attr(&at) {
+                    continue;
+                }
+                let text = crate::cover::meta_split(&at).map(|x| x.1).unwrap_or_default();
+                let inner = text.trim().strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or("");
+                match crate::cover::parse_pred(inner) {
+                    Some(p) if p.eval(&self.crate_atoms) => {}
+                    Some(_) => return Self::not_typed("InactiveCfg", text),
+                    None => return Self::not_typed("InactiveCfg", format!("unevaluated:{text}")),
+                }
+            }
         }
         let (_, r, _) = self.range_key(node);
         if let Some((_, name)) = self.attr_pm.iter().find(|(q, _)| q.contains_range(r)) {
@@ -420,7 +423,10 @@ impl<'a> Ctx<'a> {
             if callish && self.caller_of(&node) == "<inactive>" {
                 tick(&mut self.out.tally, "inactive");
                 let b = self.no_def(&node);
-                self.emit(&node, "call", in_macro, b);
+                // the SAME form the active walk gives this node, or the site key differs between configurations
+                // (measured: lru's 304 "residue" sites were method calls keyed `call` where inactive)
+                let form = if ast::MethodCallExpr::can_cast(node.kind()) { "method" } else { "call" };
+                self.emit(&node, form, in_macro, b);
                 continue;
             }
             if let Some(mc) = ast::MethodCallExpr::cast(node.clone()) {
@@ -527,6 +533,7 @@ pub fn walk_members(
     data_env: &BTreeSet<String>,
     cfg_names: &BTreeSet<String>,
     deps_full: bool,
+    crate_cfgs: &BTreeMap<String, Vec<String>>,
 ) -> WalkOut {
     hir::attach_db(db, || {
         let sema = Semantics::new(db);
@@ -548,11 +555,14 @@ pub fn walk_members(
             attr_pm: vec![],
             adt_open: HashMap::new(),
             ordinal: HashMap::new(),
+            crate_atoms: BTreeSet::new(),
         };
         let mut seen = HashSet::new();
         let mut krates: Vec<hir::Crate> = hir::Crate::all(db).into_iter().filter(|k| origin_of(db, dep_roots, *k) == "member").collect();
         krates.sort_by_key(|k| vfs.file_path(k.root_file(db)).to_string());
         for krate in krates {
+            let root = vfs.file_path(krate.root_file(db)).to_string();
+            ctx.crate_atoms = crate_cfgs.get(&root).map(|v| v.iter().map(|a| crate::cover::parse_atom(a)).collect()).unwrap_or_default();
             let mut mods: Vec<(String, hir::Module)> = krate
                 .modules(db)
                 .into_iter()
