@@ -370,7 +370,10 @@ impl Walker<'_> {
             // the node's own cfg attributes
             if let Some(h) = ast::AnyHasAttrs::cast(ch.clone()) {
                 for a in h.attrs() {
-                    if let Some((is_cfg, p)) = attr_cfg(&a) {
+                    // `#[test]`/`#[bench]` is cfg(test) for the item it marks
+                    let test_attr = meta_split(&a).is_some_and(|(n, rest)| (n == "test" || n == "bench") && rest.is_empty());
+                    let parsed = if test_attr { Some((true, Pred::Atom("test".into(), None))) } else { attr_cfg(&a) };
+                    if let Some((is_cfg, p)) = parsed {
                         let off: usize = a.syntax().text_range().start().into();
                         let line = text[..off.min(text.len())].bytes().filter(|b| *b == b'\n').count() + 1;
                         let w = format!("{at}:{line}");

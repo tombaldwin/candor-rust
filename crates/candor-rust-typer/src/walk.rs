@@ -288,6 +288,11 @@ impl<'a> Ctx<'a> {
         for a in node.ancestors() {
             let Some(h) = ast::AnyHasAttrs::cast(a) else { continue };
             for at in h.attrs() {
+                // `#[test]` / `#[bench]` compile only under cfg(test): the builtin strips the item otherwise
+                let name = crate::cover::meta_split(&at).map(|x| x.0).unwrap_or_default();
+                if (name == "test" || name == "bench") && !self.crate_atoms.contains(&("test".to_string(), None)) {
+                    return Self::not_typed("InactiveCfg", "(test) [#[test]]");
+                }
                 if !is_cfg_attr(&at) {
                     continue;
                 }
