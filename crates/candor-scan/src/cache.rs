@@ -44,6 +44,9 @@ thread_local! {
 /// that feeds it changes; the embedded scanner version + include-tests flag make a binary upgrade or a
 /// scope change invalidate every entry automatically. A mismatch on read = full re-derivation.
 pub(crate) fn cache_schema(include_tests: bool) -> String {
+    // rev246 (rustagent-unread-leaf): SOUNDNESS R2130/R2131 — `FnInfo` gains `unread_hints` (a body's own globs and its
+    // root-anchored one-segment calls) and `FileDecls` gains `unread_seams` (in-tree `include!`s, macro-declared `mod`s). A
+    // rev245 entry deserializes both EMPTY, which is the silence they close. Mandatory.
     // rev245 (rustagent-floor3, round 2): R1701's await edge rides the join-only `<await>` marker, `.await` owners are crate-anchored, and a
     // keyword-raw macro name stays raw; a rev244 entry carries the leaf-bound typed `poll` calls.
     // rev244 (rustagent-floor3): lane rust-floor-hedges-3 — Pass A files a local trait's DECLARED receiver-member return (`model::local_trait_ret_key`) and a
@@ -832,7 +835,7 @@ pub(crate) fn cache_schema(include_tests: bool) -> String {
     // stop. Discard those wholesale rather than trust the default.
     // rev7: FnInfo gained `ret_bound_type` (⟨typeSurface.returns⟩). A rev6 entry deserializes it as
     // None, which would silently publish an EMPTY type surface off a warm cache.
-    format!("scan-{}/rev245/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
+    format!("scan-{}/rev246/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
 }
 
 /// A stable 64-bit FNV-1a content hash, hex — no extra dependency, deterministic across runs and hosts
@@ -1032,6 +1035,12 @@ pub(crate) struct FileDecls {
     /// `lang::collect_local_globs`; closes `opaque_include_modules` under re-export by glob.
     #[serde(default)]
     pub(crate) local_globs: Vec<String>,
+    /// SOUNDNESS R2130 / R2131 — the seams through which a file this scan may fail to read reaches a module's namespace
+    /// (`decls::collect_unread_seams`): `I\u{1}<module>\u{1}<path>` for an `include!` of a file the walk reads as its own (the
+    /// including module's namespace is that file's items), `M\u{1}<module>` for an out-of-line `mod NAME;` written only
+    /// inside an unexpanded item macro (`cfg_if! { mod zz; }`). A pre-rev246 entry deserializes it EMPTY: rev246.
+    #[serde(default)]
+    pub(crate) unread_seams: Vec<String>,
     /// SOUNDNESS R145 — every file an `include!` in this file named, as consulted by its last parse. Part
     /// of the cache key (`lang::include_closure_hash`), never of the decl index.
     #[serde(default)]
@@ -1417,6 +1426,13 @@ pub(crate) fn file_decls(items: &[syn::Item], include_tests: bool, rel: &Path) -
         // space a call's resolved `crate::…` path reduces to at the resolver.
         opaque_include_modules: opaque_inc.into_iter().collect(),
         local_globs: local_globs.into_iter().collect(),
+        unread_seams: {
+            let mut v = Vec::new();
+            crate::decls::collect_unread_seams(items, modpath, &dir, include_tests, &mut v);
+            v.sort();
+            v.dedup();
+            v
+        },
         include_targets: Vec::new(),
         macro_modules: {
             let mut v: Vec<String> = macro_mods.iter().cloned().collect();
@@ -1551,6 +1567,8 @@ pub(crate) struct MergedDecls {
     pub(crate) opaque_include_modules: std::collections::HashSet<String>,
     /// SOUNDNESS R145 — every file's `local_globs`, unioned.
     pub(crate) local_globs: std::collections::HashSet<String>,
+    /// SOUNDNESS R2130 / R2131 — every file's `unread_seams`, unioned.
+    pub(crate) unread_seams: std::collections::BTreeSet<String>,
     /// R452 — every file's MACRO-HIDDEN TYPE names, unioned. See `FileDecls::macro_hidden_types`.
     pub(crate) macro_hidden_types: std::collections::HashSet<String>,
     /// R452 — every file's MACRO-MENTIONED `fn` names, unioned. See `FileDecls::macro_hidden_fns`.
@@ -2635,6 +2653,7 @@ pub(crate) fn merge_decls(acc: &mut MergedDecls, fd: &FileDecls) {
     for n in &fd.local_globs {
         acc.local_globs.insert(n.clone()); // set union — order-independent (R145)
     }
+    acc.unread_seams.extend(fd.unread_seams.iter().cloned()); // set union — order-independent (R2130)
     for n in &fd.macro_hidden_types {
         acc.macro_hidden_types.insert(n.clone()); // set union — order-independent (R452)
     }
@@ -3035,6 +3054,13 @@ pub(crate) fn decl_index_digest(m: &MergedDecls) -> String {
     // which runs every scan, so no cached FnInfo depends on them today; folded in anyway because a
     // resolver-time fact that moves without moving the digest is the shape this function exists to stop
     // the day one of them is read in Pass B.
+    // unread_seams — SOUNDNESS R2130/R2131, read at the call resolver and the dispatch hedge, like the two below.
+    s.push_str("unread_seams");
+    for a in &m.unread_seams {
+        s.push('|');
+        s.push_str(a);
+    }
+    s.push('\n');
     for (name, set) in [("opaque_include_modules", &m.opaque_include_modules), ("local_globs", &m.local_globs)] {
         s.push_str(name);
         let mut v: Vec<&String> = set.iter().collect();

@@ -15477,6 +15477,37 @@ pub(crate) fn collect_opaque_include_modules(
     }
 }
 
+/// SOUNDNESS R145 / R2130 — the module(s) a glob `use <prefix>::*;` written in `modpath` imports, crate-root-relative.
+/// A `crate::`/`self::`/`super::` head anchors it; a relative head is read BOTH ways (`<here>::a` and the crate-root `a`),
+/// since which one is meant needs name resolution this pass does not do — the extra reading can only widen a hedge.
+/// One rule for a module-level glob (`collect_local_globs`) and a fn body's own (`decls::unread_hints`).
+pub(crate) fn glob_targets(prefix: &[String], modpath: &str) -> Vec<String> {
+    let join = |base: &[&str], rest: &[String]| {
+        base.iter().map(|s| s.to_string()).chain(rest.iter().cloned()).collect::<Vec<_>>().join("::")
+    };
+    let here: Vec<&str> = if modpath.is_empty() { vec![] } else { modpath.split("::").collect() };
+    let mut targets = Vec::new();
+    match prefix.first().map(String::as_str) {
+        Some("crate") => targets.push(join(&[], &prefix[1..])),
+        Some("self") => targets.push(join(&here, &prefix[1..])),
+        Some("super") => {
+            let mut base = here.clone();
+            let mut i = 0;
+            while prefix.get(i).map(String::as_str) == Some("super") {
+                base.pop();
+                i += 1;
+            }
+            targets.push(join(&base, &prefix[i..]));
+        }
+        Some(_) => {
+            targets.push(join(&here, prefix));
+            targets.push(join(&[], prefix));
+        }
+        None => {}
+    }
+    targets
+}
+
 /// SOUNDNESS R145 — every CRATE-LOCAL glob import, as `"<importing module>\u{1}<imported module>"`. A
 /// glob of a module whose namespace an unreadable `include!` supplies supplies the same unknown names to
 /// the importer (libsqlite3-sys: `mod bindings { include!(OUT_DIR..) } pub use bindings::*;`). A relative
@@ -15501,30 +15532,7 @@ pub(crate) fn collect_local_globs(
                 }
             }
             syn::UseTree::Glob(_) => {
-                let join = |base: &[&str], rest: &[String]| {
-                    base.iter().map(|s| s.to_string()).chain(rest.iter().cloned()).collect::<Vec<_>>().join("::")
-                };
-                let here: Vec<&str> = if modpath.is_empty() { vec![] } else { modpath.split("::").collect() };
-                let mut targets = Vec::new();
-                match prefix.first().map(String::as_str) {
-                    Some("crate") => targets.push(join(&[], &prefix[1..])),
-                    Some("self") => targets.push(join(&here, &prefix[1..])),
-                    Some("super") => {
-                        let mut base = here.clone();
-                        let mut i = 0;
-                        while prefix.get(i).map(String::as_str) == Some("super") {
-                            base.pop();
-                            i += 1;
-                        }
-                        targets.push(join(&base, &prefix[i..]));
-                    }
-                    Some(_) => {
-                        targets.push(join(&here, prefix));
-                        targets.push(join(&[], prefix));
-                    }
-                    None => {}
-                }
-                for tg in targets {
+                for tg in glob_targets(prefix, modpath) {
                     out.insert(format!("{modpath}\u{1}{tg}"));
                 }
             }

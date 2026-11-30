@@ -4350,6 +4350,7 @@ pub(crate) fn fninfo(
     // longer LOST, so a std/covered call classifies as it would at module level and an external crate is
     // disclosed in the ledger exactly as a module-level `use` would disclose it. Never fabrication: it only
     // resolves a name to its already-declared origin — a genuinely-local pure call stays pure.
+    let unread_hints = unread_hints(block, modpath);
     let mut local_uses = HashMap::new();
     // VEIN A — a body-local `use self::a::Tx` is relative to the fn's module, and `collect_use` can only
     // anchor it if the map it writes into says which module that is. Seeded for the walk and removed
@@ -5455,6 +5456,7 @@ pub(crate) fn fninfo(
         impl_trait: String::new(),
         impl_trait_path: String::new(),
         impl_flags: 0,
+        unread_hints,
         sc_notes: crate::sidecar::take_notes_from(sc_mark),
     }
 }
@@ -8601,6 +8603,141 @@ impl Drop for GatedModScope {
     fn drop(&mut self) {
         if self.0 {
             GATED_MOD_DEPTH.with(|c| c.set(c.get() - 1));
+        }
+    }
+}
+
+/// SOUNDNESS R2130 — `FnInfo::unread_hints`: the modules this body's OWN text puts in scope for a one-segment call, read off the
+/// syntax (nothing resolved, nothing narrowed): every BODY-level glob `use` (`*<module>`, both readings of a relative head,
+/// `lang::glob_targets`), and every call path written with a `crate::`/`self::`/`super::` head whose owner is the crate ROOT
+/// (`^<leaf>`). A nested item's body is walked too, which can only widen. The hedge it feeds fires only where a file went
+/// unread, and only on a call nothing resolved, so the list is inert in a complete scan.
+pub(crate) fn unread_hints(block: &syn::Block, modpath: &str) -> Vec<String> {
+    use syn::visit::Visit;
+    struct V<'m> {
+        modpath: &'m str,
+        out: std::collections::BTreeSet<String>,
+    }
+    impl V<'_> {
+        fn glob(&mut self, t: &syn::UseTree, prefix: &mut Vec<String>) {
+            match t {
+                syn::UseTree::Path(p) => {
+                    prefix.push(p.ident.to_string());
+                    self.glob(&p.tree, prefix);
+                    prefix.pop();
+                }
+                syn::UseTree::Group(g) => {
+                    for x in &g.items {
+                        self.glob(x, prefix);
+                    }
+                }
+                syn::UseTree::Glob(_) => {
+                    for tg in crate::lang::glob_targets(prefix, self.modpath) {
+                        self.out.insert(format!("*{tg}"));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    impl<'ast> Visit<'ast> for V<'_> {
+        fn visit_item_use(&mut self, u: &'ast syn::ItemUse) {
+            self.glob(&u.tree, &mut Vec::new());
+        }
+        fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(p) = &*c.func {
+                let segs: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                if p.qself.is_none() && p.path.leading_colon.is_none() && segs.len() >= 2 {
+                    let mut base: Vec<&str> = if self.modpath.is_empty() { vec![] } else { self.modpath.split("::").collect() };
+                    let mut i = 0;
+                    let mut rooted = false;
+                    while let Some(h) = segs.get(i).map(String::as_str) {
+                        match h {
+                            "crate" => base.clear(),
+                            "self" => {}
+                            "super" => {
+                                base.pop();
+                            }
+                            _ => break,
+                        }
+                        rooted = true;
+                        i += 1;
+                    }
+                    if rooted && base.is_empty() && i + 1 == segs.len() {
+                        self.out.insert(format!("^{}", segs[i]));
+                    }
+                }
+            }
+            syn::visit::visit_expr_call(self, c);
+        }
+    }
+    let mut v = V { modpath, out: Default::default() };
+    v.visit_block(block);
+    v.out.into_iter().collect()
+}
+
+/// SOUNDNESS R2130 / R2131 — `FileDecls::unread_seams`. Two seams through which a file the scan may fail to read reaches a
+/// module of this file:
+///   * `I\u{1}<module>\u{1}<path>` — an item-position `include!` R145 left in place because its target is a file the walk
+///     reads as its own (`lang::splice_includes`; an unreadable one carries `OPAQUE_INCLUDE_ATTR` and R145 owns it). If that
+///     file then fails to parse, the including module's namespace is missing its items. `<path>` is the target relative to
+///     the scan root, as `unanalyzed` spells it; a `concat!(env!("CARGO_MANIFEST_DIR"), "/x.rs")` target is kept as the
+///     suffix `…/x.rs` (the manifest's place under the root is not known here), which can only widen the match.
+///   * `M\u{1}<module>` — an out-of-line `mod NAME;` written only inside an unexpanded item macro's tokens (`cfg_if! { mod
+///     zz; }`, at any depth), qualified by the macro's module, and the module a `path = "…"` token there names. Read off the
+///     text, not expanded, as `collect_mod_places` (R1484) reads the same tokens; a `macro_rules!` DEFINITION places nothing.
+pub(crate) fn collect_unread_seams(items: &[syn::Item], modpath: &str, dir: &Path, include_tests: bool, out: &mut Vec<String>) {
+    fn mods_in(ts: proc_macro2::TokenStream, modpath: &str, dir: &Path, out: &mut Vec<String>) {
+        use proc_macro2::TokenTree;
+        let toks: Vec<TokenTree> = ts.into_iter().collect();
+        for (i, t) in toks.iter().enumerate() {
+            match t {
+                TokenTree::Group(g) => mods_in(g.stream(), modpath, dir, out),
+                TokenTree::Ident(id) if id == "mod" => {
+                    if let (Some(TokenTree::Ident(n)), Some(TokenTree::Punct(p))) = (toks.get(i + 1), toks.get(i + 2)) {
+                        if p.as_char() == ';' {
+                            out.push(format!("M\u{1}{}", qualify(modpath, &n.to_string())));
+                        }
+                    }
+                }
+                TokenTree::Ident(id) if id == "path" => {
+                    if let (Some(TokenTree::Punct(p)), Some(TokenTree::Literal(l))) = (toks.get(i + 1), toks.get(i + 2)) {
+                        let lit = l.to_string();
+                        if p.as_char() == '=' && lit.len() >= 2 && lit.starts_with('"') && lit.ends_with('"') {
+                            let v = &lit[1..lit.len() - 1];
+                            out.push(format!("M\u{1}{}", module_path(&normalize_rel(&dir.join(v)))));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    for it in items {
+        match it {
+            syn::Item::Mod(md) if include_tests || !is_cfg_test(&md.attrs) => {
+                if let Some((_, inner)) = &md.content {
+                    collect_unread_seams(inner, &qualify(modpath, &md.ident.to_string()), dir, include_tests, out);
+                }
+            }
+            syn::Item::Macro(m) if m.ident.is_none() && (include_tests || !is_cfg_test(&m.attrs)) => {
+                if crate::lang::is_include_macro(&m.mac) {
+                    if crate::lang::has_marker(&m.attrs, crate::lang::OPAQUE_INCLUDE_ATTR) {
+                        continue;
+                    }
+                    if let Some(t) = crate::lang::include_target(&m.mac, dir, Path::new("")) {
+                        let rel = if t.is_absolute() {
+                            format!("…{}", t.to_string_lossy())
+                        } else {
+                            normalize_rel(&t).to_string_lossy().into_owned()
+                        };
+                        out.push(format!("I\u{1}{modpath}\u{1}{rel}"));
+                    }
+                } else if !m.mac.path.is_ident("macro_rules") {
+                    mods_in(m.mac.tokens.clone(), modpath, dir, out);
+                }
+            }
+            _ => {}
         }
     }
 }

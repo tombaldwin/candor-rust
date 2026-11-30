@@ -403,6 +403,14 @@ pub(crate) struct FnInfo {
     /// trait's member runs — neither may be read as "the inherent method wins".
     #[serde(rename = "if", default, skip_serializing_if = "crate::model::is_zero_u8")]
     pub(crate) impl_flags: u8,
+    /// SOUNDNESS R2130 — what this body's own text says about the modules a ONE-SEGMENT call in it may name, beyond its
+    /// enclosing module (`decls::unread_hints`): `*<module>` for each module a BODY-level glob imports (`{ use zz::*; f() }`,
+    /// both readings of a relative head), `^<leaf>` for each call WRITTEN with a `crate::`/`self::`/`super::` head that
+    /// anchors at the crate ROOT (`crate::f()`, `super::f()` one level down), which the path expansion hands on as the bare
+    /// leaf `f`. Read only where a file of the crate went unread (`scan.rs`, the unread-scope hedge). Cached (`cache_schema`
+    /// rev246): a pre-rev entry would deserialize it EMPTY, which reproduces the silence.
+    #[serde(rename = "uh", default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) unread_hints: Vec<String>,
     /// STEP 0b instrument only (`sidecar.rs`): the notes the collector made at this body's call sites (refusals, dispatches,
     /// macro groups, visited call forms), each with its site. Empty unless `CANDOR_SIDECAR` is on; never read, never cached.
     #[serde(skip)]

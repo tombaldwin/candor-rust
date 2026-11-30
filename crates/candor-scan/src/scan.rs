@@ -4868,6 +4868,50 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         }
         m
     };
+    // SOUNDNESS R2130 — THE MODULES WHOSE NAMESPACE A FILE THIS SCAN COULD NOT READ MAY BE SUPPLYING NAMES TO, each with what
+    // went unread (`<module>` -> {"module crate::zz", "include! file src/inc.rs", ..}). rustc resolves a one-segment name in
+    // the caller's module: its items, its `use`s, its globs; so the modules an unread file can supply are computable from the
+    // READ files alone. Seeds: every unread file's module (its `#[path]` owner beside it: `pm` for `other_file.rs`), the
+    // crate root when the root file is unread, and the module holding an `include!` of a file the walk read as its own and
+    // then could not parse (`FileDecls::unread_seams`). Closed under crate-local glob imports exactly as R145's opaque
+    // scope and R1853's minted scope are (`lang::minted_scope`, the same edges). Empty in a complete scan.
+    // R2131 — and the modules the crate DECLARES out of line, `mod NAME;` written plainly or only inside an unexpanded item
+    // macro (`cfg_if! { mod zz; }`): an unread file among them is in the module tree, so a dispatch over a local trait may
+    // reach an implementor in it (the R2122(b) hedge and the union row below).
+    let mut unread_scope: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut unread_mods: BTreeSet<String> = BTreeSet::new();
+    let mut unread_in_tree = false;
+    if !unanalyzed_units.is_empty() {
+        unread_mods = unanalyzed_units.iter().map(|u| module_path(Path::new(&u.path))).collect();
+        for (own, arms) in &redirect_arms {
+            if arms.iter().any(|a| unread_mods.contains(a.strip_prefix("crate::").unwrap_or(a))) {
+                unread_mods.insert(own.strip_prefix("crate::").unwrap_or(own).to_string());
+            }
+        }
+        let mut seed: HashSet<String> = unread_mods
+            .iter()
+            .map(|m| if m.is_empty() { "\u{1}module crate".to_string() } else { format!("{m}\u{1}module crate::{m}") })
+            .collect();
+        let unread_paths: Vec<String> = unanalyzed_units.iter().map(|u| u.path.replace('\\', "/")).collect();
+        for e in &merged.unread_seams {
+            let Some((module, target)) = e.strip_prefix("I\u{1}").and_then(|r| r.split_once('\u{1}')) else { continue };
+            let hit = match target.strip_prefix('…') {
+                Some(suffix) => unread_paths.iter().any(|p| p.ends_with(suffix)),
+                None => unread_paths.iter().any(|p| p == target),
+            };
+            if hit {
+                seed.insert(format!("{module}\u{1}include! file {target}"));
+            }
+        }
+        unread_scope = crate::lang::minted_scope(&seed, &merged.local_globs);
+        let declared: HashSet<&str> = merged
+            .i1_foreign_macros
+            .iter()
+            .filter_map(|e| e.strip_prefix('%'))
+            .chain(merged.unread_seams.iter().filter_map(|e| e.strip_prefix("M\u{1}")))
+            .collect();
+        unread_in_tree = unread_mods.contains("") || unread_mods.iter().any(|m| declared.contains(m.as_str()));
+    }
     for f in &fns {
         if i1c_on && !f.refusals.iter().any(|w| w == crate::model::MBE_TWIN_WHY) {
             let hit = f.i1_cand.as_deref().is_some_and(|c| {
@@ -9732,6 +9776,39 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 unknown_why.entry(f.qual.clone()).or_default()
                     .insert("macro:items hidden by an include! this scan could not read".to_string());
             }
+            // §4 HONESTY — SOUNDNESS R2130, A NAME A FILE THIS SCAN COULD NOT READ MAY BE SUPPLYING. R145's question asked of a
+            // file the walk DID open and could not parse: a call nothing resolved (no unit, no `use` binding, no classifier rule,
+            // no dependency hit — R145's filter, unchanged) whose callee is looked up in a module of `unread_scope`. EXECUTED
+            // (`soundness/unread-leaf`): a module-level glob of the unread module (`use zz::*;`, in the root or a sibling), a
+            // transitive glob through a read prelude, a body-level glob (`{ use crate::zz::*; f() }`, one segment or nested), a
+            // name the unread file mints with its own `macro_rules!`, an in-tree `include!` whose file failed to parse (and a
+            // child that globs its includer), a glob of a `#[path]` module, and, with the crate ROOT unread, `crate::f()`,
+            // `super::f()`, `use crate::f; f()`, `use super::*; f()` and `use crate::*; f()` — every one read ABSENT on 0.44.2
+            // and main over an executed `env::var`.
+            //
+            // SITE-LEVEL, AND NOT NAME-NARROWED: the hedge sits on the unit whose call resolved to nothing, and only where that
+            // call is looked up in a module the unread file's namespace reaches; a module no glob of it reaches is untouched.
+            // No name harvested from the broken file narrows it (a lexical pass of a file that does not parse is a lower bound
+            // on its names; `t13::u13_minted`'s callee is minted by a `macro_rules!` in it). The prelude denylist is R145's.
+            if !r128_fired
+                && !c.is_macro
+                && !c.method
+                && !c.typed
+                && !already_handled
+                && !unread_scope.is_empty()
+                && !c.path.contains('<')
+                && !local_types.contains(&c.leaf)
+                && !matches!(c.leaf.as_str(), "Some" | "Ok" | "Err" | "drop" | "size_of" | "size_of_val" | "align_of" | "align_of_val")
+            {
+                let labels = unread_scope_labels(&f.qual, &c.path, &c.leaf, &f.unread_hints, &local_types, trait_decls, &unread_scope);
+                if !labels.is_empty() && crate::lang::reach_debug() {
+                    eprintln!("R2130LEAF\t{}\t{}\t{labels:?}", f.qual, c.path); // §E1 REACH COUNTER
+                }
+                for l in labels {
+                    direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                    unknown_why.entry(f.qual.clone()).or_default().insert(format!("unresolved:{l} was not analyzed"));
+                }
+            }
             // §4 HONESTY — SOUNDNESS R1853 (rust-macropath L1(a)), THE CALLER SIDE OF TEXT THIS ENGINE LEFT UNEXPANDED. R128 discloses
             // only the caller that spells the hidden module's `crate::` path; rustc resolves a BARE name against the caller's module and
             // a `use`d one against the module the `use` names, so a bare, `use`-imported (named, renamed or glob) call of a name that
@@ -10238,18 +10315,14 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     // unread for (a) — the surviving files' `crate::x()` calls reach here expanded to the bare leaf `x`, indistinguishable
     // from a prelude call, so only a hedge on every unresolved bare call would cover it; a module declared only inside an
     // unexpanded macro (`cfg_if!` among them) for (b); and an `include!`d file.
-    // Disclosure-adding only. `CANDOR_R2122_OFF=1`.
-    if !unanalyzed_units.is_empty() && !candor_report::env::switch("CANDOR_R2122_OFF") {
+    // Disclosure-adding only (insert-only into `direct`/`unknown_why`); no kill switch (`CANDOR_R2122_OFF` retired, lane
+    // rust-unread-leaf, per the efficiency rule for an additive change).
+    // SOUNDNESS R2130 closes the glob / root / `include!` residual above (`unread_scope`, at the call resolver); SOUNDNESS
+    // R2131 the macro-declared module for (b) (`unread_in_tree` reads `FileDecls::unread_seams`' `M` entries too).
+    if !unanalyzed_units.is_empty() {
         // module paths whose source this scan never read (typer-unread files are analysed and are not here)
-        let mut unread: BTreeSet<String> = unanalyzed_units.iter().map(|u| module_path(Path::new(&u.path))).collect();
-        for (own, arms) in &redirect_arms {
-            if arms.iter().any(|a| unread.contains(a.strip_prefix("crate::").unwrap_or(a))) {
-                unread.insert(own.strip_prefix("crate::").unwrap_or(own).to_string());
-            }
-        }
-        let root_unread = unread.contains("");
-        let declared: HashSet<&str> = merged.i1_foreign_macros.iter().filter_map(|e| e.strip_prefix('%')).collect();
-        let in_tree = root_unread || unread.iter().any(|m| declared.contains(m.as_str()));
+        let unread = &unread_mods;
+        let in_tree = unread_in_tree;
         // the module a written path's OWNER sits in: its LONGEST module prefix this scan knows of — read (`file_mods`) or
         // not. Only an unread one is a hedge: `deep::inner::f` where `deep/mod.rs` is unread but `deep/inner.rs` was read
         // names a unit this scan has.
@@ -11983,6 +12056,18 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     if candor_report::env::trace("CANDOR_R529_INSTR") {
                         eprintln!("R529HIT\tUNION-LOCAL\t{trait_leaf}::{method}"); // §E1 REACH PROBE
                     }
+                }
+                // SOUNDNESS R2132 — a file this scan could not read is IN THE MODULE TREE (`unread_in_tree`: an out-of-line
+                // `mod` some read file declares, plainly or inside an unexpanded item macro, or the crate root): an implementor
+                // may sit in it, so the implementors this union was taken over are not the union. The same hedge R2122(b) puts
+                // on each in-crate dispatch site, on the row a chained consumer joins (EXECUTED: `soundness/unread-leaf` fxK,
+                // `Loud3::go` read `[]` on 0.44.2 and main with the effectful `impl Loud3 for Z` in the unread `zz.rs`).
+                if unread_in_tree {
+                    if crate::lang::reach_debug() {
+                        eprintln!("R2132UNION\t{trait_leaf}::{method}"); // §E1 REACH COUNTER
+                    }
+                    inf_u.insert("Unknown");
+                    why_u.insert(own_hedge.clone());
                 }
                 // ⟨0.40⟩ SOUNDNESS R609 — A PURE-ONLY UNION IS PUBLISHED, NOT DROPPED.
                 //
@@ -14367,6 +14452,48 @@ fn opaque_scope_names(
     }
 }
 
+
+/// SOUNDNESS R2130 — what went unread in the module(s) this call's callee is looked up in (`unread_scope`, glob closure
+/// inside). The module is the caller's for a one-segment path, plus every module the body's own globs import and the crate
+/// root for a leaf the body WROTE with a root-anchored head (`FnInfo::unread_hints`); for a `crate::f` path, the root; for a
+/// qualified path, the owner read crate-rooted and relative to the caller (`opaque_scope_names`' two readings).
+fn unread_scope_labels(
+    caller: &str,
+    path: &str,
+    leaf: &str,
+    hints: &[String],
+    local_types: &std::collections::HashSet<String>,
+    trait_decls: &HashMap<String, crate::model::LocalTrait>,
+    scope: &HashMap<String, std::collections::HashSet<String>>,
+) -> BTreeSet<String> {
+    let segs: Vec<&str> = caller.split("::").collect();
+    let n = segs.len();
+    let module = if n >= 2 && (local_types.contains(segs[n - 2]) || trait_decls.contains_key(segs[n - 2])) {
+        segs[..n - 2].join("::")
+    } else {
+        segs[..n.saturating_sub(1)].join("::")
+    };
+    let mut owners: Vec<String> = Vec::new();
+    match path.strip_prefix("crate::") {
+        Some(rest) => owners.push(rest.rsplit_once("::").map_or(String::new(), |(o, _)| o.to_string())),
+        None => match path.rsplit_once("::") {
+            None => {
+                owners.push(module.clone());
+                owners.extend(hints.iter().filter_map(|h| h.strip_prefix('*')).map(String::from));
+                if hints.iter().any(|h| h.strip_prefix('^') == Some(leaf)) {
+                    owners.push(String::new());
+                }
+            }
+            Some((owner, _)) => {
+                owners.push(owner.to_string());
+                if !module.is_empty() {
+                    owners.push(format!("{module}::{owner}"));
+                }
+            }
+        },
+    }
+    owners.iter().filter_map(|o| scope.get(o)).flatten().cloned().collect()
+}
 
 /// SOUNDNESS R1853 (rust-macropath L1(a)) — does an unexpanded LOCAL impl-item / trait-item invocation declare `leaf` for the
 /// receiver's type `ty`, or for a trait that type implements (`traits`)? `members` holds `"<Owner>\u{1}<name>"`.
