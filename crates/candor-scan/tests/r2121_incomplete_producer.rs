@@ -14,6 +14,7 @@
 //! - `fx3`: `src/zz.rs` holds the only effectful implementor of `Sink`. The incomplete arm replaces it with an unparseable
 //!   body. The incomplete report still publishes `Sink::put_r2121`'s `interfaceUnion` row — pure, from `Quiet` alone — and
 //!   that HIT short-circuited the consumer's dispatch hedge: `[]` + `invisible` where the complete arm charged `Env`.
+//! - `fx4`: a trait in scope whose declaration is in the unread file (see its test).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -188,4 +189,31 @@ fn r2121_an_incomplete_producers_interface_union_is_not_a_closed_union() {
     // A union row from a COMPLETE report is unchanged: the effectful implementor is charged, with no hedge beside it.
     assert!(!complete["u_union_dyn"].0.contains(&"Unknown".to_string()), "{:?}", complete["u_union_dyn"]);
     let _ = std::fs::remove_dir_all(&a.work);
+}
+
+/// `fx4`: a trait declared in the producer file that could not be read (`extb::zz::Ext`, re-exported at the root), imported by
+/// the consumer and called on a receiver of a THIRD, complete package (`basea::T`). The incomplete report publishes the trait
+/// under no name, so neither the walk (over `basea`'s closed type) nor the in-scope-trait join saw it: `t.ext_r2121()` read
+/// ABSENT, no `Unknown` and no `invisible`, where the complete report charged the impl's `Env` (executed).
+#[test]
+fn r2121_a_trait_in_scope_from_an_incomplete_producer_is_unread() {
+    let work = tmp("fx4");
+    let cache = work.join("cache");
+    copy_tree(&fx("fx4").join("a"), &work.join("a"));
+    copy_tree(&fx("fx4").join("lib"), &work.join("lib"));
+    copy_tree(&fx("fx4").join("lib"), &work.join("libbad"));
+    std::fs::write(work.join("libbad/src/zz.rs"), "fn broken( {\n").unwrap();
+    copy_tree(&fx("fx4").join("app"), &work.join("app"));
+    let app = work.join("app");
+    for (n, d) in [("a", "a"), ("b", "lib"), ("bbad", "libbad")] {
+        produce(&work.join(d), &work.join(format!("{n}.json")), &cache);
+    }
+    let arm = |b: &str| format!("{},{}", work.join("a.json").display(), work.join(format!("{b}.json")).display());
+    let (complete, _) = consume(&app, &cache, &arm("b"));
+    assert!(complete.get("u_ext").is_some_and(|r| r.0.contains(&"Env".to_string())), "control: {complete:?}");
+    let (inc, _) = consume(&app, &cache, &arm("bbad"));
+    at_least(&complete, &inc, "incomplete");
+    assert_eq!(gate(&app, &cache, &arm("b"), "deny Env Unknown u_ext", &work), 1);
+    assert_eq!(gate(&app, &cache, &arm("bbad"), "deny Env Unknown u_ext", &work), 1);
+    let _ = std::fs::remove_dir_all(&work);
 }

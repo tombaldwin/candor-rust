@@ -1,0 +1,8 @@
+[package]
+name = "extb"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+basea = { path = "../a" }
+
+[workspace]
