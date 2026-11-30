@@ -408,8 +408,8 @@ pub(crate) fn unread_files(h: &Handoff, dir: &str, files: &[String]) -> Vec<Stri
 #[allow(clippy::too_many_arguments)]
 /// `CANDOR_T2A_INSTR`: one line per effect the union adds directly, and per edge it keeps: the lane's partition of bucket 1
 /// by mechanism and by the configurations that gave the answer. Never read by any route.
-fn trace_add(on: bool, caller: &str, mech: &str, what: &str, cfgs: &str) {
-    if on {
+fn trace_add(caller: &str, mech: &str, what: &str, cfgs: &str) {
+    if candor_report::env::trace("CANDOR_T2A_INSTR") {
         eprintln!("T2AADD\t{caller}\t{mech}\t{what}\t{cfgs}"); // §E1 REACH COUNTER
     }
 }
@@ -423,7 +423,6 @@ pub(crate) fn union(
     sink: DepSink<'_>,
 ) -> Tally {
     let mut t = Tally::default();
-    let instr = candor_report::env::trace("CANDOR_T2A_INSTR");
     let Some(pre) = prefix_of(h, inp.dir) else { return t };
     let mine: BTreeSet<String> = inp.files.iter().map(|f| format!("{pre}{f}")).collect();
     // candor's units, attributed to the INNERMOST typer declaration whose range holds their `loc`
@@ -520,7 +519,7 @@ pub(crate) fn union(
                             incomplete.entry(caller.clone()).or_default().insert(e);
                         }
                         t.std_charged += 1;
-                        trace_add(instr, &caller, "std-classify", &format!("{e}:{}", a.callee), &cfgs);
+                        trace_add(&caller, "std-classify", &format!("{e}:{}", a.callee), &cfgs);
                     }
                 }
                 continue;
@@ -558,7 +557,7 @@ pub(crate) fn union(
                                     t.dep_disclosure_only += 1;
                                     break;
                                 }
-                                trace_add(instr, &caller, "dep-join", &format!("{}:{cr}#{k}", de.effects.iter().copied().collect::<Vec<_>>().join("+")), &cfgs);
+                                trace_add(&caller, "dep-join", &format!("{}:{cr}#{k}", de.effects.iter().copied().collect::<Vec<_>>().join("+")), &cfgs);
                                 apply_dep_fn(de, &caller, DepSink {
                                     direct: &mut *direct, hosts: &mut *hosts, cmds: &mut *cmds, paths: &mut *paths,
                                     tables: &mut *tables, incomplete: &mut *incomplete, unknown_why: &mut *unknown_why,
@@ -584,7 +583,7 @@ pub(crate) fn union(
                                     incomplete.entry(caller.clone()).or_default().insert(e);
                                 }
                                 t.std_charged += 1;
-                                trace_add(instr, &caller, "dep-classify", &format!("{e}:{}", a.callee), &cfgs);
+                                trace_add(&caller, "dep-classify", &format!("{e}:{}", a.callee), &cfgs);
                             }
                         }
                     }
@@ -620,7 +619,7 @@ pub(crate) fn union(
         } else if calls.entry(a.clone()).or_default().insert(b.clone()) {
             t.local_edges += 1;
             let mech = if hand_inferred.get(&b).is_some_and(|e| !e.is_empty()) { "edge-to-hand-charged" } else { "edge-to-typer-charged" };
-            trace_add(instr, &a, mech, &b, &cfgs);
+            trace_add(&a, mech, &b, &cfgs);
         }
     }
     t
