@@ -1360,10 +1360,7 @@ pub(crate) fn join_through_exact<'a>(
                 // one channel; a fresh report that publishes NO manifest (a pre-⟨0.40⟩ producer) is not
                 // distrusted and is unchanged here.
                 let pkg = t.split_once('#').map_or("", |(p, _)| p);
-                let withheld = idx.surface.distrusted.contains(pkg)
-                    && idx.crates.contains(pkg)
-                    && !idx.judged_nothing_pkgs.contains(pkg);
-                w.deref_open = idx.surface.manifest_pkgs.contains(pkg) || withheld;
+                w.deref_open = idx.surface.manifest_pkgs.contains(pkg) || idx.manifest_withheld(pkg);
                 break;
             }
         }
