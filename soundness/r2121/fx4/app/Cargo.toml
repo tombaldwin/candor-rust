@@ -1,0 +1,9 @@
+[package]
+name = "extapp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+basea = { path = "../a" }
+extb = { path = "../lib" }
+
+[workspace]

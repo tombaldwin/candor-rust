@@ -1452,8 +1452,8 @@ pub(crate) fn in_scope_publishes(
 ///   * `chained`: every chained TRAIT (kind known) publishing `member`, matched the way `in_scope_publishes` matches —
 ///     by the `use` leaf, or by a glob of a chained package; the caller joins its default or type impl body.
 ///   * `unread`: every `use` that may name a trait of a package this scan has NO report for — a glob of a manifest
-///     dependency that is not chained, or an UpperCamelCase leaf imported from one. Its members cannot be read, so the
-///     caller DISCLOSES.
+///     dependency that is not chained, or an UpperCamelCase leaf imported from one — or whose report is incomplete or
+///     stale (SOUNDNESS R2121). Its members cannot be read, so the caller DISCLOSES.
 pub(crate) struct ScopeTraits {
     pub(crate) chained: Vec<String>,
     pub(crate) unread: Vec<String>,
@@ -1495,11 +1495,26 @@ pub(crate) fn in_scope_traits(
         .iter()
         .filter(|u| {
             let head = real_head(u);
-            if !u.contains("::") || !manifest.contains(&head) || idx.crates.contains(&head) {
+            if !u.contains("::") || !manifest.contains(&head) {
                 return false;
             }
             let leaf = u.rsplit("::").next().unwrap_or("");
-            leaf == "*" || leaf.chars().next().is_some_and(char::is_uppercase)
+            let shaped = leaf == "*" || leaf.chars().next().is_some_and(char::is_uppercase);
+            if !idx.crates.contains(&head) {
+                return shaped;
+            }
+            // SOUNDNESS R2121 — …and a package whose report this scan HAS but which declares itself incomplete (or is
+            // stale): a trait declared in a file its producer could not read is on the wire under no name, so the chained
+            // arm above cannot see it. `use extb::Ext; t.ext()` over a dependency receiver read ABSENT — no `Unknown`,
+            // no `invisible` — where the complete report charged the trait impl's `Env` (executed). A leaf the report
+            // keys as a NON-trait type is not a trait and is left alone.
+            if !idx.incomplete_pkgs.contains(&head) && !idx.untrusted.contains(&head) {
+                return false;
+            }
+            shaped
+                && (leaf == "*"
+                    || !matches!(idx.surface.type_key(&head, leaf).and_then(|k| idx.surface.kind(&k)),
+                                 Some(k) if k != KIND_PROTOCOL))
         })
         .map(|u| (*u).clone())
         .collect();
