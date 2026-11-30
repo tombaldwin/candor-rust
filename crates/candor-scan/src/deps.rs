@@ -906,6 +906,23 @@ pub(crate) fn load_dep_reports(spec: Option<&str>) -> DepIndex {
                         de.incomplete.insert(eff);
                     }
                 }
+                // SOUNDNESS R2121 — AN `interfaceUnion` ROW FROM A REPORT THAT DECLARES ITSELF INCOMPLETE IS NOT A
+                // CLOSED UNION. Every other entry of such a report is kept as it is because it was derived from
+                // source the producer DID read (see `DepIndex::incomplete_pkgs`). A union row is different: it
+                // claims "these are ALL the implementors", and an implementor can sit in exactly the file the
+                // producer could not read. Joined as is, the HIT short-circuits the consumer's own dispatch hedge
+                // (R608's conjunct 3: a key on the wire answers), so `s.put()` over `&dyn dep::Sink` read `[]` +
+                // `invisible` where the complete producer charged the implementor's `Env` — executed, and
+                // `deny Env Unknown` 1 -> 0. The union is still joined (what it names is true); it ADDS the
+                // dispatch hedge §4 names for an owner that resolves and a body that does not.
+                let is_union_row = e.get("interfaceUnion").and_then(|x| x.as_bool()).unwrap_or(false);
+                if incomplete && is_union_row {
+                    de.effects.insert("Unknown");
+                    de.unknown_why.insert(match qual.rsplit_once("::") {
+                        Some((owner, meth)) => format!("dispatch:{owner}.{meth}"),
+                        None => format!("ambiguous:union over unanalyzed source `{qual}`"),
+                    });
+                }
             }
             // ⟨0.40⟩ SOUNDNESS R1243 — A REASONLESS `Unknown` GETS ITS REGISTERED PROVENANCE REASON HERE, PER ENTRY,
             // where §6.2 says to implement it ("at the source, not at the join"): `dep:<hash>` when the entry and

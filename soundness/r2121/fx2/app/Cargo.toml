@@ -1,0 +1,8 @@
+[package]
+name = "wrapapp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+wraplib = { path = "../lib" }
+
+[workspace]

@@ -1337,10 +1337,33 @@ pub(crate) fn join_through_exact<'a>(
             Some(TypeInfo { supers: Some(_), deref: None, .. }) => break,
             Some(TypeInfo { supers: Some(_), deref: Some(d), .. }) => t = d.clone(),
             _ => {
-                // Only a package whose manifest is TRUSTED can leave a chain open; anything else is
-                // disclosed by coverage (see `manifest_pkgs`).
+                // The chain ends OPEN on a node whose members are unknown: no key, a kind-only key, or a key
+                // in a package whose manifest this consumer does not trust. For a CHAINED package that is a
+                // structural miss and the caller ADDS `Unknown` (SPEC §2 ⟨0.40⟩ Rust permission row 3, and the
+                // copy rule: "a copy that is stale, judged nothing or malformed contributes a MISS").
+                //
+                // SOUNDNESS R2121 — this used to ask `manifest_pkgs` alone, on the reading that a package
+                // without a trusted manifest "is disclosed by coverage". Coverage is withheld from such a
+                // package, so the call does gain `invisible` — but that REPLACED the hedge instead of adding
+                // to it, and `invisible` arms no `deny … Unknown`. A producer copy with one stray file it could
+                // not parse took a chained consumer from `Unknown` to `[]` + `invisible` on every member read
+                // through a kind-only node (executed fixture: `w.leak()` through a `Deref` the producer could
+                // not see reads `Env`, and `deny Env Unknown` went 1 -> 0); a STALE copy of the same report did
+                // the same. A distrusted manifest says LESS than a trusted kind-only one, so it must disclose at
+                // least as much.
+                //
+                // So the packages asked are the CHAINED ones whose manifest the load DISTRUSTED — a stale, an
+                // incomplete or a malformed copy (`SurfaceIdx::distrusted`) — less one: a report that JUDGED
+                // NOTHING (⟨0.24⟩ reads it "exactly as if unchained"; it published no unit, so no complete copy
+                // of it hedges here, and a hedge would bypass R608's conventionally-pure exemption for a
+                // trait-only crate). An UNCHAINED package has no report and the κ ledger's `invisible` is its
+                // one channel; a fresh report that publishes NO manifest (a pre-⟨0.40⟩ producer) is not
+                // distrusted and is unchanged here.
                 let pkg = t.split_once('#').map_or("", |(p, _)| p);
-                w.deref_open = idx.surface.manifest_pkgs.contains(pkg);
+                let withheld = idx.surface.distrusted.contains(pkg)
+                    && idx.crates.contains(pkg)
+                    && !idx.judged_nothing_pkgs.contains(pkg);
+                w.deref_open = idx.surface.manifest_pkgs.contains(pkg) || withheld;
                 break;
             }
         }
