@@ -710,6 +710,53 @@ pub(crate) const SUPER_SCOPE_MARKER: &str = "super::";
 /// a file-level `Cmd` binding, so `Cmd::new("true").spawn()` inside the body was charged `Exec` with
 /// `cmds: ["true"]` for a body that only ever wrote a file. The item-kind list lives here once so the two
 /// halves cannot answer the same question differently.
+/// SOUNDNESS R2139 — the module whose subtree sees a binding of visibility `v` written in `modpath`; `None` is crate-wide (`pub`,
+/// `pub(crate)`, or a scope that reduces to the crate root).
+pub(crate) fn vis_scope(v: &syn::Visibility, modpath: &str) -> Option<String> {
+    let here: Vec<&str> = modpath.split("::").filter(|s| !s.is_empty()).collect();
+    let sc: Vec<String> = match v {
+        syn::Visibility::Public(_) => return None,
+        syn::Visibility::Inherited => here.iter().map(|s| s.to_string()).collect(),
+        syn::Visibility::Restricted(r) => {
+            let segs: Vec<String> = r.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            let mut out: Vec<String> = Vec::new();
+            for (i, s) in segs.iter().enumerate() {
+                match s.as_str() {
+                    "crate" if i == 0 => {}
+                    "self" if i == 0 => out = here.iter().map(|s| s.to_string()).collect(),
+                    "super" => {
+                        if i == 0 {
+                            out = here.iter().map(|s| s.to_string()).collect();
+                        }
+                        out.pop();
+                    }
+                    x => out.push(x.to_string()),
+                }
+            }
+            out
+        }
+    };
+    (!sc.is_empty()).then(|| sc.join("::"))
+}
+
+/// SOUNDNESS R2139 — the written visibility of a module-level item that binds a name (`None`: the kind carries none).
+pub(crate) fn item_visibility(it: &syn::Item) -> Option<&syn::Visibility> {
+    Some(match it {
+        syn::Item::Fn(x) => &x.vis,
+        syn::Item::Struct(x) => &x.vis,
+        syn::Item::Enum(x) => &x.vis,
+        syn::Item::Union(x) => &x.vis,
+        syn::Item::Type(x) => &x.vis,
+        syn::Item::Trait(x) => &x.vis,
+        syn::Item::TraitAlias(x) => &x.vis,
+        syn::Item::Mod(x) => &x.vis,
+        syn::Item::Const(x) => &x.vis,
+        syn::Item::Static(x) => &x.vis,
+        syn::Item::ExternCrate(x) => &x.vis,
+        _ => return None,
+    })
+}
+
 pub(crate) fn declared_item_name(it: &syn::Item, include_tests: bool) -> Option<String> {
     let (attrs, name): (&[syn::Attribute], String) = match it {
         syn::Item::Fn(f) => (&f.attrs, f.sig.ident.to_string()),
@@ -2443,9 +2490,11 @@ pub(crate) const NS_TYPES_MARK: &str = "\u{1}ns-types";
 /// name in module `m` (the `#[cfg]` twin of a re-export: `#[cfg(unix)] mod m { pub fn g() {..} }` / `#[cfg(not(unix))] mod m { pub use ..::p as g; }`)
 /// is an ARM of the re-export table's key `m::g`, as a declared TYPE twin already is (`build_reexport_names`, R1489's rule).
 pub(crate) const NS_FNS_MARK: &str = "\u{1}ns-fns";
-/// SOUNDNESS R2139 — the free fns a module body declares PRIVATE (no `pub` of any kind) and nowhere `pub` in the same module,
-/// `NS_SEP`-joined. A glob import does not bring them into another module (`decls::r2139_glob_calls`).
-pub(crate) const NS_PRIVFNS_MARK: &str = "\u{1}ns-privfns";
+/// SOUNDNESS R2139 — the names a module binds (an item of any kind, a named or renamed `use`) whose WIDEST binding is not
+/// crate-wide, each as `name\u{2}scope`, `NS_SEP`-joined: `scope` is the module whose subtree sees the binding (the module itself
+/// for a private one, its parent for `pub(super)`, the named module for `pub(in ..)`). A name with no entry is crate-wide. A glob
+/// import brings a name into another module only where the importer is in that subtree (`decls::r2139_glob_calls`).
+pub(crate) const NS_VIS_MARK: &str = "\u{1}ns-vis";
 
 /// SOUNDNESS R1697/R1702 — ONE MODULE NAMESPACE PER MODULE, for the question every re-export route answers in its own slice:
 /// "what does the name `x`, written in (or below) module `m`, denote?". Built once per scan from the merged edges and
@@ -2498,8 +2547,8 @@ pub(crate) struct NsIndex {
     pub(crate) types: HashMap<String, std::collections::HashSet<String>>,
     /// SOUNDNESS R1932 — `module::name` of every FREE FN a module body declares (`NS_FNS_MARK`).
     pub(crate) declared_fns: std::collections::HashSet<String>,
-    /// SOUNDNESS R2139 — `module::name` of every free fn a module declares only PRIVATE (`NS_PRIVFNS_MARK`).
-    pub(crate) private_fns: std::collections::HashSet<String>,
+    /// SOUNDNESS R2139 — `module::name` -> the module whose subtree sees that binding, where not crate-wide (`NS_VIS_MARK`).
+    pub(crate) vis_scope: HashMap<String, String>,
     /// Pass B answers of `resolve_memo` (the installed table no longer changes then), by caller and key
     memo: std::sync::Mutex<HashMap<String, Option<Vec<String>>>>,
 }
@@ -2535,9 +2584,9 @@ impl NsIndex {
                         ns.declared_fns.insert(qualify(&e.module, n));
                     }
                 }
-                NS_PRIVFNS_MARK => {
-                    for n in e.name.split(NS_SEP).filter(|n| !n.is_empty()) {
-                        ns.private_fns.insert(qualify(&e.module, n));
+                NS_VIS_MARK => {
+                    for (n, sc) in e.name.split(NS_SEP).filter_map(|x| x.split_once('\u{2}')) {
+                        ns.vis_scope.insert(qualify(&e.module, n), sc.to_string());
                     }
                 }
                 NS_TYPES_MARK => {
@@ -2618,6 +2667,11 @@ impl NsIndex {
     pub(crate) fn sees(owner: &str, requester: Option<&str>) -> bool {
         owner.is_empty()
             || requester.is_some_and(|r| r == owner || r.strip_prefix(owner).is_some_and(|t| t.starts_with("::")))
+    }
+
+    /// SOUNDNESS R2139 — is `m`'s own binding of `x` visible from module `to`?
+    pub(crate) fn visible(&self, m: &str, x: &str, to: &str) -> bool {
+        self.vis_scope.get(&qualify(m, x)).is_none_or(|sc| Self::sees(sc, Some(to)))
     }
 
     pub(crate) fn has_globs(&self, m: &str) -> bool {
@@ -3201,8 +3255,15 @@ fn collect_private_uses_in(
         let mut opaque = false;
         let mut type_names: Vec<String> = Vec::new();
         let mut fn_names: Vec<String> = Vec::new();
-        let mut priv_fns: std::collections::BTreeSet<String> = Default::default();
-        let mut pub_fns: std::collections::HashSet<String> = Default::default();
+        // SOUNDNESS R2139 — each bound name's WIDEST visibility scope (`None` = crate-wide)
+        let mut vis: std::collections::BTreeMap<String, Option<String>> = Default::default();
+        let mut widen = |n: &str, sc: Option<String>| {
+            let e = vis.entry(n.to_string()).or_insert_with(|| sc.clone());
+            *e = match (e.take(), sc) {
+                (Some(a), Some(b)) => Some(if b.split("::").count() < a.split("::").count() || b.is_empty() { b } else { a }),
+                _ => None,
+            };
+        };
         for it in items {
             // A `static`/`const` counts too: `zi::DB.q()` through an arm set is a member call on the arm's declared TYPE, the same
             // per-arm member resolution a type answer needs (Fable's `static_prov`: arm b's type gets `pq` from a provided body).
@@ -3266,6 +3327,7 @@ fn collect_private_uses_in(
                                 cfg_gated: has_cfg(&u.attrs),
                             });
                         }
+                        widen(&alias, vis_scope(&u.vis, modpath));
                         used.insert(alias.clone());
                         names.push(alias);
                     }
@@ -3277,14 +3339,10 @@ fn collect_private_uses_in(
                 syn::Item::Macro(_) => {}
                 other => {
                     if let Some(n) = declared_item_name(other, include_tests) {
-                        if let syn::Item::Fn(f) = other {
+                        if matches!(other, syn::Item::Fn(_)) {
                             fn_names.push(n.clone());
-                            if matches!(f.vis, syn::Visibility::Inherited) {
-                                priv_fns.insert(n.clone());
-                            } else {
-                                pub_fns.insert(n.clone());
-                            }
                         }
+                        widen(&n, item_visibility(other).map_or(Some(modpath.to_string()), |v| vis_scope(v, modpath)));
                         declared.insert(n.clone());
                         names.push(n);
                     }
@@ -3302,13 +3360,14 @@ fn collect_private_uses_in(
                 cfg_gated: false,
             });
         }
-        priv_fns.retain(|n| !pub_fns.contains(n));
-        if !priv_fns.is_empty() {
+        let scoped: Vec<String> =
+            vis.into_iter().filter_map(|(n, sc)| sc.filter(|s| !s.is_empty()).map(|s| format!("{n}\u{2}{s}"))).collect();
+        if !scoped.is_empty() {
             out.push(Reexport {
                 module: modpath.to_string(),
                 from: Vec::new(),
-                name: priv_fns.into_iter().collect::<Vec<_>>().join(&NS_SEP.to_string()),
-                alias: NS_PRIVFNS_MARK.to_string(),
+                name: scoped.join(&NS_SEP.to_string()),
+                alias: NS_VIS_MARK.to_string(),
                 cfg_gated: false,
             });
         }
@@ -8807,13 +8866,6 @@ pub(crate) fn glob_shadow_hints(block: &syn::Block, modpath: &str) -> Vec<String
     v.out.into_iter().collect()
 }
 
-/// SOUNDNESS R2139 — the kill switch for `r2139_glob_calls` (it adds call edges only, but an added edge can displace a
-/// refusal downstream, so the change is attributed rather than assumed additive).
-pub(crate) fn r2139_off() -> bool {
-    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *OFF.get_or_init(|| candor_report::env::switch("CANDOR_R2139_OFF"))
-}
-
 /// SOUNDNESS R2139 — every call PATH written under a BODY-level glob whose HEAD no binding between the call and the glob
 /// takes: `(glob prefix as written, call path segments, bound outside)`. rustc resolves a name through the innermost scope
 /// that binds it, and a block's glob is an inner scope relative to everything outside that block — the enclosing module's
@@ -8824,7 +8876,8 @@ pub(crate) fn r2139_off() -> bool {
 /// whose call the engine read through that outer binding). A one-segment call, and the head of a multi-segment one
 /// (`other::og()` under a glob that supplies a module `other`). A local single-arm macro's template and a non-local
 /// macro's comma-separated expression arguments are walked as if written at the invocation (`macro_rules!` item paths
-/// resolve at the call site). Nested items are not walked: they are their own units.
+/// resolve at the call site). A nested `fn` is walked as the collector walks it (charged to this unit), with the enclosing
+/// fn's locals and parameters out of its scope.
 ///
 /// Distinct from R2135's `glob_shadow_hints` (a HEDGE for an unread module, which treats a `let` as no exclusion because a
 /// hedge may widen); this one feeds RESOLUTION, so a later binding in the glob's block must exclude the glob.
@@ -8845,6 +8898,7 @@ pub(crate) fn glob_shadow_sites(
         params: &'m std::collections::HashSet<String>,
         macros: &'m HashMap<String, String>,
         depth: u8,
+        nested: u8,
         out: std::collections::BTreeSet<(Vec<String>, Vec<String>, bool)>,
     }
     fn use_tree(t: &syn::UseTree, prefix: &mut Vec<String>, sc: &mut Scope) {
@@ -8901,7 +8955,7 @@ pub(crate) fn glob_shadow_sites(
             if globs.is_empty() {
                 return;
             }
-            let outside = outside || (value && self.params.contains(head));
+            let outside = outside || (value && self.nested == 0 && self.params.contains(head));
             for g in globs {
                 self.out.insert((g, segs.clone(), outside));
             }
@@ -8913,7 +8967,24 @@ pub(crate) fn glob_shadow_sites(
         }
     }
     impl<'ast> Visit<'ast> for V<'_> {
-        fn visit_item(&mut self, _: &'ast syn::Item) {}
+        // A nested `fn`'s body is charged to the enclosing unit (the collector walks it flat), so it is walked here too: an
+        // enclosing block's items, `use`s and globs are in its scope, the enclosing fn's locals and parameters are not.
+        fn visit_item(&mut self, it: &'ast syn::Item) {
+            let syn::Item::Fn(f) = it else { return };
+            let saved: Vec<std::collections::HashSet<String>> = self.scopes.iter_mut().map(|s| std::mem::take(&mut s.locals)).collect();
+            let mut ids = Default::default();
+            for a in &f.sig.inputs {
+                if let syn::FnArg::Typed(t) = a {
+                    pat_idents(&t.pat, &mut ids);
+                }
+            }
+            self.nested += 1;
+            self.with_locals(ids, |v| v.visit_block(&f.block));
+            self.nested -= 1;
+            for (s, l) in self.scopes.iter_mut().zip(saved) {
+                s.locals = l;
+            }
+        }
         fn visit_block(&mut self, b: &'ast syn::Block) {
             let mut sc = Scope::default();
             for st in &b.stmts {
@@ -9010,7 +9081,7 @@ pub(crate) fn glob_shadow_sites(
             }
         }
     }
-    let mut v = V { scopes: Vec::new(), params, macros: local_macros, depth: 0, out: Default::default() };
+    let mut v = V { scopes: Vec::new(), params, macros: local_macros, depth: 0, nested: 0, out: Default::default() };
     v.visit_block(block);
     v.out.into_iter().collect()
 }
@@ -9028,11 +9099,21 @@ pub(crate) fn glob_shadow_sites(
 /// binding produced, which is left in place. The added call is resolved by the same routes as that written spelling (a
 /// unit, the re-export table, the classifier, a chained report). Nothing is removed: where the glob really supplies the name
 /// the outer binding's charge is an over-charge this change keeps (rustc would not run it), and where it does not, the added
-/// call names nothing. Gates: a crate-local glob only where its module may supply the head (it binds it explicitly, and not
-/// as a fn private to it that the caller cannot see; or it has globs or opaque items of its own), per the installed
-/// namespace index; an external glob only where something OUTSIDE the glob's block binds the head (otherwise VEIN A's
-/// `glob_candidates` already answers it), with `std::fs`/`std::env` taking only a name they export and a prelude name
-/// never sent to std. Kill switch `CANDOR_R2139_OFF`.
+/// call names nothing.
+///
+/// A GLOB IMPORTS ONLY WHAT IS VISIBLE THROUGH IT, and a synthesised path must not claim more: every route that resolves a
+/// WRITTEN path may ignore visibility (a written path naming a private item does not compile), so the gate is here.
+///   * CRATE-LOCAL (`glob_supplies`): `m` supplies `x` when `m` binds `x` itself (an item of any kind, a named or renamed `use`)
+///     with a visibility whose scope holds the importer (`NsIndex::visible`, Pass A's `NS_VIS_MARK`) — an explicit binding
+///     shadows `m`'s globs, so a private one supplies nothing; otherwise through a glob of `m` the importer can see (a private
+///     glob only from inside `m`), into a source that supplies `x` visibly to `m` AND to the importer; or `m` holds opaque
+///     items. An EXTERNAL glob inside `m` supplies nothing here (its names are not known; the residual is stated in R2139).
+///   * EXTERNAL (std or a dependency), only where something OUTSIDE the glob's block binds the head (otherwise VEIN A's
+///     `glob_candidates` already answers it): the plain path only when the name is CONFIRMED — `std::fs`/`std::env` by their
+///     export lists, anything else by a classifier rule that names it and does not also fire on an absent name in the same
+///     module (a PREFIX rule charges every leaf under it and confirms nothing). Unconfirmed, a dependency gets
+///     `<root>::<globshadow>::<rest>`, which joins only the chained report's own unit at that exact path (a miss adds
+///     nothing) and is a κ ledger entry when unchained; an unconfirmed std name gets nothing.
 pub(crate) fn r2139_glob_calls(
     block: &syn::Block,
     sig: &syn::Signature,
@@ -9040,9 +9121,6 @@ pub(crate) fn r2139_glob_calls(
     uses: &HashMap<String, String>,
     local_macros: &HashMap<String, String>,
 ) -> Vec<crate::model::Call> {
-    if r2139_off() {
-        return Vec::new();
-    }
     let mut params = std::collections::HashSet::new();
     for a in &sig.inputs {
         if let syn::FnArg::Typed(t) = a {
@@ -9095,13 +9173,7 @@ pub(crate) fn r2139_glob_calls(
         }
         let mut paths: Vec<String> = Vec::new();
         for m in local {
-            let supplies = ns.is_none_or(|ns| {
-                let q = qualify(&m, head);
-                ns.opaque.contains(&m)
-                    || ns.has_globs(&m)
-                    || ns.names.get(&m).is_some_and(|n| n.contains(head))
-                        && !(ns.private_fns.contains(&q) && !NsIndex::sees(&m, Some(modpath)))
-            });
+            let supplies = ns.is_some_and(|ns| glob_supplies(ns, &m, head, &mut vec![modpath.to_string()], &mut Default::default()));
             if supplies {
                 paths.push(if m.is_empty() { format!("crate::{tail}") } else { format!("crate::{m}::{tail}") });
             }
@@ -9113,14 +9185,30 @@ pub(crate) fn r2139_glob_calls(
                 || uses.get(head).is_some_and(|v| !v.is_empty())
                 || uses.get(crate::lang::MODDECL_ALL_KEY).is_some_and(|l| l.split('\u{1}').any(|n| n == head))
                 || head == "drop";
-            let exports = match t.as_str() {
-                "std::fs" => crate::lang::STD_FS_NAMES.contains(&head),
-                "std::env" => crate::lang::STD_ENV_NAMES.contains(&head),
-                _ => true,
-            };
             let prelude = std_root && matches!(head, "drop" | "Some" | "None" | "Ok" | "Err" | "Box" | "String" | "Vec" | "Option" | "Result");
-            if bound && exports && !prelude && (std_root || deps.contains(root)) {
-                paths.push(format!("{t}::{tail}"));
+            if bound && !prelude && (std_root || deps.contains(root)) {
+                let confirmed = match t.as_str() {
+                    "std::fs" => crate::lang::STD_FS_NAMES.contains(&head),
+                    "std::env" => crate::lang::STD_ENV_NAMES.contains(&head),
+                    _ => {
+                        let absent = segs.iter().enumerate().map(|(i, s)| if i == 0 { "candor_r2139_absent" } else { s.as_str() })
+                            .collect::<Vec<_>>().join("::");
+                        candor_classify::classify(root, &format!("{t}::{tail}")).is_some()
+                            && candor_classify::classify(root, &format!("{t}::{absent}")).is_none()
+                    }
+                };
+                if confirmed {
+                    paths.push(format!("{t}::{tail}"));
+                } else if !std_root {
+                    let rest = t.split_once("::").map_or(String::new(), |(_, r)| format!("{r}::"));
+                    let p = format!("{root}::{}::{rest}{tail}", crate::lazy::GLOB_SHADOW_MARKER);
+                    if candor_report::env::trace("CANDOR_R2139_INSTR") {
+                        eprintln!("R2139GLOB\t{modpath}\t{tail}\t{p}\t{outside}"); // §E1 REACH COUNTER
+                    }
+                    if seen.insert(p.clone()) {
+                        out.push(marker_call(p, segs.last().cloned().unwrap_or_default()));
+                    }
+                }
             }
         }
         for p in paths {
@@ -9154,6 +9242,61 @@ pub(crate) fn r2139_glob_calls(
         }
     }
     out
+}
+
+fn marker_call(path: String, leaf: String) -> crate::model::Call {
+    crate::model::Call {
+        sp: None,
+        assoc_via: None,
+        cside: None,
+        prov: None,
+        exact_ty: None,
+        recv_form: 0,
+        dot: false,
+        argc: 0,
+        entropy_arg: false,
+        path,
+        leaf,
+        str_arg: None,
+        typed: false,
+        method: false,
+        is_macro: false,
+        path_lits_partial: false,
+        path_lit2: None,
+    }
+}
+
+/// SOUNDNESS R2139 — does a glob of crate-local module `m` bring `x` into scope for every module in `observers` (the importer
+/// first, then each module whose glob the chain passed through)? See `r2139_glob_calls`.
+fn glob_supplies(
+    ns: &NsIndex,
+    m: &str,
+    x: &str,
+    observers: &mut Vec<String>,
+    seen: &mut std::collections::HashSet<String>,
+) -> bool {
+    if !seen.insert(m.to_string()) || seen.len() > 64 {
+        return false;
+    }
+    if ns.names.get(m).is_some_and(|n| n.contains(x)) {
+        return observers.iter().all(|o| ns.visible(m, x, o));
+    }
+    if ns.opaque.contains(m) {
+        return true;
+    }
+    let sources: Vec<String> = ns.placed.get(m).cloned().unwrap_or_default();
+    for s in sources {
+        if s == m || (ns.private_placed.contains(&(m.to_string(), s.clone())) && !observers.iter().all(|o| NsIndex::sees(m, Some(o)))) {
+            continue;
+        }
+        observers.push(m.to_string());
+        let hit = glob_supplies(ns, &s, x, observers, seen);
+        observers.pop();
+        if hit {
+            return true;
+        }
+    }
+    false
 }
 
 /// SOUNDNESS R2130 / R2131 — `FileDecls::unread_seams`. Two seams through which a file the scan may fail to read reaches a

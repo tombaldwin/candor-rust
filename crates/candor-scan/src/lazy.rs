@@ -73,6 +73,13 @@ pub(crate) const EXT_METHOD_MARKER: &str = "<extmethod>";
 /// entry for `cr`. The angle-bracket segment keeps it out of every local key lookup.
 pub(crate) const GLOB_CAND_MARKER: &str = "<globcand>";
 
+/// SOUNDNESS R2139 — `cr::<globshadow>::<path>`: a call written under a BODY-level glob of a DEPENDENCY module, where the name is
+/// bound outside the glob's block and no rule confirms the module exports it (`decls::r2139_glob_calls`). Consumed only by the
+/// call loop: chained, it joins the dependency's own unit at exactly `<path>` (then its tail2) and adds nothing on a miss (the
+/// glob may not supply the name); unchained, it is a κ ledger entry for `cr`. Never classified: a classifier PREFIX rule would
+/// charge a name the module may not export.
+pub(crate) const GLOB_SHADOW_MARKER: &str = "<globshadow>";
+
 /// SOUNDNESS R1157 — `<primop>::<prim>::<method>`: an operator on a primitive whose only impl of that operator in the crate
 /// is macro-made (`collector::charge_coercion_ty_at`). Consumed only by the call loop, which records the site for the
 /// post-fixpoint disclosure; it forms no edge.

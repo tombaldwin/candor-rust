@@ -5768,6 +5768,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         || alt.contains(CHAIN_GUESS_MARKER)
                         || alt.contains(EXT_METHOD_MARKER)
                         || alt.contains(GLOB_CAND_MARKER)
+                        || alt.contains(crate::lazy::GLOB_SHADOW_MARKER)
                         || alt.contains(OP_RHS_MARKER)
                         || alt.contains(HOOK_JOIN_MARKER)
                     {
@@ -5997,6 +5998,30 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             // SOUNDNESS R1153 — a GLOB CANDIDATE for a bare receiver type (`GLOB_CAND_MARKER`): chained, the
             // dependency's own `Type::leaf` entry is joined where it exists and a miss adds nothing (the glob may not
             // be the origin); unchained, the crate is recorded in the κ ledger like any floored call into it.
+            // SOUNDNESS R2139 — a call under a body glob of a dependency module (`GLOB_SHADOW_MARKER`): chained, the dependency's own
+            // unit at that exact path (else its tail2) is joined and a miss adds nothing; unchained, a κ ledger entry for `cr`.
+            if let Some(rest) = c.path.strip_prefix(&format!("{cr}::{}::", crate::lazy::GLOB_SHADOW_MARKER)) {
+                if deps_idx.crates.contains(cr_real) {
+                    let de = deps_idx.by_key.get(&format!("{cr_real}#{rest}")).or_else(|| {
+                        tail2(rest).filter(|t| t != rest).and_then(|t| deps_idx.by_key.get(&format!("{cr_real}#{t}")))
+                    });
+                    if let Some(de) = de {
+                        if candor_report::env::trace("CANDOR_R2139_INSTR") {
+                            eprintln!("R2139JOIN\t{}\t{}", f.qual, c.path); // §E1 REACH COUNTER
+                        }
+                        apply_dep_fn(de, &f.qual, DepSink {
+                            direct: &mut direct, hosts: &mut hosts, cmds: &mut cmds, paths: &mut paths,
+                            tables: &mut tables, incomplete: &mut incomplete, unknown_why: &mut unknown_why,
+                            blind_direct: &mut blind_direct, dep_invisible: &mut dep_invisible,
+                            unknown_via_dep: &mut unknown_via_dep,
+                        });
+                    }
+                } else if deps.contains(cr) {
+                    *dep_seen.entry(cr.to_string()).or_insert(0) += 1;
+                    blind_direct.entry(f.qual.clone()).or_default().insert(cr.to_string());
+                }
+                continue;
+            }
             if let Some(rest) = c.path.strip_prefix(&format!("{cr}::{GLOB_CAND_MARKER}::")) {
                 if deps_idx.crates.contains(cr_real) {
                     let key = tail2(rest).map(|t2| format!("{cr_real}#{t2}"));

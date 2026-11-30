@@ -45,7 +45,7 @@ thread_local! {
 /// scope change invalidate every entry automatically. A mismatch on read = full re-derivation.
 pub(crate) fn cache_schema(include_tests: bool) -> String {
     // rev248 (rustagent-r2139): SOUNDNESS R2139 — `FnInfo::calls` gains the call a BODY-level glob shadows, as if written through
-    // the glob (`decls::r2139_glob_calls`), and Pass A's namespace edges gain `NS_PRIVFNS_MARK`. A rev247 entry lacks both,
+    // the glob (`decls::r2139_glob_calls`), and Pass A's namespace edges gain `NS_VIS_MARK`. A rev247 entry lacks both,
     // which is the silence they close. Mandatory.
     // rev247 (rustagent-r2135): SOUNDNESS R2135 — `FnInfo::unread_hints` gains `!<module>\u{1}<name>` (a one-segment call or a
     // macro under a BODY-level glob, `decls::glob_shadow_hints`). A rev246 entry lacks them, which is the silence they close.

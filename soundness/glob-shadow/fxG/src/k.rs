@@ -28,6 +28,8 @@ pub fn t10_pubcrate() -> bool { use crate::zz::*; gc() }
 pub fn t11_transitive() -> bool { use crate::rd::*; g() }
 // T14: the outer binding is the fn's own PARAMETER
 pub fn t14_param(g: fn() -> bool) -> bool { use crate::zz::*; let _ = g; g() }
+// T15: the call is in a NESTED fn under the glob (an item in the glob's block sees the block's imports)
+pub fn t15_nested_fn() -> bool { use crate::zz::*; fn inner() -> bool { g() } inner() }
 // CONTROLS — the outer binding wins
 // C1: the glob's member is PRIVATE to `zz`, so the glob does not import it
 pub fn c1_private() -> bool { use crate::zz::*; pv() }
@@ -47,3 +49,5 @@ pub fn c8_same_block_let() -> bool { use crate::zz::*; let lc = || false; lc() }
 pub fn c9_std_fs_lacks() -> bool { use std::fs::*; let _: Option<File> = None; g() }
 // C10: a `std::process` glob does not export `g` either
 pub fn c10_std_other() -> bool { use std::process::*; let _ = id; g() }
+// C11: the nested fn binds `g` itself, which beats the enclosing block's glob
+pub fn c11_nested_own_use() -> bool { use crate::zz::*; fn inner() -> bool { use crate::other::g; g() } inner() }
