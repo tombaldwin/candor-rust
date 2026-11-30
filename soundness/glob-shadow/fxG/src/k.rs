@@ -51,3 +51,8 @@ pub fn c9_std_fs_lacks() -> bool { use std::fs::*; let _: Option<File> = None; g
 pub fn c10_std_other() -> bool { use std::process::*; let _ = id; g() }
 // C11: the nested fn binds `g` itself, which beats the enclosing block's glob
 pub fn c11_nested_own_use() -> bool { use crate::zz::*; fn inner() -> bool { use crate::other::g; g() } inner() }
+// C12: a glob of an ENUM supplies only its variants, whose constructors run nothing: rustc builds `Ev::g(1)` here (the glob beats
+// the outer `use crate::other::g`), and no effect can hide behind it
+#[allow(non_camel_case_types, dead_code)]
+pub enum Ev { g(u8), lc }
+pub fn c12_enum_glob() -> bool { use self::Ev::*; matches!(g(1), g(1)) && false }

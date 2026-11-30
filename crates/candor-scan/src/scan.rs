@@ -14814,9 +14814,11 @@ fn glob_may_supply(
     if !seen.insert(m.to_string()) {
         return false; // already answered on this walk (a cycle adds nothing)
     }
-    if let Some(vs) = ns.enum_variants.get(m) {
-        // an enum's glob imports exactly its variants (all public, every `#[cfg]` arm listed); a derive adds no variant
-        return vs.contains(name);
+    if ns.enum_variants.contains_key(m) {
+        // an enum's glob imports exactly its variants (all public; a derive adds none), and what a variant name resolves to is
+        // its CONSTRUCTOR, which runs nothing: wherever the glob wins, rustc's callee is pure and the outer binding the engine
+        // followed can only over-charge. So an enum glob never hides an effect, whatever the name.
+        return false;
     }
     let Some(names) = ns.names.get(m) else { return true };
     if ns.opaque.contains(m)

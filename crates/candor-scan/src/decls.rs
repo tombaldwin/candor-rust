@@ -2444,8 +2444,9 @@ pub(crate) const NS_TYPES_MARK: &str = "\u{1}ns-types";
 /// is an ARM of the re-export table's key `m::g`, as a declared TYPE twin already is (`build_reexport_names`, R1489's rule).
 pub(crate) const NS_FNS_MARK: &str = "\u{1}ns-fns";
 /// SOUNDNESS R2139 — an ENUM a module declares, as `module` = `<module>::<Enum>` and `name` = its variants (`NS_SEP`-joined, every
-/// `#[cfg]` arm). A glob of the enum (`use self::E::*`) imports exactly those, which is what lets the R2139 hedge prove that such
-/// a glob does not supply `Ok`/`Some`/a same-named fn. Read ONLY into `NsIndex::enum_variants`, never as a module.
+/// `#[cfg]` arm). A glob of the enum (`use self::E::*`) imports exactly those, and a variant resolves to its constructor, which
+/// runs nothing — so the R2139 hedge can prove such a glob hides no effect. Read ONLY into `NsIndex::enum_variants`, never as
+/// a module.
 pub(crate) const NS_ENUM_MARK: &str = "\u{1}ns-enum";
 
 /// SOUNDNESS R1697/R1702 — ONE MODULE NAMESPACE PER MODULE, for the question every re-export route answers in its own slice:
