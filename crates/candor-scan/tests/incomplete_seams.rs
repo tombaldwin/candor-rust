@@ -13,6 +13,12 @@
 //! - `fxR`: a cfg alias arm whose type is a RENAMED re-export on a TRUSTED manifest (an unkeyed walk start).
 //! - `fxJ`: a trait in scope from a package whose report judged nothing.
 //! - `fxN`: nested-module spellings of a producer call into an unread module.
+//! - `soundness/unread-leaf/` (R2130, R2131, R2132): a producer call that reaches the call list as a bare leaf into a file
+//!   the scan could not read — glob-imported (module-level, body-level, transitive, `#[path]`, `cfg_if!`-declared), an
+//!   in-tree `include!` whose file failed to parse, the crate ROOT unread (every spelling that names a root item) — and the
+//!   dispatch union over a module tree with an unread file. `app/` is the chained consumer of all five producers. Ground
+//!   truth: `R2130_PROBE=executed cargo run --bin run` in each prints `true` for every probe, `false` unset (the `pure:`
+//!   line is the pure twins, `false`/`0` on both).
 //!
 //! `CANDOR_SEAMS_BIN` runs these against another candor-scan binary (how the pre-fix failures were recorded).
 
@@ -312,7 +318,9 @@ fn r2122_nested_module_spellings_hedge_and_a_read_child_of_an_unread_parent_does
         assert!(has(c.get(q), "Env"), "control `{q}`: {:?}", c.get(q));
     }
     let i = arm("inc-inner", Some("src/deep/inner.rs"));
-    for q in ["via_deep_r2122", "via_use_r2122", "via_crate_r2122", "deep::via_rel_r2122", "deep::via_self_r2122"] {
+    // R2130 (U6b): the BODY-level glob of a nested unread module, `{ use deep::inner::*; f_r2122() }`, hedges like the paths.
+    assert!(has(c.get("via_glob_r2122"), "Env"), "control `via_glob_r2122`: {:?}", c.get("via_glob_r2122"));
+    for q in ["via_deep_r2122", "via_use_r2122", "via_crate_r2122", "deep::via_rel_r2122", "deep::via_self_r2122", "via_glob_r2122"] {
         let r = i.get(q);
         assert!(has(r, "Unknown") && r.is_some_and(|r| r.why.iter().any(|w| w == "unresolved:module crate::deep::inner was not analyzed")),
             "`{q}`: {r:?}");
@@ -370,4 +378,178 @@ fn r2124_the_cfg_alias_arm_reads_its_walk() {
     assert!(has(r.get("u_single_renamed"), "Unknown"), "control: {:?}", r.get("u_single_renamed"));
     assert!(has(r.get("u_alias_renamed"), "Unknown"), "{:?}", r.get("u_alias_renamed"));
     assert_eq!(gate(&app, &cache, &d, "deny Env Unknown u_alias_renamed", &work), 1);
+}
+
+// ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// R2130 / R2131 / R2132 — a bare leaf, a root item, a dispatch union: a file the producer could not read (soundness/unread-leaf)
+// ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+fn ul(cell: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../soundness/unread-leaf").join(cell)
+}
+
+/// (fixture, the file the incomplete arm makes unparseable, [(unit, the reason it must carry)], [pure controls]).
+type UlCell = (&'static str, &'static str, &'static [(&'static str, &'static str)], &'static [&'static str]);
+
+const ZZ: &str = "unresolved:module crate::zz was not analyzed";
+const ROOT: &str = "unresolved:module crate was not analyzed";
+const INC: &str = "unresolved:include! file src/inc.rs was not analyzed";
+
+const UL_CELLS: &[UlCell] = &[
+    (
+        "fxU",
+        "src/zz.rs",
+        &[
+            ("u1_modglob", ZZ),             // U1 module-level glob at the root
+            ("u1_mixed", ZZ),               // U1 beside a visible effect (the row a consumer JOINS)
+            ("m::u2_sibling_glob", ZZ),     // U2 sibling module's glob
+            ("t9::u9_transitive", ZZ),      // U9 glob of a read prelude that re-exports the unread module
+            ("b6::u6a_bodyglob_crate", ZZ), // U6a body-level glob, `crate::` head
+            ("b6::u6a_bodyglob_super", ZZ), // U6a body-level glob, `super::` head
+            ("t13::u13_minted", ZZ),        // U13 a name the unread file mints with its own `macro_rules!`
+        ],
+        &["c1_root_local", "m::c1_glob_shadowed", "m::c2_glob_prelude", "m::c4_read_glob", "m::c8_closure", "b6::c_b6_local",
+          "o::o_local", "o::o_prelude"],
+    ),
+    (
+        "fxRoot",
+        "src/lib.rs",
+        &[
+            ("zz::u5_crate", ROOT),     // U5 `crate::root_eff()`
+            ("zz::u5_super", ROOT),     // U5 `super::root_eff()`
+            ("zz::u5_use", ROOT),       // U5 `use crate::root_eff; root_eff()`
+            ("zz::u5_mixed", ROOT),     // U5 beside a visible effect
+            ("zz::u3_superglob", ROOT), // U3 body-level `use super::*;`
+            ("kid::u4_modglob", ROOT),  // U4 module-level `use crate::*;`
+        ],
+        &["zz::c_local_only", "zz::c_prelude", "kid::c_kid_local"],
+    ),
+    (
+        "fxQ",
+        "src/inc.rs",
+        &[("u7_include", INC), ("u7_mixed", INC), ("kid8::u8_include_glob", INC)], // U7, U8
+        &["c_q_local", "o::o_local"],
+    ),
+    ("fxK", "src/zz.rs", &[("u10_cfgif_glob", ZZ), ("via_fwd3", "dispatch:Loud3.go")], &[]), // U10, R2131
+    ("fxI", "src/other_file.rs", &[("user::u11_path_glob", "unresolved:module crate::pm was not analyzed")], &[]), // U11
+];
+
+fn ul_arms(work: &Path, cache: &Path, fx: &str, broken: &str) -> (serde_json::Value, serde_json::Value, PathBuf) {
+    let c = work.join(format!("{fx}-complete"));
+    copy_tree(&ul(fx), &c);
+    let i = work.join(format!("{fx}-inc"));
+    copy_tree(&ul(fx), &i);
+    std::fs::write(i.join(broken), "fn broken( {\n").unwrap();
+    let cd = produce(&c, &work.join(format!("{fx}-complete.json")), cache);
+    let id = produce(&i, &work.join(format!("{fx}-inc.json")), cache);
+    assert!(cd.get("unanalyzed").is_none(), "{fx}: the control's premise: complete");
+    assert!(id["unanalyzed"].as_array().is_some_and(|a| !a.is_empty()), "{fx}: the arm's premise: incomplete");
+    (cd, id, i)
+}
+
+fn gate_dir(dir: &Path, cache: &Path, policy: &str, work: &Path) -> i32 {
+    let p = work.join(format!("p{}.pol", N.fetch_add(1, Ordering::SeqCst)));
+    std::fs::write(&p, format!("{policy}\n")).unwrap();
+    scan_cmd(dir, cache, None).arg("--policy").arg(&p).output().expect("run candor-scan").status.code().unwrap_or(-1)
+}
+
+#[test]
+fn r2130_a_bare_leaf_or_root_item_a_file_went_unread_under_carries_unknown_and_the_controls_stay_pure() {
+    let work = tmp("ul");
+    let cache = work.join("cache");
+    for (fx, broken, cells, pure) in UL_CELLS {
+        let (cd, id, idir) = ul_arms(&work, &cache, fx, broken);
+        let (c, i) = (rows_of(&cd), rows_of(&id));
+        // CONTROL FIRST: the complete producer charges every cell `Env`, with no hedge.
+        for (q, _) in *cells {
+            assert!(has(c.get(*q), "Env") && !has(c.get(*q), "Unknown"), "{fx} control `{q}`: {:?}", c.get(*q));
+        }
+        // THE CELLS: a site hedge with the true reason. `deny Env Unknown` closes (exit 1); `deny Env` stays INCOMPLETE
+        // (exit 2, ⟨0.21⟩ fail-closed): the hedge adds no effect.
+        for (q, why) in *cells {
+            let r = i.get(*q);
+            assert!(has(r, "Unknown") && r.is_some_and(|r| r.why.iter().any(|w| w == why)), "{fx} `{q}` must carry `{why}`: {r:?}");
+            assert!(!has(r, "Env"), "{fx} `{q}`: a hedge, not a charge: {r:?}");
+            assert_eq!(gate_dir(&idir, &cache, &format!("deny Env Unknown {q}"), &work), 1, "{fx} {q}");
+            assert_eq!(gate_dir(&idir, &cache, &format!("deny Env {q}"), &work), 2, "{fx} {q}: deny Env stays incomplete");
+        }
+        // PURE CONTROLS: a local fn the glob does not shadow, a prelude call, a read module's fn, a closure, a module no
+        // glob of the unread file reaches — no hedge on either arm.
+        for q in *pure {
+            for (arm, rows) in [("complete", &c), ("inc", &i)] {
+                assert!(!has(rows.get(*q), "Unknown"), "{fx} {arm} `{q}` must stay unhedged: {:?}", rows.get(*q));
+            }
+        }
+    }
+    // The P2 control: a stray unparseable file no `mod`, glob or `include!` names changes NO row, in a crate full of globs.
+    let s = work.join("fxU-stray");
+    copy_tree(&ul("fxU"), &s);
+    std::fs::write(s.join("src/stray_bad.rs"), "fn broken( {\n").unwrap();
+    let sd = produce(&s, &work.join("fxU-stray.json"), &cache);
+    let cd: serde_json::Value = serde_json::from_slice(&std::fs::read(work.join("fxU-complete.json")).unwrap()).unwrap();
+    assert!(sd["unanalyzed"].as_array().is_some_and(|a| !a.is_empty()), "the stray arm's premise: incomplete");
+    assert_eq!(sd["functions"], cd["functions"], "a stray file must add no hedge");
+}
+
+#[test]
+fn r2130_the_chained_consumer_of_each_cell_closes_deny_env_unknown() {
+    let work = tmp("ulapp");
+    let cache = work.join("cache");
+    let mut reps = Vec::new();
+    for (fx, broken, _, _) in UL_CELLS {
+        let (_, _, _) = ul_arms(&work, &cache, fx, broken);
+        reps.push(work.join(format!("{fx}-inc.json")).to_string_lossy().into_owned());
+    }
+    let comp: Vec<String> = UL_CELLS.iter().map(|(fx, ..)| work.join(format!("{fx}-complete.json")).to_string_lossy().into_owned()).collect();
+    let app = work.join("app");
+    copy_tree(&ul("app"), &app);
+    let (dc, di) = (comp.join(","), reps.join(","));
+    let units = ["a_u01", "a_u02", "a_u09", "a_u06a", "a_u13", "a_u05", "a_u04", "a_u07", "a_u08", "a_u10", "a_u11", "a_fwd3", "a_m01",
+        "a_m05", "a_m07"];
+    let c = consume(&app, &cache, &dc);
+    for u in units {
+        assert!(has(c.get(u), "Env"), "control: the complete chain charges `{u}`: {:?}", c.get(u));
+    }
+    let r = consume(&app, &cache, &di);
+    for u in units {
+        let row = r.get(u);
+        assert!(has(row, "Unknown") && row.is_some_and(|r| !r.invisible.is_empty()), "`{u}`: Unknown beside κ: {row:?}");
+        assert_eq!(gate(&app, &cache, &di, &format!("deny Env Unknown {u}"), &work), 1, "{u}");
+    }
+    // The pure twins: κ only (the producer is incomplete), no hedge.
+    for u in ["a_pure_u", "a_pure_root"] {
+        assert!(!has(r.get(u), "Unknown"), "`{u}`: {:?}", r.get(u));
+        assert_eq!(gate(&app, &cache, &di, &format!("deny Env Unknown {u}"), &work), 0, "{u}");
+    }
+}
+
+#[test]
+fn r2131_r2132_a_module_declared_inside_cfg_if_is_in_the_tree_for_the_dispatch_and_the_union_row() {
+    let work = tmp("ulk");
+    let cache = work.join("cache");
+    let (cd, id, _) = ul_arms(&work, &cache, "fxK", "src/zz.rs");
+    let union = |v: &serde_json::Value| -> Option<Row> {
+        rows_of(&serde_json::json!({ "functions": v["functions"].as_array().unwrap().iter()
+            .filter(|f| f["interfaceUnion"].as_bool() == Some(true)).cloned().collect::<Vec<_>>() })).remove("Loud3::go")
+    };
+    // CONTROL: complete, the union is the implementors' (`Z::go` reads the env) and the dispatch site charges it.
+    assert!(has(union(&cd).as_ref(), "Env"), "control union: {:?}", union(&cd));
+    assert!(has(rows_of(&cd).get("via_fwd3"), "Env"));
+    // R2131: the in-crate dispatch site — `zz` is declared only inside `cfg_if!`.
+    let r = rows_of(&id);
+    assert!(has(r.get("via_fwd3"), "Unknown") && r.get("via_fwd3").is_some_and(|r| r.why.iter().any(|w| w == "dispatch:Loud3.go")),
+        "{:?}", r.get("via_fwd3"));
+    // R2132: the union row a chained consumer joins.
+    let u = union(&id);
+    assert!(has(u.as_ref(), "Unknown") && u.as_ref().is_some_and(|r| r.why.iter().any(|w| w == "dispatch:Loud3.go")), "{u:?}");
+    // …and fxM's plainly declared `zz`: the `Sink::put_r2121` union row.
+    let m = fxm();
+    let ui = rows_of(&serde_json::json!({ "functions": m.doc["inc-zz"]["functions"].as_array().unwrap().iter()
+        .filter(|f| f["interfaceUnion"].as_bool() == Some(true)).cloned().collect::<Vec<_>>() }));
+    let r = ui.get("Sink::put_r2121");
+    assert!(has(r, "Unknown") && r.is_some_and(|r| r.why.iter().any(|w| w == "dispatch:Sink.put_r2121")), "{r:?}");
+    // the stray control: a file no `mod` declares is not in the tree
+    let us = rows_of(&serde_json::json!({ "functions": m.doc["inc-stray"]["functions"].as_array().unwrap().iter()
+        .filter(|f| f["interfaceUnion"].as_bool() == Some(true)).cloned().collect::<Vec<_>>() }));
+    assert!(!has(us.get("Sink::put_r2121"), "Unknown"), "{:?}", us.get("Sink::put_r2121"));
 }

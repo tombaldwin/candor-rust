@@ -1,0 +1,12 @@
+[package]
+name = "uapp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+ulib = { path = "../fxU" }
+rootlib = { path = "../fxRoot" }
+qlib = { path = "../fxQ" }
+klib = { path = "../fxK" }
+ilib = { path = "../fxI" }
+
+[workspace]
