@@ -5169,11 +5169,30 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 let value = matches!(kind, "v" | "V");
                 let call = matches!(kind, "v" | "t");
                 let readings: Vec<&str> = readings.strip_prefix('=').map(|r| r.split('\u{2}').collect()).unwrap_or_default();
+                // SOUNDNESS R2143 (round 2) — a KNOWN template claimed by name (`decls::r2139_glob_sites::macro_path`): a crate-local
+                // definition out of textual scope (`L`) is not pinned when the name is defined twice or a `#[macro_use]` crate may
+                // bind it; std's (`S`) is not when a `#[macro_use]` crate may bind it. Pinned, the claim adds nothing (its names
+                // were recorded); unpinned, it is an `M`.
+                let macuse_dep = merged.macro_twins.iter().any(|t| t.starts_with(crate::model::MACRO_USE_DEP_PREFIX));
+                let unpinned = match kind {
+                    "S" => macuse_dep,
+                    "L" => {
+                        macuse_dep
+                            || merged.macro_twins.contains(&format!("{}{name}", crate::model::MACRO_REDEF_PREFIX))
+                            || crate::model::LOG_MACRO_NAMES.contains(&name)
+                                && merged.macro_twins.iter().any(|t| t.starts_with(crate::model::MACRO_USE_LOG_PREFIX))
+                    }
+                    _ => true,
+                };
+                if matches!(kind, "S" | "L") && !unpinned {
+                    continue;
+                }
+                let kind = if matches!(kind, "S" | "L") { "M" } else { kind };
                 let supplies = match ns {
                     None => true, // CANDOR_R1697_OFF: no namespace index, nothing is proven
                     Some(ns) if kind == "M" => match glob_place(ns, &readings) {
-                        // the template may name ANY identifier: only an enum whose values run nothing when dropped is proven
-                        Some(m) if ns.enum_variants.contains_key(m.as_str()) => enum_drops(&m, &drop_relevant),
+                        // the template may name ANY identifier: only an enum whose every value provably runs nothing on drop
+                        Some(m) if ns.enum_variants.contains_key(m.as_str()) => !enum_drop_free(ns, &m, &drop_relevant, &mut HashSet::new()),
                         _ => true,
                     },
                     Some(ns) => {
@@ -14849,10 +14868,83 @@ fn r2143_off() -> bool {
     *OFF.get_or_init(|| candor_report::env::switch("CANDOR_R2143_OFF"))
 }
 
-/// SOUNDNESS R2143 — may a value of enum `e` (`<module>::<Enum>`) run code when dropped? Its own `impl Drop`, or a field that
-/// owns one (`drop_relevant`, LEAF-keyed, so a same-named type elsewhere over-answers `true`).
-fn enum_drops(e: &str, drop_relevant: &HashSet<String>) -> bool {
-    drop_relevant.contains(e.rsplit("::").next().unwrap_or(e))
+/// SOUNDNESS R2143 (round 2) — is EVERY value enum `e` (`<module>::<Enum>`) can construct proven to run nothing when dropped? The
+/// enum has no `impl Drop` (`drop_relevant`, LEAF-keyed, so a same-named type elsewhere answers "not proven"), and every variant
+/// payload type (`NsIndex::enum_payloads`) is proven by `payload_drop_free`. The first cut asked only the first clause, and
+/// `drop_relevant` closes over STRUCT fields only, so `enum ErP { A(Loud) }` (no `impl Drop`, a payload that has one) read as
+/// running nothing: Fable's R2143 `q6`-`q10`, EXECUTED `DROP Loud`, a true hedge deleted. No payload record (a stale entry) is
+/// not proven.
+fn enum_drop_free(ns: &crate::decls::NsIndex, e: &str, drop_relevant: &HashSet<String>, seen: &mut HashSet<String>) -> bool {
+    if !seen.insert(e.to_string()) {
+        return true; // a recursive enum (`Cons(Box<List>)`): its other payloads decide
+    }
+    if drop_relevant.contains(e.rsplit("::").next().unwrap_or(e)) {
+        return false;
+    }
+    let Some(parts) = ns.enum_payloads.get(e) else { return false };
+    let generics: HashSet<&str> = parts.iter().filter_map(|p| p.strip_prefix("g:")).collect();
+    parts.iter().filter_map(|p| p.strip_prefix("t:")).all(|t| {
+        syn::parse_str::<syn::Type>(t).is_ok_and(|ty| payload_drop_free(ns, &ty, &generics, drop_relevant, seen))
+    })
+}
+
+/// SOUNDNESS R2143 (round 2) — a payload type PROVEN to run nothing when dropped, read from its spelling alone: a primitive, a
+/// reference, a raw or fn pointer, a tuple/array/slice of proven types, a std container that only frees memory (`Option`, `Box`,
+/// `Vec`, `String`, `Rc`, `Arc`, `Result`, `Cow`, `PhantomData`, the std maps and sets, `Cell`/`RefCell`) over proven type
+/// arguments, or a crate-local ENUM that is itself `enum_drop_free`. Everything else is NOT proven: a crate-local struct (its
+/// fields are not followed here), a dependency type, a generic parameter, a trait object, a qualified or macro type — and any of
+/// the names above when the crate declares a type of that leaf itself, or writes it under a non-std path.
+fn payload_drop_free(
+    ns: &crate::decls::NsIndex,
+    ty: &syn::Type,
+    generics: &HashSet<&str>,
+    drop_relevant: &HashSet<String>,
+    seen: &mut HashSet<String>,
+) -> bool {
+    const PRIM: &[&str] = &[
+        "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "f32", "f64",
+    ];
+    const STD_FREE: &[&str] = &[
+        "Option", "Box", "Vec", "String", "Rc", "Arc", "Result", "Cow", "PhantomData", "VecDeque", "BTreeMap", "BTreeSet",
+        "HashMap", "HashSet", "Cell", "RefCell", "NonZeroU8", "NonZeroU16", "NonZeroU32", "NonZeroU64", "NonZeroUsize",
+    ];
+    let local_leaf = |l: &str| ns.types.values().any(|t| t.contains(l)) || ns.enum_variants.keys().any(|e| e.rsplit("::").next() == Some(l));
+    match ty {
+        syn::Type::Reference(_) | syn::Type::Ptr(_) | syn::Type::BareFn(_) | syn::Type::Never(_) => true,
+        syn::Type::Paren(p) => payload_drop_free(ns, &p.elem, generics, drop_relevant, seen),
+        syn::Type::Group(g) => payload_drop_free(ns, &g.elem, generics, drop_relevant, seen),
+        syn::Type::Array(a) => payload_drop_free(ns, &a.elem, generics, drop_relevant, seen),
+        syn::Type::Slice(a) => payload_drop_free(ns, &a.elem, generics, drop_relevant, seen),
+        syn::Type::Tuple(t) => t.elems.iter().all(|e| payload_drop_free(ns, e, generics, drop_relevant, seen)),
+        syn::Type::Path(p) if p.qself.is_none() => {
+            let segs: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            let Some(leaf) = segs.last().map(String::as_str) else { return false };
+            if generics.contains(leaf) && segs.len() == 1 {
+                return false;
+            }
+            let std_path = segs.len() == 1 || matches!(segs[0].as_str(), "std" | "core" | "alloc");
+            let args_free = |seen: &mut HashSet<String>| {
+                p.path.segments.iter().all(|s| match &s.arguments {
+                    syn::PathArguments::None => true,
+                    syn::PathArguments::AngleBracketed(a) => a.args.iter().all(|g| match g {
+                        syn::GenericArgument::Type(t) => payload_drop_free(ns, t, generics, drop_relevant, seen),
+                        syn::GenericArgument::Lifetime(_) | syn::GenericArgument::Const(_) => true,
+                        _ => false,
+                    }),
+                    syn::PathArguments::Parenthesized(_) => false,
+                })
+            };
+            if std_path && !local_leaf(leaf) && (PRIM.contains(&leaf) || STD_FREE.contains(&leaf)) {
+                return args_free(seen);
+            }
+            // a crate-local ENUM: every enum of that leaf the scan read must be proven (the spelling is not resolved here),
+            // and the leaf must not also name a struct/union/alias of the crate
+            let enums: Vec<String> = ns.enum_variants.keys().filter(|e| e.rsplit("::").next() == Some(leaf)).cloned().collect();
+            let other_types = ns.types.iter().any(|(m, t)| t.contains(leaf) && !ns.enum_variants.contains_key(&crate::decls::qualify(m, leaf)));
+            !enums.is_empty() && !other_types && args_free(seen) && enums.iter().all(|e| enum_drop_free(ns, e, drop_relevant, seen))
+        }
+        _ => false,
+    }
 }
 
 /// SOUNDNESS R2139 — may module `m`'s namespace hand `name` to a glob of it? `false` ONLY when proven absent: `m` and every module
@@ -14875,8 +14967,9 @@ fn glob_may_supply(
         // an enum's glob imports exactly its variants (all public; a derive adds none), and what a variant name resolves to is
         // its CONSTRUCTOR, which runs nothing: wherever the glob wins, rustc's callee is pure and the outer binding the engine
         // followed can only over-charge. SOUNDNESS R2143 — except at the END of the value's scope: a variant VALUE of an enum
-        // with a `Drop` (`use E::*; let _v = A;`) drops an `E`, and that runs (EXECUTED, `soundness/glob-shadow/fxH` e18).
-        return vars.contains(name) && enum_drops(m, drop_relevant);
+        // with a `Drop` (`use E::*; let _v = A;`) drops an `E`, and that runs (EXECUTED, `soundness/glob-shadow/fxH` e18) — and so
+        // does one whose variant PAYLOAD has a drop (round 2, `enum_drop_free`; Fable `q6`-`q10`, `fxH` e28-e31).
+        return vars.contains(name) && !enum_drop_free(ns, m, drop_relevant, &mut HashSet::new());
     }
     let Some(names) = ns.names.get(m) else { return true };
     if ns.opaque.contains(m)

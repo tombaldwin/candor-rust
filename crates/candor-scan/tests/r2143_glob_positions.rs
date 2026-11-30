@@ -155,13 +155,28 @@ const CELLS: &[(&str, &str)] = &[
     ("k::e22_local_macro_value", "`S10b` may resolve through the body-level glob `use crate::zz::*`"),
     ("k::e24_macro_name", "the macro `mac24!` may resolve through the body-level glob `use crate::zz::*`"),
     ("k::e27_local_impl_trait", "`Tr27` may resolve through the body-level glob `use crate::zz::*`"),
+    // round 2 (Fable's `pq` cells, EXECUTED `DROP Loud` / `true`): an enum glob whose variant PAYLOAD owns a Drop, re-exported
+    // (q6–q8, q10: hedged on ea531b16, deleted by 8aacc82c) or direct (q9: silent on 0.44.2 and ea531b16), and the macro-name
+    // residuals (r1: a crate-local `foo` out of textual scope beside `use depm::foo`; r2: `use depm::println`)
+    ("pq::k::q6_reexport_vec_pop", "`A` may resolve through the body-level glob `use crate::pq::pm::ErP::*`"),
+    ("pq::k::q7_reexport_option", "`A` may resolve through the body-level glob `use crate::pq::pm::ErP::*`"),
+    ("pq::k::q8_reexport_take", "`A` may resolve through the body-level glob `use crate::pq::pm::ErP::*`"),
+    ("pq::k::q9_direct_vec_pop", "`A` may resolve through the body-level glob `use crate::pq::zz::ErD::*`"),
+    ("pq::k::q10_reexport_holder_vec", "`AH` may resolve through the body-level glob `use crate::pq::pm::ErH::*`"),
+    ("pq::k::r1_local_macro_name_collides_with_dep", "the macro `foo!` expands here with a template this scan did not read"),
+    ("pq::r2::r2_dep_macro_named_like_std", "the macro `println!` expands here with a template this scan did not read"),
     ("k::e8a_local_macro", "`g8` may resolve through the body-level glob `use crate::zz::*`"),
 ];
 /// executed PURE and proven: a re-exported enum with no Drop (c19 — hedged on ea531b16), a glob that binds none of the names
 /// (c31), std macros and a captured LOCAL (c32), an enum glob with no Drop in value/call/pattern position (c33) and under a
 /// dependency macro (c34)
-const CONTROLS: &[&str] =
-    &["k::c19_reexported_enum", "k::c31_glob_lacks_names", "k::c32_std_macros_local_capture", "k::c33_enum_glob_values", "k::c34_dep_macro_enum_glob"];
+/// and round 2's: a re-exported enum whose payload is `u32` (c6), the q6–q10 bodies with no glob (c6b, c7b, c8b, c10b), the
+/// dependency macros with no glob (c7, c8)
+const CONTROLS: &[&str] = &[
+    "k::c19_reexported_enum", "k::c31_glob_lacks_names", "k::c32_std_macros_local_capture", "k::c33_enum_glob_values",
+    "k::c34_dep_macro_enum_glob", "pq::k::c6_reexport_nothing_loud", "pq::k::c6b_vec_pop_no_glob", "pq::k::c7b_option_no_glob",
+    "pq::k::c8b_take_no_glob", "pq::k::c10b_holder_vec_no_glob", "pq::k::c7_dep_macro_no_glob", "pq::r2::c8_dep_std_named_no_glob",
+];
 
 fn produce(work: &Path, cache: &Path, off: bool) -> (PathBuf, Rows, String, String) {
     let depm = work.join("depm");
@@ -201,7 +216,7 @@ fn r2143_the_chained_consumer_closes_deny_env_unknown() {
     let app = work.join("appH");
     copy_tree(&fx("appH"), &app);
     let r = scan(&app, &cache, Some(&deps), false, &work.join("out/appH"));
-    for u in ["a8b", "a8c", "a10b", "a11", "a12a", "a13", "a17f", "a18", "a19d", "a24"] {
+    for u in ["a8b", "a8c", "a10b", "a11", "a12a", "a13", "a17f", "a18", "a19d", "a24", "aq6", "aq9", "ar1", "ar2"] {
         assert!(has(&r, u, "Unknown"), "`{u}`: {:?}", r.get(u));
         assert_eq!(gate(&app, &cache, Some(&deps), &format!("deny Env Unknown {u}"), &work), 1, "{u}");
     }
@@ -223,5 +238,11 @@ fn r2143_the_reexport_placement_is_switchable_and_keeps_the_drop_hedge() {
         assert_eq!(why(&r, "k::c19_reexported_enum", "`Io19` may resolve through the body-level glob"), off, "off={off}: {:?}", r.get("k::c19_reexported_enum"));
         // the re-exported MODULE is never placed by the enum rule
         assert!(why(&r, "k::e20_reexported_module", "`g20` may resolve"), "off={off}");
+        // round 2: a re-exported enum whose PAYLOAD owns a Drop is hedged with the placement on and off (Fable q6/q10 — the
+        // placement deleted it on 8aacc82c), and the payload-free one (c6) only with it off
+        for q in ["pq::k::q6_reexport_vec_pop", "pq::k::q10_reexport_holder_vec"] {
+            assert!(why(&r, q, "may resolve through the body-level glob"), "off={off} {q}: {:?}", r.get(q));
+        }
+        assert_eq!(why(&r, "pq::k::c6_reexport_nothing_loud", "`AN` may resolve"), off, "off={off}");
     }
 }

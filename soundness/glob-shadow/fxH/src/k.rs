@@ -3,7 +3,7 @@
 // supplies a same-named LOUD one, and rustc resolves the name INTO the glob in every position below (EXECUTED, `bin/run.rs`).
 use crate::X;
 use crate::other::{g8, g8c, g12, gu12, g20, S10b, D11, S13, Tr14, Tr16, S17f, S18, U33, Io19, Io19d, Tr27};
-fn mk<T: Default>() -> T { T::default() }
+fn mk15<T: Default>() -> T { T::default() }
 
 // TRUE CELLS — each prints `true` (or `DROP zz::..` on stderr) with R2143_PROBE set
 // E8a — a same-crate macro calls its metavariable (hedged since R2139; kept as the reference)
@@ -26,7 +26,7 @@ pub fn e13_struct_literal() -> bool { use crate::zz::*; let _s = S13 { a: 1 }; f
 // E14 — the TRAIT of a qualified path `<X as Tr14>::m14()`
 pub fn e14_qself_trait() -> bool { use crate::zz::*; <X as Tr14>::m14() }
 // E15 — a TURBOFISH type argument
-pub fn e15_turbofish() -> bool { use crate::zz::*; mk::<D11>().0 }
+pub fn e15_turbofish() -> bool { use crate::zz::*; mk15::<D11>().0 }
 // E16 — a trait-object TYPE (`dyn Tr16`)
 pub fn e16_dyn_trait() -> bool { use crate::zz::*; let t: &dyn Tr16 = &X; t.m16() }
 // E17f — an implicit format CAPTURE (`{S17f}` names the glob's unit struct, whose Display reads the environment)

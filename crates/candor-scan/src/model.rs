@@ -974,6 +974,11 @@ pub(crate) const MACRO_REDEF_PREFIX: &str = "\u{2}redef:";
 /// `#[macro_use(a, b)]`, and `<cfg>` is the `\u{3}`-joined token text of the item's own `#[cfg(..)]` predicates. Pass A
 /// records the predicates unevaluated (a cached Pass A fact must not depend on the feature set); Pass B evaluates them.
 pub(crate) const MACRO_USE_LOG_PREFIX: &str = "\u{2}macuse:log:";
+/// SOUNDNESS R2143 — prefix of a `macro_twins` entry recording a crate-root `#[macro_use] extern crate <dep>` of any crate but
+/// `std`/`core`/`alloc`/`log` (`\u{2}macuse:dep:<crate>`, every `#[cfg]` arm alike): the macro_use prelude it fills outranks std's
+/// prelude and is outranked only by a textually scoped `macro_rules!`, so a bare macro name read with a KNOWN template (std's, or
+/// a crate-local one out of textual scope) may be this crate's instead. `log`'s names are R474's (`LOG_MACRO_NAMES`).
+pub(crate) const MACRO_USE_DEP_PREFIX: &str = "\u{2}macuse:dep:";
 /// SOUNDNESS R474 — the macros the `log` facade exports (0.3 and 0.4). Only these names are bound by its
 /// `#[macro_use]`; any other bare macro name is somebody else's.
 pub(crate) const LOG_MACRO_NAMES: &[&str] = &["trace", "debug", "info", "warn", "error", "log", "log_enabled"];

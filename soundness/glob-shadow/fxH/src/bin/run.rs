@@ -33,4 +33,43 @@ fn main() {
         eprintln!("-- {n}");
         println!("{n}={}", f());
     }
+    pq_main();
+}
+
+// SOUNDNESS R2143 round 2 — Fable's `pq` cells (a cell that drops a Loud prints `DROP Loud` right after its `-- name` line)
+fn pq_main() {
+    use gshh::pq::k::*;
+    use gshh::pq::r2::*;
+    let mk = || gshh::pq::loud::Loud;
+    eprintln!("-- q0_param_drop_baseline"); println!("q0={}", q0_param_drop_baseline(mk()));
+    eprintln!("-- q0b_outer_forget"); println!("q0b={}", q0b_outer_forget(mk()));
+    eprintln!("-- q1_reexport_payload_param"); println!("q1={}", q1_reexport_payload_param(mk()));
+    eprintln!("-- q2_reexport_box_param"); println!("q2={}", q2_reexport_box_param(Box::new(mk())));
+    eprintln!("-- q3_reexport_payload_mk"); println!("q3={}", q3_reexport_payload_mk());
+    eprintln!("-- q4_direct_payload_param"); println!("q4={}", q4_direct_payload_param(mk()));
+    eprintln!("-- q5_reexport_holder_param"); println!("q5={}", q5_reexport_holder_param(gshh::pq::loud::Holder { l: mk() }));
+    eprintln!("-- c6_reexport_nothing_loud"); println!("c6={}", c6_reexport_nothing_loud());
+    eprintln!("-- r1_local_macro_name_collides_with_dep"); println!("r1={}", r1_local_macro_name_collides_with_dep());
+    eprintln!("-- c7_dep_macro_no_glob"); println!("c7={}", c7_dep_macro_no_glob());
+    eprintln!("-- r2_dep_macro_named_like_std"); println!("r2={}", r2_dep_macro_named_like_std());
+    eprintln!("-- c8_dep_std_named_no_glob"); println!("c8={}", c8_dep_std_named_no_glob());
+    eprintln!("-- late::uses_local_foo"); println!("late={}", gshh::pq::late::uses_local_foo());
+    eprintln!("-- end");
+    pq_more();
+}
+fn pq_more() {
+    use gshh::pq::k::*;
+    let mk = || gshh::pq::loud::Loud;
+    eprintln!("-- q6_reexport_vec_pop"); println!("q6={}", q6_reexport_vec_pop(vec![mk()]));
+    eprintln!("-- c6b_vec_pop_no_glob"); println!("c6b={}", c6b_vec_pop_no_glob(vec![mk()]));
+    eprintln!("-- q7_reexport_option"); println!("q7={}", q7_reexport_option(Some(mk())));
+    eprintln!("-- c7b_option_no_glob"); println!("c7b={}", c7b_option_no_glob(Some(mk())));
+    eprintln!("-- q8_reexport_take"); println!("q8={}", q8_reexport_take(&mut Some(mk())));
+    eprintln!("-- c8b_take_no_glob"); println!("c8b={}", c8b_take_no_glob(&mut Some(mk())));
+    eprintln!("-- q9_direct_vec_pop"); println!("q9={}", q9_direct_vec_pop(vec![mk()]));
+    eprintln!("-- q10_reexport_holder_vec"); println!("q10={}", q10_reexport_holder_vec(vec![gshh::pq::loud::Holder { l: mk() }]));
+    eprintln!("-- c10b_holder_vec_no_glob"); println!("c10b={}", c10b_holder_vec_no_glob(vec![gshh::pq::loud::Holder { l: mk() }]));
+    eprintln!("-- q11_noglob_enum_payload"); println!("q11={}", q11_noglob_enum_payload(vec![mk()]));
+    eprintln!("-- q12_noglob_struct_payload"); println!("q12={}", q12_noglob_struct_payload(vec![mk()]));
+    eprintln!("-- end2");
 }

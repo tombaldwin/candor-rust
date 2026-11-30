@@ -6,4 +6,5 @@ pub mod zz;
 pub mod other;
 pub mod pm;
 pub mod k;
+pub mod pq;
 pub struct X;

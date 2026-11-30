@@ -2448,6 +2448,10 @@ pub(crate) const NS_FNS_MARK: &str = "\u{1}ns-fns";
 /// runs nothing — so the R2139 hedge can prove such a glob hides no effect. Read ONLY into `NsIndex::enum_variants`, never as
 /// a module.
 pub(crate) const NS_ENUM_MARK: &str = "\u{1}ns-enum";
+/// SOUNDNESS R2143 (round 2) — the same enum's variant PAYLOAD types, as written (`t:<tokens>`, every variant and `#[cfg]` arm), and
+/// its generic type parameters (`g:<ident>`), `NS_SEP`-joined. Read ONLY into `NsIndex::enum_payloads`: whether a value the enum's glob
+/// can construct may run code when dropped (`scan.rs` `enum_drop_free`) — a payload's own drop runs when the enum's value does.
+pub(crate) const NS_ENUM_PAYLOAD_MARK: &str = "\u{1}ns-enum-payload";
 
 /// SOUNDNESS R1697/R1702 — ONE MODULE NAMESPACE PER MODULE, for the question every re-export route answers in its own slice:
 /// "what does the name `x`, written in (or below) module `m`, denote?". Built once per scan from the merged edges and
@@ -2502,6 +2506,8 @@ pub(crate) struct NsIndex {
     pub(crate) declared_fns: std::collections::HashSet<String>,
     /// SOUNDNESS R2139 — `<module>::<Enum>` -> its variant names (`NS_ENUM_MARK`). Not a module: no other reader consults it.
     pub(crate) enum_variants: HashMap<String, std::collections::HashSet<String>>,
+    /// SOUNDNESS R2143 — `<module>::<Enum>` -> its payload types (`t:..`) and generic parameters (`g:..`) (`NS_ENUM_PAYLOAD_MARK`).
+    pub(crate) enum_payloads: HashMap<String, std::collections::HashSet<String>>,
     /// Pass B answers of `resolve_memo` (the installed table no longer changes then), by caller and key
     memo: std::sync::Mutex<HashMap<String, Option<Vec<String>>>>,
 }
@@ -2539,6 +2545,9 @@ impl NsIndex {
                 }
                 NS_ENUM_MARK => {
                     ns.enum_variants.entry(e.module.clone()).or_default().extend(e.name.split(NS_SEP).filter(|n| !n.is_empty()).map(str::to_string));
+                }
+                NS_ENUM_PAYLOAD_MARK => {
+                    ns.enum_payloads.entry(e.module.clone()).or_default().extend(e.name.split(NS_SEP).filter(|n| !n.is_empty()).map(str::to_string));
                 }
                 NS_TYPES_MARK => {
                     ns.types.entry(e.module.clone()).or_default().extend(e.name.split(NS_SEP).filter(|n| !n.is_empty()).map(str::to_string));
@@ -3277,6 +3286,23 @@ fn collect_private_uses_in(
                         alias: NS_ENUM_MARK.to_string(),
                         cfg_gated: false,
                     });
+                    {
+                        use quote::ToTokens;
+                        let mut parts: Vec<String> = en.generics.type_params().map(|g| format!("g:{}", g.ident)).collect();
+                        for v in &en.variants {
+                            for f in v.fields.iter() {
+                                parts.push(format!("t:{}", f.ty.to_token_stream()));
+                            }
+                        }
+                        out.push(Reexport {
+                            module: qualify(modpath, &n),
+                            from: Vec::new(),
+                            // an `\u{4}` keeps the marker present for a fieldless enum (no part at all)
+                            name: std::iter::once("\u{4}".to_string()).chain(parts).collect::<Vec<_>>().join(&NS_SEP.to_string()),
+                            alias: NS_ENUM_PAYLOAD_MARK.to_string(),
+                            cfg_gated: false,
+                        });
+                    }
                     declared.insert(n.clone());
                     names.push(n);
                 }
@@ -4373,7 +4399,7 @@ pub(crate) fn fninfo(
     // disclosed in the ledger exactly as a module-level `use` would disclose it. Never fabrication: it only
     // resolves a name to its already-declared origin — a genuinely-local pure call stays pure.
     let mut unread_hints = unread_hints(block, modpath);
-    unread_hints.extend(r2139_glob_sites(block, modpath, local_macros)); // SOUNDNESS R2139 — `?` entries, see there
+    unread_hints.extend(r2139_glob_sites(block, modpath, local_macros, uses)); // SOUNDNESS R2139 — `?` entries, see there
     let mut local_uses = HashMap::new();
     // VEIN A — a body-local `use self::a::Tx` is relative to the fn's module, and `collect_use` can only
     // anchor it if the map it writes into says which module that is. Seeded for the walk and removed
@@ -6488,6 +6514,14 @@ pub(crate) fn block_local_field_index(
 /// The cfg predicates are recorded, not evaluated: a cached Pass A fact cannot depend on the feature set.
 fn record_macro_use_log(items: &[syn::Item], include_tests: bool, out: &mut std::collections::BTreeSet<String>) {
     fn one(e: &syn::ItemExternCrate, include_tests: bool, out: &mut std::collections::BTreeSet<String>) {
+        use quote::ToTokens;
+        // SOUNDNESS R2143 — any other crate's `#[macro_use]` (`cfg_attr` spellings included), recorded by name only
+        if (include_tests || !is_cfg_test(&e.attrs))
+            && !matches!(e.ident.to_string().as_str(), "log" | "std" | "core" | "alloc")
+            && e.attrs.iter().any(|a| a.path().is_ident("macro_use") || a.path().is_ident("cfg_attr") && a.to_token_stream().to_string().contains("macro_use"))
+        {
+            out.insert(format!("{}{}", crate::model::MACRO_USE_DEP_PREFIX, e.ident));
+        }
         if e.ident != "log" || (!include_tests && is_cfg_test(&e.attrs)) {
             return;
         }
@@ -8826,7 +8860,12 @@ pub(crate) fn glob_shadow_hints(block: &syn::Block, modpath: &str) -> Vec<String
 /// `type`/`trait` for a path head), a `let` or closure parameter in such a block before the use (values only, and not across a
 /// nested `fn`, which cannot see locals), and a nested fn's own parameters. Anything else — a `match`/`if let` binding, a
 /// generic parameter, a type-only item over a value — does not end it, which can only widen the hedge.
-pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: &HashMap<String, String>) -> Vec<String> {
+pub(crate) fn r2139_glob_sites(
+    block: &syn::Block,
+    modpath: &str,
+    local_macros: &HashMap<String, String>,
+    uses: &HashMap<String, String>,
+) -> Vec<String> {
     use std::collections::{BTreeSet, HashSet};
     use syn::visit::Visit;
     #[derive(Default)]
@@ -8847,6 +8886,8 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
     struct V<'m> {
         modpath: &'m str,
         local_macros: &'m HashMap<String, String>,
+        /// the module's `use` map at this fn (named imports by alias; `model::SCOPE_MACRO_PREFIX` the `macro_rules!` in textual scope)
+        uses: &'m HashMap<String, String>,
         scopes: Vec<Scope>,
         out: BTreeSet<String>,
         in_mod: usize,
@@ -9004,10 +9045,19 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
             false
         }
         /// SOUNDNESS R2143 — a macro invoked by path `segs`: its name (one segment) or path head is resolved by scope, so either may
-        /// come from the glob; a crate-local `macro_rules!` (R48, `local_macros`) contributes its template's names, which resolve
-        /// at the CALL SITE (`macro_rules!` hygiene binds only locals at the definition); std's own macros expand to `$crate::`
-        /// paths and name nothing at the call site beyond the invocation's tokens; ANY other macro's template is not read here
-        /// (a dependency's, an `include!`, a re-exported `macro_rules!` under another name), so it is recorded as `M`.
+        /// come from the glob (`m`, `T`). Its TEMPLATE is read only where the scan can pin which definition the name binds; any
+        /// other macro is recorded as `M` (its expansion may name anything the glob supplies). For a one-segment name, rustc's
+        /// order is: a `macro_rules!` in textual scope, then a path-based binding (a named `use`, the glob itself), then the
+        /// `#[macro_use] extern crate` prelude, then std's prelude. So (round 2, Fable R2143 `r1`/`r2`, EXECUTED):
+        /// * a named `use` of the name in this module or an enclosing block competes with every known reading -> `M` (a `use` of
+        ///   a std path keeps std's reading);
+        /// * a definition in textual scope here (`SCOPE_MACRO_PREFIX`) is expanded — it outranks everything else;
+        /// * a crate-local definition NOT in textual scope here (`local_macros` is crate-wide) is expanded and recorded `L`: `scan.rs`
+        ///   reads it as `M` when the name is defined twice (`MACRO_REDEF_PREFIX`) or a `#[macro_use]` crate may bind it;
+        /// * a std prelude name is recorded `S`: `scan.rs` reads it as `M` when a `#[macro_use]` crate may bind it.
+        ///
+        /// std's own templates reach everything through `$crate::`/`::core::`; a `std::`/`core::`/`alloc::` path but `include!` is
+        /// std's. A `crate::`/`self::`/`super::` path to a crate-local name is expanded as `L`.
         fn macro_path(&mut self, segs: &[String], leading_colon: bool, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
             let Some(last) = segs.last() else { return };
             if segs.len() == 1 && !leading_colon {
@@ -9015,10 +9065,23 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
                     return; // a definition: its template is read where it is invoked
                 }
                 out.push((last.clone(), 'm'));
-                if self.local_macros.contains_key(last) {
-                    self.expand_local(last, expanding, out);
-                } else if !STD_MACROS.contains(&last.as_str()) {
-                    out.push((last.clone(), 'M'));
+                let std_name = STD_MACROS.contains(&last.as_str());
+                match self.named_use(last) {
+                    Some(true) if std_name => out.push((last.clone(), 'S')),
+                    Some(_) => out.push((last.clone(), 'M')),
+                    None => {
+                        let scoped = self.uses.get(&format!("{}{last}", crate::model::SCOPE_MACRO_PREFIX)).cloned();
+                        if let Some(t) = scoped {
+                            self.expand_tokens(last, &t, expanding, out);
+                        } else if self.local_macros.contains_key(last) {
+                            out.push((last.clone(), 'L'));
+                            self.expand_local(last, expanding, out);
+                        } else if std_name {
+                            out.push((last.clone(), 'S'));
+                        } else {
+                            out.push((last.clone(), 'M'));
+                        }
+                    }
                 }
                 return;
             }
@@ -9027,9 +9090,46 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
             }
             match segs[0].as_str() {
                 "std" | "core" | "alloc" if last != "include" => {}
-                "crate" | "self" | "super" if !leading_colon && self.local_macros.contains_key(last) => self.expand_local(last, expanding, out),
+                "crate" | "self" | "super" if !leading_colon && self.local_macros.contains_key(last) => {
+                    out.push((last.clone(), 'L'));
+                    self.expand_local(last, expanding, out)
+                }
                 _ => out.push((segs.join("::"), 'M')),
             }
+        }
+        /// A named `use` binding `name` in an enclosing block or in this module: `Some(true)` when every such import is of a
+        /// `std`/`core`/`alloc` path, `Some(false)` when any is not, `None` when there is none.
+        fn named_use(&self, name: &str) -> Option<bool> {
+            let mut targets: Vec<String> = Vec::new();
+            for sc in self.scopes.iter().rev() {
+                if let Some(t) = sc.uses.get(name) {
+                    targets.extend(t.iter().cloned());
+                }
+                if sc.mod_barrier {
+                    break;
+                }
+            }
+            if let Some(t) = self.uses.get(name) {
+                targets.extend(t.split(ALIAS_ALT_SEP).map(str::to_string));
+            }
+            if targets.is_empty() {
+                return None;
+            }
+            // a block `use`'s readings are crate-root-relative (`glob_targets`); an absolute std path has no crate-local reading
+            // a block `use`'s readings are `\u{3}`-joined (`glob_targets`; a relative head's LAST reading is the absolute one)
+            Some(targets.iter().all(|t| {
+                let r = t.rsplit('\u{3}').next().unwrap_or("");
+                matches!(r.trim_start_matches("::").split("::").next(), Some("std" | "core" | "alloc"))
+            }))
+        }
+        fn expand_tokens(&mut self, name: &str, body: &str, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
+            if !expanding.insert(name.to_string()) {
+                return;
+            }
+            if let Ok(tts) = body.parse::<proc_macro2::TokenStream>() {
+                self.macro_names(&tts, expanding, out);
+            }
+            expanding.remove(name);
         }
         fn expand_local(&mut self, name: &str, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
             if !expanding.insert(name.to_string()) {
@@ -9078,6 +9178,7 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
                                 // `$crate::m!` in a crate-local template names this crate's macro
                                 if self.local_macros.contains_key(segs.last().map(String::as_str).unwrap_or("")) {
                                     let last = segs.last().cloned().unwrap_or_default();
+                                    out.push((last.clone(), 'L'));
                                     self.expand_local(&last, expanding, out);
                                 } else {
                                     out.push((segs.join("::"), 'M'));
@@ -9330,7 +9431,7 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
             self.in_pat = in_pat;
         }
     }
-    let mut v = V { modpath, local_macros, scopes: Vec::new(), out: Default::default(), in_mod: 0, call_path: None, in_pat: 0 };
+    let mut v = V { modpath, local_macros, uses, scopes: Vec::new(), out: Default::default(), in_mod: 0, call_path: None, in_pat: 0 };
     v.visit_block(block);
     v.out.into_iter().collect()
 }
