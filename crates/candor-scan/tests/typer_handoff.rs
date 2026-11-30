@@ -294,3 +294,99 @@ fn a_key_naming_several_fns_takes_no_typer_edge() {
     assert_superset(&plain, &typed, "collide");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// SHA-256 for the synthetic hand-off below (FIPS 180-4; the test is its own crate, so it cannot reach candor-scan's).
+fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
+        0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+        0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+        0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08,
+        0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+        0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&((data.len() as u64) * 8).to_be_bytes());
+    for chunk in msg.chunks(64) {
+        let mut w = [0u32; 64];
+        for (i, b) in chunk.chunks(4).enumerate() {
+            w[i] = u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        }
+        let mut v = h;
+        for i in 0..64 {
+            let s1 = v[4].rotate_right(6) ^ v[4].rotate_right(11) ^ v[4].rotate_right(25);
+            let ch = (v[4] & v[5]) ^ (!v[4] & v[6]);
+            let t1 = v[7].wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let s0 = v[0].rotate_right(2) ^ v[0].rotate_right(13) ^ v[0].rotate_right(22);
+            let maj = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
+            v = [t1.wrapping_add(s0.wrapping_add(maj)), v[0], v[1], v[2], v[3].wrapping_add(t1), v[4], v[5], v[6]];
+        }
+        for i in 0..8 {
+            h[i] = h[i].wrapping_add(v[i]);
+        }
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
+}
+
+/// The two DEPENDENCY branches of the join, over a synthetic hand-off (the dependency crates need not exist: candor-scan
+/// reads only the manifest's dependency names, and the hand-off is what a typer that compiled against them would write).
+/// A typer-resolved call into an unreported crate is a κ-ledger entry (`invisible`) ONLY where candor-classify has no
+/// answer for it, as a floored hand-arm call is; a call the classifier answers gets the classifier's effect and no
+/// `invisible`. Neither call can be typed by the hand arm (the receivers are untyped parameters).
+#[test]
+fn a_typer_dependency_call_is_classified_or_disclosed_never_both_and_never_neither() {
+    let d = tmp("depjoin");
+    let t = d.join("tree");
+    std::fs::create_dir_all(t.join("src")).unwrap();
+    let manifest = "[package]\nname = \"t2a_depjoin\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nweb_time = \"1\"\nzzt2a_unknown = \"1\"\n";
+    let lib = "pub fn via_sink(c: impl Sized) { let _ = c; }\npub fn via_unknown(y: impl Sized) { let _ = y; }\n";
+    std::fs::write(t.join("Cargo.toml"), manifest).unwrap();
+    std::fs::write(t.join("src/lib.rs"), lib).unwrap();
+    let range = |needle: &str| -> (usize, usize) {
+        let a = lib.find(needle).unwrap();
+        (a, a + lib[a..].find('\n').unwrap())
+    };
+    let (a1, b1) = range("pub fn via_sink");
+    let (a2, b2) = range("pub fn via_unknown");
+    let typer = format!("candor-rust-typer {}; rust-analyzer ra_ap 0.0.358; rust-src 1.99.1 (x); rustc 1.99.1 (x)", env!("CARGO_PKG_VERSION"));
+    let typed_by = serde_json::json!({"typer": typer, "configurations": [{"id": "c00", "target": "aarch64-apple-darwin", "conditions": []}],
+        "plan": ["declared"], "environment": {}, "dependencies": []});
+    let ans = |callee: &str, self_path: &str| serde_json::json!({"c00": {"r": "resolved", "callee": callee, "callee_at": "dep:x/src/lib.rs:0-1",
+        "kind": "inherent", "origin": "dep", "target_kind": "DepSource", "self_path": self_path}});
+    let h = serde_json::json!({
+        "handoff": {"format": 1, "typer": typer, "digest": "sha256", "typedBy": typed_by, "files": [
+            {"path": "Cargo.toml", "digest": sha256_hex(manifest.as_bytes())},
+            {"path": "src/lib.rs", "digest": sha256_hex(lib.as_bytes())}]},
+        "oracle": "candor-rust-typer-oracle/2",
+        "decls": [{"at": format!("src/lib.rs:{a1}-{b1}")}, {"at": format!("src/lib.rs:{a2}-{b2}")}],
+        "sites": [
+            {"file": "src/lib.rs", "caller": format!("src/lib.rs:{a1}-{b1}"), "answers": ans("web_time::web::<Instant>::now", "web_time::Instant")},
+            {"file": "src/lib.rs", "caller": format!("src/lib.rs:{a2}-{b2}"), "answers": ans("zzt2a_unknown::<Y>::frob", "zzt2a_unknown::Y")},
+        ],
+    });
+    let hp = d.join("h.json");
+    std::fs::write(&hp, serde_json::to_vec(&h).unwrap()).unwrap();
+    let plain = scan(&t, &d.join("plain"), None, None, None);
+    let typed = scan(&t, &d.join("typed"), Some(&hp), None, None);
+    assert_eq!(typed.rc, 0, "{}", typed.stderr);
+    let inv = |r: &Run, p: &str| row(r, p).and_then(|v| v["invisible"].as_array().cloned()).unwrap_or_default();
+    // `web_time` is classified (`Instant::now` is Clock) and NOT calibrated, so the κ filter downstream would keep an
+    // entry for it: the classifier's answer is what must stop the `invisible` (measured: the previous commit wrote it)
+    assert!(effects(&typed, "via_sink").contains(&"Clock".to_string()), "the classifier answers the sink: {:?}", row(&typed, "via_sink"));
+    assert!(!inv(&typed, "via_sink").iter().any(|x| x == "web_time"), "a classified call is not a blind one: {:?}", inv(&typed, "via_sink"));
+    assert!(inv(&typed, "via_unknown").iter().any(|x| x == "zzt2a_unknown"), "an unclassified call into an unreported crate is disclosed: {:?}", row(&typed, "via_unknown"));
+    assert!(row(&plain, "via_sink").is_none() && row(&plain, "via_unknown").is_none(), "CONTROL: the hand arm sees neither call");
+    assert_superset(&plain, &typed, "depjoin");
+    let _ = std::fs::remove_dir_all(&d);
+}
