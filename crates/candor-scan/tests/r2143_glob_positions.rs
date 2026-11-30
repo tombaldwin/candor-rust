@@ -2,8 +2,8 @@
 //! every position, so a value, a type, a struct literal, a trait, a format capture, a macro's own name, a crate-local template's
 //! names and a dependency macro's expansion were silent (`deny Env Unknown` exit 0 on 0.44.2 and ea531b16). THE HEDGE: every
 //! such position carries R2139's `Unknown`, and a macro whose template this crate does not hold carries one naming the macro;
-//! an ENUM glob is excluded only when its values run nothing when dropped. THE PLACEMENT (removal, `CANDOR_R2143_OFF`): a glob
-//! of an enum reached through a named re-export is placed like one declared in place.
+//! an ENUM glob (declared at the glob's path, as main places it) is excluded only when its values are proven to run nothing when
+//! dropped. Nothing here removes a hedge main ea531b16 has: round 4 withdrew the re-export placement.
 //!
 //! EXECUTED ground truth, `soundness/glob-shadow/fxH`: `R2143_PROBE=1 cargo run --bin run` prints `true` for every `e*` cell or a
 //! `DROP ..` line on stderr (e8d, e10b, e13, e18, e19d, e21, e22), and `false` with nothing on stderr for every `c*` control;
@@ -50,24 +50,21 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-fn scan_cmd(dir: &Path, cache: &Path, deps: Option<&str>, off: bool) -> Command {
+fn scan_cmd(dir: &Path, cache: &Path, deps: Option<&str>) -> Command {
     let mut cmd = Command::new(bin());
     cmd.arg(dir);
-    for k in ["CANDOR_DEPS", "CANDOR_CONFIG", "CANDOR_POLICY", "CANDOR_R977_DEBUG", "CANDOR_R2143_OFF"] {
+    for k in ["CANDOR_DEPS", "CANDOR_CONFIG", "CANDOR_POLICY", "CANDOR_R977_DEBUG"] {
         cmd.env_remove(k);
     }
     if let Some(d) = deps {
         cmd.env("CANDOR_DEPS", d);
     }
-    if off {
-        cmd.env("CANDOR_R2143_OFF", "1");
-    }
     cmd.env("CANDOR_CACHE_DIR", cache);
     cmd
 }
 
-fn scan(dir: &Path, cache: &Path, deps: Option<&str>, off: bool, out: &Path) -> Rows {
-    let o = scan_cmd(dir, cache, deps, off).arg("--out").arg(out).output().expect("run candor-scan");
+fn scan(dir: &Path, cache: &Path, deps: Option<&str>, out: &Path) -> Rows {
+    let o = scan_cmd(dir, cache, deps).arg("--out").arg(out).output().expect("run candor-scan");
     assert_eq!(o.status.code(), Some(0), "scan failed: {}", String::from_utf8_lossy(&o.stderr));
     let parent = out.parent().unwrap();
     let stem = out.file_name().unwrap().to_string_lossy().into_owned();
@@ -110,7 +107,7 @@ fn gate(dir: &Path, cache: &Path, deps: Option<&str>, policy: &str, work: &Path)
     let n = N.fetch_add(1, Ordering::SeqCst);
     let p = work.join(format!("p{n}.pol"));
     std::fs::write(&p, format!("{policy}\n")).unwrap();
-    scan_cmd(dir, cache, deps, false)
+    scan_cmd(dir, cache, deps)
         .arg("--policy")
         .arg(&p)
         .arg("--out")
@@ -180,28 +177,28 @@ const CELLS: &[(&str, &str)] = &[
     ("pq::r2::r2_dep_macro_named_like_std", "the macro `println!` expands here with a template this scan did not read"),
     ("k::e8a_local_macro", "`g8` may resolve through the body-level glob `use crate::zz::*`"),
 ];
-/// executed PURE and proven: a re-exported enum with no Drop (c19 — hedged on ea531b16), a glob that binds none of the names
+/// executed PURE and proven: a glob that binds none of the names
 /// (c31), std macros and a captured LOCAL (c32), an enum glob with no Drop in value/call/pattern position (c33) and under a
 /// dependency macro (c34)
 /// and round 2's: a re-exported enum whose payload is `u32` (c6), the q6–q10 bodies with no glob (c6b, c7b, c8b, c10b), the
 /// dependency macros with no glob (c7, c8)
 const CONTROLS: &[&str] = &[
-    "k::c19_reexported_enum", "k::c31_glob_lacks_names", "k::c32_std_macros_local_capture", "k::c33_enum_glob_values",
-    "k::c34_dep_macro_enum_glob", "pq::k::c6_reexport_nothing_loud", "pq::k::c6b_vec_pop_no_glob", "pq::k::c7b_option_no_glob",
+    "k::c31_glob_lacks_names", "k::c32_std_macros_local_capture", "k::c33_enum_glob_values",
+    "k::c34_dep_macro_enum_glob", "pq::k::c6b_vec_pop_no_glob", "pq::k::c7b_option_no_glob",
     "pq::k::c8b_take_no_glob", "pq::k::c10b_holder_vec_no_glob", "pq::k::c7_dep_macro_no_glob", "pq::r2::c8_dep_std_named_no_glob",
     // round 3: the same bodies with no glob (Fable's round-2 `pq2` controls)
     "pq::k2::c_a1_closure_params_no_glob", "pq::k2::c_b1_io_result_no_glob", "pq::k2::c_b2_local_alias_no_glob",
     "pq::k2::c_d1_param_no_glob", "pq::r3::c_a3_dep_matches_no_glob",
 ];
 
-fn produce(work: &Path, cache: &Path, off: bool) -> (PathBuf, Rows, String, String) {
+fn produce(work: &Path, cache: &Path) -> (PathBuf, Rows, String, String) {
     let depm = work.join("depm");
     copy_tree(&fx("depm"), &depm);
-    scan(&depm, cache, None, false, &work.join("out/depm"));
+    scan(&depm, cache, None, &work.join("out/depm"));
     let dep = report_path(&work.join("out/depm"));
     let d = work.join("fxH");
     copy_tree(&fx("fxH"), &d);
-    let r = scan(&d, cache, Some(&dep), off, &work.join("out/fxH"));
+    let r = scan(&d, cache, Some(&dep), &work.join("out/fxH"));
     let rep = report_path(&work.join("out/fxH"));
     (d, r, rep, dep)
 }
@@ -210,7 +207,7 @@ fn produce(work: &Path, cache: &Path, off: bool) -> (PathBuf, Rows, String, Stri
 fn r2143_every_position_under_a_body_glob_is_hedged() {
     let work = tmp("fx");
     let cache = work.join("cache");
-    let (d, r, _, dep) = produce(&work, &cache, false);
+    let (d, r, _, dep) = produce(&work, &cache);
     for (q, w) in CELLS {
         assert!(has(&r, q, "Unknown") && why(&r, q, w), "`{q}` must carry `{w}`: {:?}", r.get(*q));
         // a hedge, not a resolution: no concrete effect is added
@@ -227,46 +224,46 @@ fn r2143_every_position_under_a_body_glob_is_hedged() {
 fn r2143_the_chained_consumer_closes_deny_env_unknown() {
     let work = tmp("app");
     let cache = work.join("cache");
-    let (_, _, rep, dep) = produce(&work, &cache, false);
+    let (_, _, rep, dep) = produce(&work, &cache);
     let deps = format!("{rep}:{dep}");
     let app = work.join("appH");
     copy_tree(&fx("appH"), &app);
-    let r = scan(&app, &cache, Some(&deps), false, &work.join("out/appH"));
+    let r = scan(&app, &cache, Some(&deps), &work.join("out/appH"));
     for u in ["a8b", "a8c", "a10b", "a11", "a12a", "a13", "a17f", "a18", "a19d", "a24", "aq6", "aq9", "ar1", "ar2"] {
         assert!(has(&r, u, "Unknown"), "`{u}`: {:?}", r.get(u));
         assert_eq!(gate(&app, &cache, Some(&deps), &format!("deny Env Unknown {u}"), &work), 1, "{u}");
     }
-    for u in ["ac19", "ac31"] {
-        assert!(!has(&r, u, "Unknown"), "`{u}`: {:?}", r.get(u));
-        assert_eq!(gate(&app, &cache, Some(&deps), &format!("deny Env Unknown {u}"), &work), 0, "{u}");
-    }
+    // control (`ac19`, a re-exported enum glob, is hedged as on main since round 4)
+    let u = "ac31";
+    assert!(!has(&r, u, "Unknown"), "`{u}`: {:?}", r.get(u));
+    assert_eq!(gate(&app, &cache, Some(&deps), &format!("deny Env Unknown {u}"), &work), 0, "{u}");
 }
 
-/// The re-export placement is the one REMOVAL: with `CANDOR_R2143_OFF` the re-exported enum glob is unplaced and hedged again
-/// (c19), and the seeded twin WITH a Drop (e19d) is hedged either way — the disclosure the placement must not delete.
+/// Round 4 — an enum reached through a RE-EXPORT is not placed (three rounds of placing it deleted true hedges main carried), so a
+/// glob of one is hedged exactly as on main ea531b16: the payload-free c19/c6 (over-hedges, as on main) and the payload-drop
+/// e19d/q6/q10 alike; and a re-exported module (e20) too.
 #[test]
-fn r2143_the_reexport_placement_is_switchable_and_keeps_the_drop_hedge() {
-    for off in [false, true] {
-        let work = tmp(if off { "off" } else { "on" });
-        let cache = work.join("cache");
-        let (_, r, _, _) = produce(&work, &cache, off);
-        assert!(why(&r, "k::e19d_reexported_enum_drop", "`Io19d` may resolve through the body-level glob"), "off={off}: {:?}", r.get("k::e19d_reexported_enum_drop"));
-        assert_eq!(why(&r, "k::c19_reexported_enum", "`Io19` may resolve through the body-level glob"), off, "off={off}: {:?}", r.get("k::c19_reexported_enum"));
-        // the re-exported MODULE is never placed by the enum rule
-        assert!(why(&r, "k::e20_reexported_module", "`g20` may resolve"), "off={off}");
-        // round 2: a re-exported enum whose PAYLOAD owns a Drop is hedged with the placement on and off (Fable q6/q10 — the
-        // placement deleted it on 8aacc82c), and the payload-free one (c6) only with it off
-        for q in ["pq::k::q6_reexport_vec_pop", "pq::k::q10_reexport_holder_vec"] {
-            assert!(why(&r, q, "may resolve through the body-level glob"), "off={off} {q}: {:?}", r.get(q));
-        }
-        assert_eq!(why(&r, "pq::k::c6_reexport_nothing_loud", "`AN` may resolve"), off, "off={off}");
+fn r2143_a_reexported_enum_glob_is_hedged_as_on_main() {
+    let work = tmp("reexp");
+    let cache = work.join("cache");
+    let (_, r, _, _) = produce(&work, &cache);
+    for (q, n) in [
+        ("k::e19d_reexported_enum_drop", "Io19d"),
+        ("k::c19_reexported_enum", "Io19"),
+        ("k::e20_reexported_module", "g20"),
+        ("pq::k::q6_reexport_vec_pop", "A"),
+        ("pq::k::q10_reexport_holder_vec", "AH"),
+        ("pq::k::c6_reexport_nothing_loud", "AN"),
+    ] {
+        assert!(why(&r, q, &format!("`{n}` may resolve through the body-level glob")), "{q}: {:?}", r.get(q));
     }
 }
 
 /// Round 3 — Fable's round-2 `pq3`, ported as `fxH3`: a crate that declares no type named `Result`, so a payload spelled
 /// `Result<u8>` under `use std::io::Result` (b1) or `use std::thread::Result` (b3) was proven drop-free by its std LEAF on
 /// 80b45021 (0/0) while rustc drops a `LoudErr` / `Loud` (EXECUTED). Std-named containers are no longer proven. And a crate-root
-/// `#[macro_use] extern crate depm` binds `matches!` (a4). `a4n` (an enum whose only payload is `u32`, its module binding nothing
+/// `#[macro_use] extern crate depm` binds `matches!` (a4). (`a4n`, a re-exported enum glob, is hedged as on main since round 4.)
+/// (round 3 text:) `a4n` (an enum whose only payload is `u32`, its module binding nothing
 /// of that name) is the removal that stands.
 #[test]
 fn r2143_std_named_payloads_are_not_proven_drop_free() {
@@ -274,11 +271,11 @@ fn r2143_std_named_payloads_are_not_proven_drop_free() {
     let cache = work.join("cache");
     let depm = work.join("depm");
     copy_tree(&fx("depm"), &depm);
-    scan(&depm, &cache, None, false, &work.join("out/depm"));
+    scan(&depm, &cache, None, &work.join("out/depm"));
     let dep = report_path(&work.join("out/depm"));
     let d = work.join("fxH3");
     copy_tree(&fx("fxH3"), &d);
-    let r = scan(&d, &cache, Some(&dep), false, &work.join("out/fxH3"));
+    let r = scan(&d, &cache, Some(&dep), &work.join("out/fxH3"));
     for (q, w) in [
         ("k3::b1_reexport_io_result_payload", "`AR` may resolve through the body-level glob `use crate::pm::ErR::*`"),
         ("k3::b3_reexport_thread_result_payload", "`AR3` may resolve through the body-level glob `use crate::pm::ErR3::*`"),
@@ -287,7 +284,32 @@ fn r2143_std_named_payloads_are_not_proven_drop_free() {
         assert!(has(&r, q, "Unknown") && why(&r, q, w), "`{q}` must carry `{w}`: {:?}", r.get(q));
         assert_eq!(gate(&d, &cache, Some(&dep), &format!("deny Env Unknown {q}"), &work), 1, "{q}");
     }
-    for q in ["k3::c_b1_io_result_no_glob", "k3::c_b3_thread_result_no_glob", "k3::a4n_macro_use_dep_matches_drop_free"] {
+    for q in ["k3::c_b1_io_result_no_glob", "k3::c_b3_thread_result_no_glob"] {
         assert!(!has(&r, q, "Unknown"), "`{q}`: {:?}", r.get(q));
     }
+}
+
+/// Round 4 — Fable's round-3 probe `pq4` (+ the attribute proc-macro `depm4`), ported as `fxH4`. Each `t*` cell is a re-exported enum
+/// glob whose payload drops a `Loud` (EXECUTED) through a `#[cfg]` twin (t1 alias, t1b `use`, t2 `super::`, t5 `crate::` path),
+/// an attribute macro's `type u8` (t8), a struct twin (t3), a `use`-bound primitive (t6), a recursive enum (t7), or a body-level enum
+/// shadow (t9); 80b67deb read t1/t1b/t2/t5/t8 drop-free. With no re-export placement every one is hedged as on main, and so is
+/// t10 (executed pure; an over-hedge main also has).
+#[test]
+fn r2143_cfg_twin_and_attr_macro_payloads_stay_hedged() {
+    let work = tmp("h4");
+    let cache = work.join("cache");
+    let m = work.join("depm4");
+    copy_tree(&fx("depm4"), &m);
+    let d = work.join("fxH4");
+    copy_tree(&fx("fxH4"), &d);
+    let r = scan(&d, &cache, None, &work.join("out/fxH4"));
+    for q in [
+        "k4::t1_cfg_twin_alias", "k4::t1b_cfg_twin_use", "k4::t2_cfg_twin_super_path", "k4::t5_cfg_twin_crate_path",
+        "k4::t6_prim_bound_by_use", "k4::t7_recursive_enum_loud", "k4::t8_attr_macro_alias_u8", "k4::t9_body_enum_shadows_module_enum",
+        "k4::t10_drop_free_enum_payload",
+    ] {
+        assert!(has(&r, q, "Unknown") && why(&r, q, "may resolve through the body-level glob"), "`{q}`: {:?}", r.get(q));
+        assert_eq!(gate(&d, &cache, None, &format!("deny Env Unknown {q}"), &work), 1, "{q}");
+    }
+    assert!(!has(&r, "k4::c_t1_no_glob", "Unknown"), "{:?}", r.get("k4::c_t1_no_glob"));
 }

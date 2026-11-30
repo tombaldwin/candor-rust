@@ -5192,7 +5192,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     None => true, // CANDOR_R1697_OFF: no namespace index, nothing is proven
                     Some(ns) if kind == "M" => match glob_place(ns, &readings) {
                         // the template may name ANY identifier: only an enum whose every value provably runs nothing on drop
-                        Some(m) if ns.enum_variants.contains_key(m.as_str()) => !enum_drop_free(ns, &m, &drop_relevant, &mut HashSet::new()),
+                        Some(m) if ns.enum_variants.contains_key(m) => !enum_drop_free(ns, m, &drop_relevant, &mut HashSet::new()),
                         _ => true,
                     },
                     Some(ns) => {
@@ -5208,7 +5208,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                                 !p.is_empty() && if value { ns.declared_fns.contains(p) } else { ns.names.contains_key(p) }
                             });
                         !stopped
-                            && match glob_place(ns, &readings).as_deref() {
+                            && match glob_place(ns, &readings) {
                                 // the engine already reads a call of this unit as the glob's own binding: written through the
                                 // module (`crate::<m>::<name>`, or a longer path under it for a head), or — for a free fn `<m>`
                                 // DECLARES — left a BARE leaf because nothing outside the glob bound it, which the call graph
@@ -14832,40 +14832,12 @@ fn splice_gate(text: &str, claims: &crate::mbe::ArmClaims) -> bool {
 /// scan read declared at that path (`NsIndex::enum_variants`) is placed too: its glob imports its variants and nothing else. No
 /// reading (the walk could not place the path) is `None`.
 ///
-/// SOUNDNESS R2143 — and an ENUM reached through the importing module's own NAMED re-export (`pub use self::error::Error;`, then
-/// `use crate::proto::Error::*`): a named `use` is the only types-namespace binding of its name in its module (E0252/E0255), so
-/// the table's single local arm is what the glob's path names. Followed only through named local `use`s, one arm each, to an enum
-/// that is not also a module (a `#[cfg]` twin); anything else is unplaced, as before. Before this every such glob was unplaced
-/// and hedged, which cascaded through the contested-`From` judgement (h2: 27 `?`-sites). `CANDOR_R2143_OFF=1` turns this
-/// placement off (it removes hedges, so it is non-additive).
-fn glob_place(ns: &crate::decls::NsIndex, readings: &[&str]) -> Option<String> {
+/// SOUNDNESS R2143 (round 4) — an enum reached through a re-export is NOT placed: three rounds of placing it (`CANDOR_R2143_OFF`)
+/// each deleted a true hedge main carried (payload drops, `#[cfg]` twins, an attribute macro's alias), so this is main's placement
+/// exactly, and R2143 may only NARROW main's enum exclusion (`glob_may_supply`, `enum_drop_free`), never widen it.
+fn glob_place<'a>(ns: &crate::decls::NsIndex, readings: &[&'a str]) -> Option<&'a str> {
     let r = *readings.first()?;
-    if ns.names.contains_key(r) || ns.enum_variants.contains_key(r) {
-        return Some(r.to_string());
-    }
-    if r2143_off() {
-        return None;
-    }
-    let table = crate::lang::reexport_names_cell().read().ok()?;
-    let mut cur = r.to_string();
-    for _ in 0..8 {
-        if !ns.local_uses.contains(&cur) || ns.twins.contains(&cur) || ns.unknown_uses.contains(&cur) {
-            return None;
-        }
-        let arms = crate::decls::table_arms(&table, &cur)?;
-        let [arm] = arms.as_slice() else { return None };
-        let t = arm.strip_prefix("crate::")?;
-        if ns.enum_variants.contains_key(t) {
-            return (!ns.names.contains_key(t) && !ns.mods.contains(t)).then(|| t.to_string());
-        }
-        cur = t.to_string();
-    }
-    None
-}
-
-fn r2143_off() -> bool {
-    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *OFF.get_or_init(|| candor_report::env::switch("CANDOR_R2143_OFF"))
+    (ns.names.contains_key(r) || ns.enum_variants.contains_key(r)).then_some(r)
 }
 
 /// SOUNDNESS R2143 (round 2) — is EVERY value enum `e` (`<module>::<Enum>`) can construct proven to run nothing when dropped? The

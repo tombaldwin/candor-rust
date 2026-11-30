@@ -1,0 +1,9 @@
+[package]
+name = "gshh4"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+depm4 = { path = "../depm4" }
+[features]
+alt = []
+[workspace]
