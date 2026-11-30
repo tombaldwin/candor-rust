@@ -12,3 +12,6 @@ macro_rules! foo { () => { g8() }; }
 /// named like a std prelude macro — Fable's R2143 `r2`
 #[macro_export]
 macro_rules! println { ($($t:tt)*) => { g8() }; }
+/// named like std's `matches!`, but its "pattern" tokens are EVALUATED as an expression — Fable's R2143 round-2 `a3`/`a4`
+#[macro_export]
+macro_rules! matches { ($e:expr, $($p:tt)*) => { { let _x = $($p)*; let _ = $e; true } }; }

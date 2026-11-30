@@ -56,6 +56,8 @@ fn pq_main() {
     eprintln!("-- late::uses_local_foo"); println!("late={}", gshh::pq::late::uses_local_foo());
     eprintln!("-- end");
     pq_more();
+    eprintln!("-- round2");
+    pq_round2();
 }
 fn pq_more() {
     use gshh::pq::k::*;
@@ -74,4 +76,33 @@ fn pq_more() {
     eprintln!("-- c16_matches_pattern_only"); println!("c16={}", c16_matches_pattern_only(&gshh::pq::pm::ErP::B));
     eprintln!("-- q17_matches_guard_value"); println!("q17={}", q17_matches_guard_value(&gshh::pq::pm::ErP::B, vec![mk()]));
     eprintln!("-- end2");
+}
+
+fn pq_round2() {
+    use gshh::pq::k2::*;
+    use gshh::pq::loud::{LoudEq, LoudErr};
+    use gshh::pq::r3::*;
+    let mk = || gshh::pq::loud::Loud;
+    eprintln!("-- a1_matches_closure_params"); println!("a1={}", a1_matches_closure_params(vec![mk()]));
+    eprintln!("-- c_a1_closure_params_no_glob"); println!("c_a1={}", c_a1_closure_params_no_glob(vec![mk()]));
+    let w = W { k: LoudEq(1) };
+    eprintln!("-- a2_const_pattern_drop_type"); println!("a2={}", w.a2_const_pattern_drop_type());
+    eprintln!("-- a2b_const_pattern_plain_match"); println!("a2b={}", w.a2b_const_pattern_plain_match());
+    std::mem::forget(w);
+    eprintln!("-- a3_dep_matches_named_use"); println!("a3={}", a3_dep_matches_named_use(vec![mk()]));
+    eprintln!("-- c_a3_dep_matches_no_glob"); println!("c_a3={}", c_a3_dep_matches_no_glob(vec![mk()]));
+    eprintln!("-- a6_matches_scrutinee_value"); println!("a6={}", a6_matches_scrutinee_value(vec![mk()]));
+    eprintln!("-- b1_reexport_io_result_payload"); println!("b1={}", b1_reexport_io_result_payload(vec![LoudErr]));
+    eprintln!("-- c_b1_io_result_no_glob"); println!("c_b1={}", c_b1_io_result_no_glob(vec![LoudErr]));
+    eprintln!("-- b2_reexport_local_alias_result"); println!("b2={}", b2_reexport_local_alias_result(vec![LoudErr]));
+    eprintln!("-- c_b2_local_alias_no_glob"); println!("c_b2={}", c_b2_local_alias_no_glob(vec![LoudErr]));
+    eprintln!("-- b4_reexport_dyn_payload"); println!("b4={}", b4_reexport_dyn_payload(vec![mk()]));
+    eprintln!("-- b6_reexport_generic_payload"); println!("b6={}", b6_reexport_generic_payload(vec![mk()]));
+    eprintln!("-- b7_reexport_shadowed_box"); println!("b7={}", b7_reexport_shadowed_box(vec![mk()]));
+    eprintln!("-- c_b7_shadowed_box_no_glob"); println!("c_b7={}", c_b7_shadowed_box_no_glob(vec![mk()]));
+    eprintln!("-- d1_param_vs_glob_const (empty vec)"); println!("d1={}", d1_param_vs_glob_const(vec![]));
+    eprintln!("-- c_d1_param_no_glob (empty vec)"); println!("c_d1={}", c_d1_param_no_glob(vec![]));
+    eprintln!("-- d2_pattern_ident_vs_glob_const (Some(5))"); println!("d2={}", d2_pattern_ident_vs_glob_const(Some(5)));
+    eprintln!("-- c_d2_pattern_ident_no_glob (Some(5))"); println!("c_d2={}", c_d2_pattern_ident_no_glob(Some(5)));
+    eprintln!("-- end");
 }

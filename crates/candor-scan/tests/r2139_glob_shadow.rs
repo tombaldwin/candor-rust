@@ -144,16 +144,23 @@ const CELLS: &[(&str, &str, &str)] = &[
 ];
 /// The outer binding wins and the exclusion PROVES it: an explicit `use` of a declared fn in the glob's block or nested in it
 /// (c3, c4, c11), a glob of a read module that binds nothing named `g` (c5), no glob (c6, c7), a `let` in the glob's own block
-/// before the call (c8), a glob of an ENUM (c12: it supplies only variant constructors, which run nothing).
+/// before the call (c8).
 const PURE_PROVEN: &[&str] = &[
     "k::c3_same_block", "k::c4_nested_use", "k::c5_glob_lacks", "k::c6_no_glob", "c7_module_head", "k::c8_same_block_let",
-    "k::c11_nested_own_use", "k::c12_enum_glob",
+    "k::c11_nested_own_use",
 ];
 /// The outer binding wins but the hedge cannot prove it, so these are OVER-HEDGED (executed pure): a PRIVATE glob member (c1 —
 /// visibility is not consulted), a types-namespace-only one (c2 — the namespace is not split), std globs that export no `g`
 /// (c9, c10 — an external glob's exports are not known). Asserted so a change to the over-hedge is seen.
-const OVER_HEDGED: &[(&str, &str, &str)] =
-    &[("k::c1_private", "crate::zz", "pv"), ("k::c2_types_ns", "crate::zz", "mt"), ("k::c9_std_fs_lacks", "std::fs", "g"), ("k::c10_std_other", "std::process", "g")];
+/// SOUNDNESS R2143 round 3 — and c12, an enum glob whose payload is `u8` in a module that ALSO globs `crate::zz::*`: that glob
+/// could supply a type named `u8`, so the payload is not proven drop-free and the variant `g` is hedged.
+const OVER_HEDGED: &[(&str, &str, &str)] = &[
+    ("k::c1_private", "crate::zz", "pv"),
+    ("k::c2_types_ns", "crate::zz", "mt"),
+    ("k::c9_std_fs_lacks", "std::fs", "g"),
+    ("k::c10_std_other", "std::process", "g"),
+    ("k::c12_enum_glob", "self::Ev", "g"),
+];
 
 #[test]
 fn r2139_a_body_glob_that_may_supply_the_name_hedges_the_unit() {

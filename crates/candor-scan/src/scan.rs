@@ -14883,19 +14883,23 @@ fn enum_drop_free(ns: &crate::decls::NsIndex, e: &str, drop_relevant: &HashSet<S
     }
     let Some(parts) = ns.enum_payloads.get(e) else { return false };
     let generics: HashSet<&str> = parts.iter().filter_map(|p| p.strip_prefix("g:")).collect();
+    let m = e.rsplit_once("::").map(|(m, _)| m).unwrap_or("");
     parts.iter().filter_map(|p| p.strip_prefix("t:")).all(|t| {
-        syn::parse_str::<syn::Type>(t).is_ok_and(|ty| payload_drop_free(ns, &ty, &generics, drop_relevant, seen))
+        syn::parse_str::<syn::Type>(t).is_ok_and(|ty| payload_drop_free(ns, m, &ty, &generics, drop_relevant, seen))
     })
 }
 
-/// SOUNDNESS R2143 (round 2) — a payload type PROVEN to run nothing when dropped, read from its spelling alone: a primitive, a
-/// reference, a raw or fn pointer, a tuple/array/slice of proven types, a std container that only frees memory (`Option`, `Box`,
-/// `Vec`, `String`, `Rc`, `Arc`, `Result`, `Cow`, `PhantomData`, the std maps and sets, `Cell`/`RefCell`) over proven type
-/// arguments, or a crate-local ENUM that is itself `enum_drop_free`. Everything else is NOT proven: a crate-local struct (its
-/// fields are not followed here), a dependency type, a generic parameter, a trait object, a qualified or macro type — and any of
-/// the names above when the crate declares a type of that leaf itself, or writes it under a non-std path.
+/// SOUNDNESS R2143 (round 3) — a payload type PROVEN to run nothing when dropped, from spellings no binding can redirect to a type
+/// with a `Drop`: a reference, a raw or fn pointer, `!`, a tuple/array/slice of proven types; a PRIMITIVE written as one segment
+/// where the enum's module `m` was read and binds nothing of that name (no declaration, no `use`, no glob of any kind, no item macro)
+/// and the crate declares no type of that leaf; a crate-local ENUM that is itself `enum_drop_free`, spelled as one segment
+/// DECLARED in `m` or as a `crate::`/`self::`/`super::` path to the declaration. Everything else is NOT proven — in particular any
+/// std-named container (`Option`, `Vec`, `Box`, `Result`, …): round 2 proved those by leaf, and `use std::io::Result;` (whose hidden
+/// error type runs user `Drop`) or `use anyhow::Result;` in the enum's module made that a 1->0 over an executed drop (Fable R2143
+/// round 2 `b1`/`b3`). A crate-local struct, a dependency type, a generic parameter and a trait object are not proven either.
 fn payload_drop_free(
     ns: &crate::decls::NsIndex,
+    m: &str,
     ty: &syn::Type,
     generics: &HashSet<&str>,
     drop_relevant: &HashSet<String>,
@@ -14904,44 +14908,56 @@ fn payload_drop_free(
     const PRIM: &[&str] = &[
         "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "f32", "f64",
     ];
-    const STD_FREE: &[&str] = &[
-        "Option", "Box", "Vec", "String", "Rc", "Arc", "Result", "Cow", "PhantomData", "VecDeque", "BTreeMap", "BTreeSet",
-        "HashMap", "HashSet", "Cell", "RefCell", "NonZeroU8", "NonZeroU16", "NonZeroU32", "NonZeroU64", "NonZeroUsize",
-    ];
-    let local_leaf = |l: &str| ns.types.values().any(|t| t.contains(l)) || ns.enum_variants.keys().any(|e| e.rsplit("::").next() == Some(l));
+    let rec = |t: &syn::Type, seen: &mut HashSet<String>| payload_drop_free(ns, m, t, generics, drop_relevant, seen);
     match ty {
         syn::Type::Reference(_) | syn::Type::Ptr(_) | syn::Type::BareFn(_) | syn::Type::Never(_) => true,
-        syn::Type::Paren(p) => payload_drop_free(ns, &p.elem, generics, drop_relevant, seen),
-        syn::Type::Group(g) => payload_drop_free(ns, &g.elem, generics, drop_relevant, seen),
-        syn::Type::Array(a) => payload_drop_free(ns, &a.elem, generics, drop_relevant, seen),
-        syn::Type::Slice(a) => payload_drop_free(ns, &a.elem, generics, drop_relevant, seen),
-        syn::Type::Tuple(t) => t.elems.iter().all(|e| payload_drop_free(ns, e, generics, drop_relevant, seen)),
-        syn::Type::Path(p) if p.qself.is_none() => {
+        syn::Type::Paren(p) => rec(&p.elem, seen),
+        syn::Type::Group(g) => rec(&g.elem, seen),
+        syn::Type::Array(a) => rec(&a.elem, seen),
+        syn::Type::Slice(a) => rec(&a.elem, seen),
+        syn::Type::Tuple(t) => t.elems.iter().all(|e| rec(e, seen)),
+        syn::Type::Path(p) if p.qself.is_none() && p.path.leading_colon.is_none() => {
+            if p.path.segments.iter().any(|s| !matches!(s.arguments, syn::PathArguments::None)) {
+                return false; // a generic instantiation: its arguments' drops are not followed through the type
+            }
             let segs: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
             let Some(leaf) = segs.last().map(String::as_str) else { return false };
-            if generics.contains(leaf) && segs.len() == 1 {
-                return false;
+            if segs.len() == 1 {
+                if generics.contains(leaf) {
+                    return false;
+                }
+                let declared_enum = crate::decls::qualify(m, leaf);
+                if ns.enum_variants.contains_key(&declared_enum) {
+                    return enum_drop_free(ns, &declared_enum, drop_relevant, seen);
+                }
+                let module_binds_nothing = ns.names.get(m).is_some_and(|n| !n.contains(leaf))
+                    && !ns.opaque.contains(m)
+                    && ns.placed.get(m).is_none_or(Vec::is_empty)
+                    && !ns.private_placed.iter().any(|(o, _)| o == m)
+                    && ns.ext_globs.get(m).is_none_or(Vec::is_empty)
+                    && !ns.unplaced_local.contains(m);
+                let crate_declares = ns.types.values().any(|t| t.contains(leaf)) || ns.enum_variants.keys().any(|e| e.rsplit("::").next() == Some(leaf));
+                return PRIM.contains(&leaf) && module_binds_nothing && !crate_declares;
             }
-            let std_path = segs.len() == 1 || matches!(segs[0].as_str(), "std" | "core" | "alloc");
-            let args_free = |seen: &mut HashSet<String>| {
-                p.path.segments.iter().all(|s| match &s.arguments {
-                    syn::PathArguments::None => true,
-                    syn::PathArguments::AngleBracketed(a) => a.args.iter().all(|g| match g {
-                        syn::GenericArgument::Type(t) => payload_drop_free(ns, t, generics, drop_relevant, seen),
-                        syn::GenericArgument::Lifetime(_) | syn::GenericArgument::Const(_) => true,
-                        _ => false,
-                    }),
-                    syn::PathArguments::Parenthesized(_) => false,
-                })
+            // `crate::a::E` / `self::E` / `super::E` naming a crate-local enum's declaration directly
+            let base: Vec<&str> = if m.is_empty() { Vec::new() } else { m.split("::").collect() };
+            let target = match segs[0].as_str() {
+                "crate" => segs[1..].join("::"),
+                "self" => base.iter().map(|s| s.to_string()).chain(segs[1..].iter().cloned()).collect::<Vec<_>>().join("::"),
+                "super" => {
+                    let mut b = base.clone();
+                    let mut i = 0;
+                    while segs.get(i).map(String::as_str) == Some("super") {
+                        if b.pop().is_none() {
+                            return false;
+                        }
+                        i += 1;
+                    }
+                    b.iter().map(|s| s.to_string()).chain(segs[i..].iter().cloned()).collect::<Vec<_>>().join("::")
+                }
+                _ => return false,
             };
-            if std_path && !local_leaf(leaf) && (PRIM.contains(&leaf) || STD_FREE.contains(&leaf)) {
-                return args_free(seen);
-            }
-            // a crate-local ENUM: every enum of that leaf the scan read must be proven (the spelling is not resolved here),
-            // and the leaf must not also name a struct/union/alias of the crate
-            let enums: Vec<String> = ns.enum_variants.keys().filter(|e| e.rsplit("::").next() == Some(leaf)).cloned().collect();
-            let other_types = ns.types.iter().any(|(m, t)| t.contains(leaf) && !ns.enum_variants.contains_key(&crate::decls::qualify(m, leaf)));
-            !enums.is_empty() && !other_types && args_free(seen) && enums.iter().all(|e| enum_drop_free(ns, e, drop_relevant, seen))
+            ns.enum_variants.contains_key(&target) && enum_drop_free(ns, &target, drop_relevant, seen)
         }
         _ => false,
     }

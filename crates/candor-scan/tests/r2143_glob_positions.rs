@@ -165,6 +165,18 @@ const CELLS: &[(&str, &str)] = &[
     ("pq::k::q10_reexport_holder_vec", "`AH` may resolve through the body-level glob `use crate::pq::pm::ErH::*`"),
     ("pq::k::r1_local_macro_name_collides_with_dep", "the macro `foo!` expands here with a template this scan did not read"),
     ("pq::k::q17_matches_guard_value", "`A` may resolve through the body-level glob `use crate::pq::pm::ErP::*`"),
+    // round 3 (Fable's round-2 `pq2` cells, EXECUTED): a closure scrutinee in `matches!` (a1; the round-2 pattern skip mis-split
+    // it), payloads spelled with std names that the enum's module binds elsewhere (b1 `use std::io::Result`, b2 a crate alias) or
+    // that are not proven (b4 `Box<dyn Tr>`, b6 generic `T`), the scrutinee side (a6), a dependency `matches!` (a3), and a glob
+    // const beating a fn parameter (d1)
+    ("pq::k2::a1_matches_closure_params", "`A` may resolve through the body-level glob `use crate::pq::pm::ErP::*`"),
+    ("pq::k2::a6_matches_scrutinee_value", "`A` may resolve through the body-level glob `use crate::pq::pm::ErP::*`"),
+    ("pq::k2::b1_reexport_io_result_payload", "`AR` may resolve through the body-level glob `use crate::pq::pm::ErR::*`"),
+    ("pq::k2::b2_reexport_local_alias_result", "`AR2` may resolve through the body-level glob `use crate::pq::pm::ErR2::*`"),
+    ("pq::k2::b4_reexport_dyn_payload", "`AT` may resolve through the body-level glob `use crate::pq::pm::ErT::*`"),
+    ("pq::k2::b6_reexport_generic_payload", "`AG` may resolve through the body-level glob `use crate::pq::pm::ErG::*`"),
+    ("pq::r3::a3_dep_matches_named_use", "the macro `matches!` expands here with a template this scan did not read"),
+    ("pq::k2::d1_param_vs_glob_const", "`v` may resolve through the body-level glob `use crate::pq::cst::*`"),
     ("pq::r2::r2_dep_macro_named_like_std", "the macro `println!` expands here with a template this scan did not read"),
     ("k::e8a_local_macro", "`g8` may resolve through the body-level glob `use crate::zz::*`"),
 ];
@@ -177,8 +189,9 @@ const CONTROLS: &[&str] = &[
     "k::c19_reexported_enum", "k::c31_glob_lacks_names", "k::c32_std_macros_local_capture", "k::c33_enum_glob_values",
     "k::c34_dep_macro_enum_glob", "pq::k::c6_reexport_nothing_loud", "pq::k::c6b_vec_pop_no_glob", "pq::k::c7b_option_no_glob",
     "pq::k::c8b_take_no_glob", "pq::k::c10b_holder_vec_no_glob", "pq::k::c7_dep_macro_no_glob", "pq::r2::c8_dep_std_named_no_glob",
-    // a std `matches!` PATTERN under that glob builds no value
-    "pq::k::c16_matches_pattern_only",
+    // round 3: the same bodies with no glob (Fable's round-2 `pq2` controls)
+    "pq::k2::c_a1_closure_params_no_glob", "pq::k2::c_b1_io_result_no_glob", "pq::k2::c_b2_local_alias_no_glob",
+    "pq::k2::c_d1_param_no_glob", "pq::r3::c_a3_dep_matches_no_glob",
 ];
 
 fn produce(work: &Path, cache: &Path, off: bool) -> (PathBuf, Rows, String, String) {
@@ -247,5 +260,34 @@ fn r2143_the_reexport_placement_is_switchable_and_keeps_the_drop_hedge() {
             assert!(why(&r, q, "may resolve through the body-level glob"), "off={off} {q}: {:?}", r.get(q));
         }
         assert_eq!(why(&r, "pq::k::c6_reexport_nothing_loud", "`AN` may resolve"), off, "off={off}");
+    }
+}
+
+/// Round 3 — Fable's round-2 `pq3`, ported as `fxH3`: a crate that declares no type named `Result`, so a payload spelled
+/// `Result<u8>` under `use std::io::Result` (b1) or `use std::thread::Result` (b3) was proven drop-free by its std LEAF on
+/// 80b45021 (0/0) while rustc drops a `LoudErr` / `Loud` (EXECUTED). Std-named containers are no longer proven. And a crate-root
+/// `#[macro_use] extern crate depm` binds `matches!` (a4). `a4n` (an enum whose only payload is `u32`, its module binding nothing
+/// of that name) is the removal that stands.
+#[test]
+fn r2143_std_named_payloads_are_not_proven_drop_free() {
+    let work = tmp("h3");
+    let cache = work.join("cache");
+    let depm = work.join("depm");
+    copy_tree(&fx("depm"), &depm);
+    scan(&depm, &cache, None, false, &work.join("out/depm"));
+    let dep = report_path(&work.join("out/depm"));
+    let d = work.join("fxH3");
+    copy_tree(&fx("fxH3"), &d);
+    let r = scan(&d, &cache, Some(&dep), false, &work.join("out/fxH3"));
+    for (q, w) in [
+        ("k3::b1_reexport_io_result_payload", "`AR` may resolve through the body-level glob `use crate::pm::ErR::*`"),
+        ("k3::b3_reexport_thread_result_payload", "`AR3` may resolve through the body-level glob `use crate::pm::ErR3::*`"),
+        ("k3::a4_macro_use_dep_matches", "the macro `matches!` expands here with a template this scan did not read"),
+    ] {
+        assert!(has(&r, q, "Unknown") && why(&r, q, w), "`{q}` must carry `{w}`: {:?}", r.get(q));
+        assert_eq!(gate(&d, &cache, Some(&dep), &format!("deny Env Unknown {q}"), &work), 1, "{q}");
+    }
+    for q in ["k3::c_b1_io_result_no_glob", "k3::c_b3_thread_result_no_glob", "k3::a4n_macro_use_dep_matches_drop_free"] {
+        assert!(!has(&r, q, "Unknown"), "`{q}`: {:?}", r.get(q));
     }
 }
