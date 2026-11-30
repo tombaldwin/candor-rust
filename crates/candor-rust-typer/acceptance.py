@@ -259,8 +259,9 @@ def marker_toolchain(root):
     os.symlink(os.path.join(real, 'lib'), os.path.join(td, 'lib'))
     log = os.path.join(root, 'exec.log')
     for b in ('cargo', 'rustc'):
-        # argv, then the KERNEL cwd (`pwd -P`): draft S-G third rule, every cargo runs from `/`
-        w(os.path.join(td, 'bin', b), '#!/bin/sh\nprintf "%%s\\t%%s\\tcwd=%%s\\n" "%s" "$*" "$(/bin/pwd -P)" >> "%s"\nexec "%s" "$@"\n' % (b, log, os.path.join(real, 'bin', b)))
+        # argv, then the KERNEL cwd (`pwd -P`, the shell BUILTIN: `/bin/pwd` is an execve the strace audit flags):
+        # draft S-G third rule, every cargo runs from `/`
+        w(os.path.join(td, 'bin', b), '#!/bin/sh\nprintf "%%s\\t%%s\\tcwd=%%s\\n" "%s" "$*" "$(pwd -P)" >> "%s"\nexec "%s" "$@"\n' % (b, log, os.path.join(real, 'bin', b)))
         os.chmod(os.path.join(td, 'bin', b), 0o755)
     w(os.path.join(fake, 'settings.toml'), 'default_toolchain = "%s"\nversion = "12"\n' % n)
     return fake, n, log
