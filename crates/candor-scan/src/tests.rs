@@ -19539,6 +19539,11 @@ pub fn rebound() { let (r, _): (Runner, u32) = make(); let (r, _): (u32, u32) = 
                     baseline guard. A third gate is fine, but it has to be added HERE too, which is the \
                     whole point of counting");
 
+        // T2a — draft ⟨0.45⟩ S-F's `untyped:typer-unread` file is the same incompleteness, refused by the same two gates.
+        assert_eq!(count(scan, "if typer_unread > 0 && v.is_empty()"), 2,
+                   "the typer-unread incompleteness must refuse at BOTH gates (policy and AS-EFF-005 baseline), \
+                    each conjoined with the emptiness test");
+
         // VACUITY FLOOR (standing bar item 8): if a rename makes the patterns unfindable, every assertion
         // above passes on nothing — including the `== 0`, which is the one that matters most and is also
         // the easiest to satisfy by accident.

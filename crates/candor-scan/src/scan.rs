@@ -115,6 +115,12 @@ fn prescan_argv(args: &[String]) -> PreScan {
                     ps.policy = it.next().cloned();
                 }
             }
+            // T2a — an operand-taking flag: its value is never a target (same shape rule as `--out`).
+            "--typer-oracle" => {
+                if it.peek().is_some_and(|v| !v.starts_with('-')) {
+                    it.next();
+                }
+            }
             // A prefix, so even the bare `-` is refused by the loop — recorded only when non-dashed.
             "--out" => {
                 if it.peek().is_some_and(|v| !v.starts_with('-')) {
@@ -494,6 +500,7 @@ pub(crate) fn scan_main() {
     let mut policy_path: Option<String> = None;
     let mut gate_json_path: Option<String> = None;
     let mut deps_mode = false;
+    let mut typer_oracle: Option<String> = None;
     let mut incremental = false;
     let mut saw_positional = false;
     // ⟨0.28⟩ REPORT STREAM: register whether `--json` was requested BEFORE any exit-2 can fire, so
@@ -741,6 +748,15 @@ pub(crate) fn scan_main() {
                 }
             }
             "--json" => want_json = true,
+            // T2a (rust-real-typer-design §1.3) — a candor-rust-typer HAND-OFF to union into the scan, add-only. An
+            // OPERATOR channel only (draft ⟨0.45⟩ S-G third rule): no config key and no tree file names it. See typer.rs.
+            "--typer-oracle" => match it.next() {
+                Some(v) if !v.starts_with('-') => typer_oracle = Some(v.clone()),
+                _ => {
+                    eprintln!("candor-scan: --typer-oracle requires the path of a candor-rust-typer hand-off");
+                    crate::gate::exit2_refused("--typer-oracle requires the path of a candor-rust-typer hand-off");
+                }
+            },
             "--include-tests" => include_tests = true,
             "--incremental" => incremental = true,
             "--policy" => {
@@ -831,6 +847,8 @@ pub(crate) fn scan_main() {
                 println!("                       writes <prefix>.<crate>.scan.json + a call-graph sidecar");
                 println!("  --json               print the report to stdout instead of writing files");
                 println!("  --include-tests      also scan tests/ benches/ examples/ and #[cfg(test)] modules");
+                println!("  --typer-oracle <h>   union a candor-rust-typer hand-off over THIS target into the scan, add-only");
+                println!("                       (run `candor-rust-typer run <dir> --out <h>` first; refused whole if stale)");
                 println!("                       (off by default — the report describes the crate, not its harness)");
                 println!("  --incremental        reuse a per-file parse/decl cache under <dir>/.candor/cache so an");
                 println!("                       edit-then-rescan skips re-parsing unchanged files (~7x on a one-file");
@@ -974,6 +992,22 @@ pub(crate) fn scan_main() {
     // the machine channel from the release's flagship guard. Anything that can exit must come after the
     // verdict is armed fail-closed.
     enforce_engine_pin(&dir);
+    // T2a — the hand-off is checked BEFORE the scan runs, and refused whole (draft ⟨0.45⟩ S-A, the hand-off rule): after
+    // the arming above, like the pin check, so the refusal reaches every armed sink. Its paths are relative to the scan
+    // target the operator named.
+    match typer_oracle.as_deref() {
+        None => crate::typer::install(None),
+        Some(path) => {
+            let root = std::fs::canonicalize(&dir).unwrap_or_else(|_| std::path::PathBuf::from(&dir));
+            match crate::typer::load(path, &root) {
+                Ok(h) => crate::typer::install(Some(h)),
+                Err(why) => {
+                    eprintln!("candor-scan: {why}");
+                    crate::gate::exit2_refused(why);
+                }
+            }
+        }
+    }
     // ⟨0.42⟩ does this run HAVE a gate? A policy or a baseline asks a question; a bare scan asks none (SPEC §3.4 (c)).
     let gating = policy.is_some() || baseline.is_some();
     if deps_mode {
@@ -10542,6 +10576,32 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         }
         inferred = propagate(&direct, &calls, &all);
     }
+    // T2a — the typer's answers, UNIONED into the hand arm's graph (typer.rs), and re-propagated. HERE, after the hand
+    // arm's fixpoint-judged hedges and before every surface accumulator: each hedge above (VEIN A, the merged-sibling,
+    // arm-set and contested-claimant rules) is decided on the hand arm's own fixpoint, so an edge the typer adds can never
+    // WITHDRAW one (measured before the move: cfgtwin `r4_meth_e` lost its `ambiguous:` Unknown once the typer's edge put
+    // the claimant's effect in the caller, which the VEIN A rule reads as "nothing missing"). Every write below is an
+    // insert into a map the hand arm filled, so the fixpoint and every accumulator and filter after it see a superset.
+    let typer_h = crate::typer::get().filter(|h| !peeking && crate::typer::prefix_of(h, dir).is_some());
+    if let Some(h) = typer_h {
+        let files: Vec<String> = decls_per_file.iter().map(|(rel, _, _)| rel.clone()).collect();
+        let tally = crate::typer::union(
+            h,
+            &crate::typer::JoinIn { dir, fns: &fns, files: &files, deps: &deps, dep_renames: &dep_renames, deps_idx },
+            &mut calls,
+            &mut dep_seen,
+            DepSink {
+                direct: &mut direct, hosts: &mut hosts, cmds: &mut cmds, paths: &mut paths,
+                tables: &mut tables, incomplete: &mut incomplete, unknown_why: &mut unknown_why,
+                blind_direct: &mut blind_direct, dep_invisible: &mut dep_invisible,
+                unknown_via_dep: &mut unknown_via_dep,
+            },
+        );
+        if candor_report::env::trace("CANDOR_T2A_INSTR") {
+            eprintln!("T2ATALLY\t{dir}\t{tally:?}"); // §E1 REACH COUNTER
+        }
+        inferred = propagate(&direct, &calls, &all);
+    }
     let hostsacc = propagate_str(&hosts, &calls, &all);
     // `fs` kinds propagate like the literal surfaces; the "?" poison propagates WITH them, which is what
     // makes a caller of an undetermined-kind function inherit the suppression rather than a half-answer.
@@ -12179,6 +12239,17 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     // a deliberate exclusion into a failed gate, which is a verdict change in the loudest possible form.
     // The peek reads its own unanalyzed set out of the returned report body (see `peek_unread` below),
     // never out of this global, so nothing downstream loses information.
+    // T2a — draft ⟨0.45⟩ S-F: a file this scan analysed that the typer's hand-off does not list got no typer answer
+    // (`untyped:typer-unread`); a configured gate over it is INCOMPLETE, as for any unanalyzed file (typer.rs).
+    let typer_h = typer_h.filter(|_| !peeking);
+    let mut typer_unread = 0usize;
+    if let Some(h) = typer_h {
+        let files: Vec<String> = decls_per_file.iter().map(|(rel, _, _)| rel.clone()).collect();
+        for f in crate::typer::unread_files(h, dir, &files) {
+            unanalyzed_units.push(candor_report::UnanalyzedUnit { path: f, reason: crate::typer::TYPER_UNREAD.into() });
+            typer_unread += 1;
+        }
+    }
     crate::gate::record_gate_analyzed(analyzed.count, &unanalyzed_units);
     // ⟨typeSurface.returns⟩ THE PRODUCER (DEP-RECEIVER-TYPING-DESIGN.md half 2). A consumer cannot type
     // `let c = deplib::build()` because `build` is PURE and therefore absent from this report entirely —
@@ -12632,10 +12703,10 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             package: d.package.clone(), version: d.version.clone(), origin: d.origin.to_string(), typed: d.typed,
         })
         .collect();
-    let body = candor_report::to_packaged_report_json_typed_src(
+    let body = candor_report::to_packaged_report_json_typed_by(
         &meta, &crate_name, &entries, coverage.as_ref(), &unanalyzed_units, Some(&analyzed),
         Some(&type_surface), &excluded_classes, out_of_scope.as_deref(), scanned_under.as_ref(),
-        net_partners_record.as_ref(), &dependency_sources)
+        net_partners_record.as_ref(), &dependency_sources, typer_h.map(|h| &h.typed_by))
         .unwrap_or_default();
     // With want_json the body is RETURNED to the caller (which prints one document for a single
     // crate, or wraps N members in a JSON array) rather than printed here — printing per-call gave
@@ -12895,6 +12966,13 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 if had_parse_failure && v.is_empty() {
                     let why = "baseline guard NOT evaluated — source failed to parse (see above); the \
                                guard cannot compare unanalyzed code";
+                    eprintln!("candor-scan: {why}");
+                    crate::gate::record_gate_refusal(why);
+                    baseline_incomplete = true;
+                } else if typer_unread > 0 && v.is_empty() {
+                    // T2a — draft ⟨0.45⟩ S-F: the same ⟨0.21⟩ posture for a file the typer handed over no answer for
+                    let why = "baseline guard NOT evaluated — the typer's hand-off does not list every analysed file \
+                               (`untyped:typer-unread`); the guard cannot compare untyped code";
                     eprintln!("candor-scan: {why}");
                     crate::gate::record_gate_refusal(why);
                     baseline_incomplete = true;
@@ -13319,6 +13397,11 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         let incomplete_code = if held { 1 } else { 2 };
         if had_parse_failure && v.is_empty() {
             eprintln!("candor-scan: policy NOT enforced — source failed to parse (see above); gate cannot be green over unanalyzed code");
+            return (incomplete_code, json_body);
+        }
+        // T2a — draft ⟨0.45⟩ S-F: the ⟨0.21⟩ verdict applies unchanged to a file the typer handed over no answer for
+        if typer_unread > 0 && v.is_empty() {
+            eprintln!("candor-scan: policy NOT enforced — {typer_unread} analysed file(s) the typer's hand-off does not list (`untyped:typer-unread`); re-run candor-rust-typer over this tree");
             return (incomplete_code, json_body);
         }
         // ⟨0.30⟩ THE SCOPE HALF OF THE SAME POSTURE. `had_parse_failure` above is "I opened this file and

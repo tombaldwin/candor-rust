@@ -31,7 +31,7 @@ use crate::cover::{self, Config};
 use crate::planner::{self, Graph, TreeFacts, Work};
 use crate::toolchain::{self, Toolchain};
 use crate::walk::{self, Paths, WalkOut};
-use crate::{ORACLE_FORMAT, Opts, RA_AP, VERSION};
+use crate::{HANDOFF_FORMAT, ORACLE_FORMAT, Opts, RA_AP, VERSION};
 
 pub struct Cfg {
     pub id: String,
@@ -56,7 +56,7 @@ pub struct Prepared {
     pub cfg_names: BTreeSet<String>,
     pub data_env: BTreeSet<String>,
     pub dependencies: Vec<Value>,
-    pub hash_before: u64,
+    pub hash_before: String,
     pub notes: Vec<String>,
     pub truncated: bool,
 }
@@ -118,8 +118,14 @@ pub fn prepare(o: &Opts) -> Result<Prepared> {
                 // `dependency-unfetchable`; a lock `--locked` refuses (stale, or not matching the manifest) pins
                 // nothing usable, `dependency-unpinned`
                 let es = e.to_string();
-                let cause = if es.contains("--offline") || es.contains("download") || es.contains("offline") {
+                // a lock `--locked` refuses (stale, or not covering the manifest) pins nothing: cargo's help line for
+                // it mentions `--offline` too, so it is matched first
+                let cause = if facts.has_lock && (es.contains("lock file") || es.contains("--locked was passed")) {
+                    "dependency-unpinned:lock-unusable"
+                } else if es.contains("--offline") || es.contains("offline") {
                     "dependency-unfetchable:offline-cache-miss"
+                } else if fetch_failed(&es) {
+                    "dependency-unfetchable:fetch-failed"
                 } else if facts.has_lock {
                     "dependency-unpinned:lock-unusable"
                 } else {
@@ -189,6 +195,9 @@ pub fn prepare(o: &Opts) -> Result<Prepared> {
     let mut dependencies: Vec<Value> = vec![];
     let mut mdcache: BTreeMap<(String, &'static str), Value> = BTreeMap::new();
     let mut members_md: Option<Value> = None;
+    // the standard library's graph per triple, planned by candor (`planner::sysroot_metadata`), so rust-analyzer runs
+    // no cargo of its own (draft S-G third rule)
+    let mut sysroots: BTreeMap<String, Value> = BTreeMap::new();
     if !o.cover_only {
         for (i, c) in configs.iter().enumerate() {
             let id = format!("c{i:02}");
@@ -217,7 +226,15 @@ pub fn prepare(o: &Opts) -> Result<Prepared> {
                     Ok(md) => Graph { md, full: true },
                     Err(e) => {
                         let es = e.to_string();
-                        cdeps = format!("members-only:{}", if es.contains("offline") { "dependency-unfetchable:offline-cache-miss" } else { "metadata-failed" });
+                        cdeps = format!("members-only:{}", if es.contains("lock file") || es.contains("--locked was passed") {
+                            "dependency-unpinned:lock-unusable"
+                        } else if es.contains("offline") {
+                            "dependency-unfetchable:offline-cache-miss"
+                        } else if fetch_failed(&es) {
+                            "dependency-unfetchable:fetch-failed"
+                        } else {
+                            "metadata-failed"
+                        });
                         notes.push(format!("configuration {}: cargo metadata: {es}", c.render()));
                         if members_md.is_none() {
                             members_md = Some(planner::members_only(&tc, &work, tree)?);
@@ -229,14 +246,19 @@ pub fn prepare(o: &Opts) -> Result<Prepared> {
                 Graph { md: first.md.clone(), full: false }
             };
             if g.full {
-                for d in planner::dependencies(&g.md, &tree.join("Cargo.lock")) {
+                for d in planner::dependencies(&g.md, &tree.join("Cargo.lock"), tree) {
                     if deps_all.insert(d.to_string()) {
                         dependencies.push(d);
                     }
                 }
             }
             let tcfg: Vec<String> = table.iter().find(|(t, _)| *t == c.triple).map(|(_, a)| a.iter().map(cover::render_atom).collect()).unwrap_or_default();
-            let (pj, local) = planner::project_json(&g, c, &tc, &tcfg, &facts);
+            if !sysroots.contains_key(&c.triple) {
+                let md = planner::sysroot_metadata(&tc, &work, &c.triple)
+                    .with_context(|| format!("typer-unavailable: the standard library's plan for {} (rust-src of toolchain {})", c.triple, tc.name))?;
+                sysroots.insert(c.triple.clone(), planner::sysroot_project(&md));
+            }
+            let (pj, local) = planner::project_json(&g, c, &tc, &tcfg, &facts, sysroots.get(&c.triple));
             let pdir = work.dir.join(format!("cfg-{id}"));
             std::fs::create_dir_all(&pdir)?;
             std::fs::write(pdir.join("rust-project.json"), serde_json::to_vec(&pj)?)?;
@@ -263,6 +285,14 @@ pub fn prepare(o: &Opts) -> Result<Prepared> {
         deps_state = deps_state.to_string();
     }
     Ok(Prepared { tc, facts, work, deps_state, lock, cfgs, cover: cover_json, cfg_names, data_env, dependencies, hash_before, notes, truncated })
+}
+
+/// cargo's last stderr line for a pinned source it could not obtain online (anonymous https only: a credential is
+/// never offered, so a source that demands one ends here too).
+fn fetch_failed(es: &str) -> bool {
+    ["failed to fetch", "failed to download", "failed to get", "failed to load source", "failed to acquire username/password", "authentication", "network failure"]
+        .iter()
+        .any(|k| es.contains(k))
 }
 
 pub struct Loaded {
@@ -328,13 +358,13 @@ pub fn typed_by(p: &Prepared, mode_serve: bool) -> Value {
         typer.push_str(&format!("; {s}"));
     }
     typer.push_str(&format!("; {}", p.tc.rustc_id()));
-    let triples: BTreeSet<&str> = p.cfgs.iter().map(|c| c.config.triple.as_str()).collect();
-    let mut cfgs: Vec<Value> = p.cfgs.iter().map(|c| json!({"id": c.id, "conditions": c.conditions})).collect();
+    // draft ⟨0.45⟩ S-A (amended after the T1 merge review §C): ONE target per configuration, inside its element. There
+    // is no envelope `target` and no list of targets beside `configurations`: a covering set types several targets, and
+    // a space-joined string was a list encoded in a scalar
+    let mut cfgs: Vec<Value> = p.cfgs.iter().map(|c| json!({"id": c.id, "target": c.config.triple, "conditions": c.conditions})).collect();
     cfgs.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     let mut t = json!({
         "typer": typer,
-        // draft S-A has ONE `target`; a covering set types several. Named here, sorted, space-joined (reported).
-        "target": triples.into_iter().collect::<Vec<_>>().join(" "),
         "configurations": cfgs,
         "plan": ["declared"],
         "environment": {},
@@ -349,7 +379,7 @@ pub fn typed_by(p: &Prepared, mode_serve: bool) -> Value {
 /// `hash_before` is the tree's content hash when this answer's inputs were read: the plan's for a cold run, the
 /// answer's own for a serve answer (the operator edits the tree between answers; the typer never writes it, which
 /// a re-plan re-checks).
-pub fn merge(p: &Prepared, outs: &[(String, WalkOut)], mode_serve: bool, hash_before: u64, hash_after: u64) -> Value {
+pub fn merge(p: &Prepared, outs: &[(String, WalkOut)], mode_serve: bool, hash_before: &str, hash_after: &str, files: &BTreeMap<String, String>) -> Value {
     let ids: Vec<&str> = p.cfgs.iter().map(|c| c.id.as_str()).collect();
     let mut sites: BTreeMap<(String, u64, u64, String, u64), (Value, BTreeMap<String, Value>)> = BTreeMap::new();
     let mut decls: BTreeMap<String, Value> = BTreeMap::new();
@@ -359,6 +389,12 @@ pub fn merge(p: &Prepared, outs: &[(String, WalkOut)], mode_serve: bool, hash_be
         for s in &w.sites {
             let k = site_key(s);
             let e = sites.entry(k).or_insert_with(|| (json!({"file": s["file"], "start": s["start"], "end": s["end"], "form": s["form"], "n": s["n"], "macro": s["macro"], "caller": s["caller"]}), BTreeMap::new()));
+            // the caller is the first configuration that COMPILED the enclosing fn: a site whose fn is inactive in
+            // c00 (a `#[cfg(windows)]` fn on a macOS host) is attributed to it by the configuration that typed it,
+            // or T2a's join could not place that configuration's answer (`<inactive>` names no declaration)
+            if e.0["caller"] == "<inactive>" && s["caller"] != "<inactive>" {
+                e.0["caller"] = s["caller"].clone();
+            }
             e.1.insert(id.clone(), s["b"].clone());
         }
         for d in &w.decls {
@@ -398,16 +434,22 @@ pub fn merge(p: &Prepared, outs: &[(String, WalkOut)], mode_serve: bool, hash_be
         "dependencies_not_asked": p.facts.missing.iter().map(|(n, w)| json!([n, w])).collect::<Vec<_>>(),
         "tree_free_atoms": p.facts.rustflag_cfgs,
         "cover": p.cover,
-        "litter": {"before": format!("{hash_before:016x}"), "after": format!("{hash_after:016x}"), "equal": hash_before == hash_after},
+        "litter": {"before": hash_before, "after": hash_after, "equal": hash_before == hash_after},
         "configurations": p.cfgs.iter().map(|c| json!({"id": c.id, "triple": c.config.triple, "features": c.config.feat.as_str(), "free": c.config.free, "why": c.config.why, "deps": c.deps})).collect::<Vec<_>>(),
         "covering_complete": !p.truncated,
     });
     if !p.notes.is_empty() {
         plan["notes"] = json!(p.notes);
     }
+    let typed = typed_by(p, mode_serve);
     json!({
+        // draft ⟨0.45⟩ S-A, the hand-off rule: the HEADER every engine shares. candor-scan never observed this run, so
+        // everything `typedBy` will say is checkable from here: the writer component (compared exactly), and a sha256
+        // of every file inside the scanned root whose content the typer read (`handoff_files`), re-digested before the
+        // scan. The members below it are the BODY, versioned by the writer's own `<name> <version>` and `oracle`.
+        "handoff": {"format": HANDOFF_FORMAT, "typer": typed["typer"].clone(), "digest": "sha256",
+            "files": files.iter().map(|(k, v)| json!({"path": k, "digest": v})).collect::<Vec<_>>(), "typedBy": typed},
         "oracle": ORACLE_FORMAT,
-        "typedBy": typed_by(p, mode_serve),
         "plan": plan,
         "summary": {"sites": out_sites.len(), "config_dependent": n_dep, "decls": decls.len(), "per_config": tally},
         "open_types": open,
@@ -454,23 +496,57 @@ pub fn run(o: &Opts) -> Result<i32> {
     toolchain::scrub_process_env(&p.tc, &p.work.ctx);
     let mut outs = vec![];
     let mut times = vec![];
+    let mut read: BTreeSet<String> = BTreeSet::new();
     for c in &p.cfgs {
         let t1 = Instant::now();
         let l = load(c).with_context(|| format!("loading configuration {}", c.id))?;
         let t_load = t1.elapsed().as_secs_f64();
         let w = walk_one(&p, c, &l, &o.tree);
+        read.extend(vfs_tree_files(&l.vfs, &o.tree));
         times.push(json!({"id": c.id, "load_s": t_load, "walk_s": t1.elapsed().as_secs_f64() - t_load}));
         drop(l);
         outs.push((c.id.clone(), w));
     }
     let hash_after = planner::tree_hash(&o.tree);
-    let v = merge(&p, &outs, false, p.hash_before, hash_after);
+    let files = handoff_files(&o.tree, read);
+    let v = merge(&p, &outs, false, &p.hash_before, &hash_after, &files);
     let out = o.out.clone().context("--out is required")?;
     write_oracle(&out, &v)?;
     eprintln!("{}", json!({"plan_s": t_plan, "total_s": t0.elapsed().as_secs_f64(), "configs": times, "sites": v["summary"]["sites"]}));
     if hash_after != p.hash_before {
-        eprintln!("candor-rust-typer: LITTER: the scanned tree changed during the run (content hash {:016x} -> {hash_after:016x})", p.hash_before);
+        eprintln!("candor-rust-typer: LITTER: the scanned tree changed during the run (content hash {} -> {hash_after})", p.hash_before);
         return Ok(3);
     }
     Ok(0)
+}
+
+/// The tree-relative paths of every file rust-analyzer's VFS holds under the scanned root (realpath; the walk spelling,
+/// symlinks kept as reached).
+pub fn vfs_tree_files(vfs: &ra_ap_vfs::Vfs, tree: &Path) -> BTreeSet<String> {
+    let root = tree.display().to_string();
+    vfs.iter()
+        .filter_map(|(_, vp)| {
+            let s = vp.to_string();
+            s.strip_prefix(&root).and_then(|r| r.strip_prefix('/')).map(String::from)
+        })
+        .collect()
+}
+
+/// The hand-off `files` list (draft ⟨0.45⟩ S-A): every file inside the scanned root whose content the typer read, with
+/// the sha256 of its bytes. That is the files rust-analyzer loaded (`read`) and the plan inputs the planner read as
+/// data: every `Cargo.toml` it pre-scanned, the lock, the tree's `.cargo/config(.toml)`, and a `rust-toolchain(.toml)`
+/// whose presence it disclosed. A listed file that no longer resolves when the producer re-digests is a moved tree.
+/// The digest is taken after the run's second litter hash agreed with its first, so these are the bytes the run read.
+pub fn handoff_files(tree: &Path, mut read: BTreeSet<String>) -> BTreeMap<String, String> {
+    for m in planner::manifests(tree) {
+        read.insert(planner::rel(tree, &m).replace('\\', "/"));
+    }
+    for f in ["Cargo.lock", ".cargo/config.toml", ".cargo/config", "rust-toolchain", "rust-toolchain.toml"] {
+        if tree.join(f).is_file() {
+            read.insert(f.to_string());
+        }
+    }
+    read.into_iter()
+        .filter_map(|r| std::fs::read(tree.join(&r)).ok().map(|b| (r, crate::sha256::sha256_hex(&b))))
+        .collect()
 }

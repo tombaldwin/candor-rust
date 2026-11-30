@@ -2,7 +2,7 @@
 //! candor-scan does not read its output yet (that is T2a), and candor-scan does not spawn it either: its own
 //! `.candor/policy` says `deny Exec`, which ci/self-gate.sh checks on every push.
 //!
-//!   candor-rust-typer run <tree> --out <oracle.json> [--work DIR] [--target T]... [--offline] [--toolchain NAME]
+//!   candor-rust-typer run <tree> --out <oracle.json> [--work DIR] [--target T]... [--offline|--online] [--toolchain NAME]
 //!                         [--resolve-unpinned] [--k N] [--cover-only]
 //!   candor-rust-typer serve <tree> [same options; --k defaults to 2]    (JSON lines on stdin, see serve.rs)
 //!   candor-rust-typer keymap --tree <tree> --oracle <oracle.json> --report <cs report.json>
@@ -28,6 +28,7 @@ mod keymap;
 mod oracle;
 mod planner;
 mod serve;
+mod sha256;
 mod toolchain;
 mod walk;
 
@@ -35,8 +36,12 @@ use anyhow::{Result, bail};
 
 pub const RA_AP: &str = "0.0.358";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// The oracle file's own format version (bumped on any change a reader must know about).
-pub const ORACLE_FORMAT: &str = "candor-rust-typer-oracle/1";
+/// The oracle BODY's own format version (bumped on any change a reader must know about). /2: the file is a draft
+/// ⟨0.45⟩ hand-off (a `handoff` header with per-file sha256 digests, `typedBy` inside it, one target per configuration),
+/// and resolved answers carry `self_src`/`self_concrete` (T2a's join reads both).
+pub const ORACLE_FORMAT: &str = "candor-rust-typer-oracle/2";
+/// The draft ⟨0.45⟩ S-A hand-off header's `format` (shared by every engine; a reader that does not know it refuses).
+pub const HANDOFF_FORMAT: u64 = 1;
 
 #[derive(Clone, Debug)]
 pub struct Opts {
@@ -52,7 +57,10 @@ pub struct Opts {
 }
 
 fn parse(args: &[String]) -> Result<Opts> {
-    let mut o = Opts { tree: Default::default(), out: None, work: None, targets: vec![], online: false, toolchain: None, resolve_unpinned: false, k: None, cover_only: false };
+    // ONLINE by default (Fable's T1 merge review §D.2, draft ⟨0.45⟩ S-G as amended: `--locked` is the property, offline
+    // is not required): cargo fetches exactly what the tree's lock pins, anonymously over https, and resolves nothing.
+    // Always offline left every dependency untyped on a cold cache (33 of 173 corpus crates on T1).
+    let mut o = Opts { tree: Default::default(), out: None, work: None, targets: vec![], online: true, toolchain: None, resolve_unpinned: false, k: None, cover_only: false };
     let mut i = 0;
     let mut pos = vec![];
     while i < args.len() {
@@ -74,7 +82,7 @@ fn parse(args: &[String]) -> Result<Opts> {
             "--toolchain" => o.toolchain = Some(val()?),
             "--k" => o.k = Some(val()?.parse()?),
             "--offline" => o.online = false,
-            "--online" => bail!("--online: the typer's cargo runs offline only (`--locked --offline`); fetching a pinned dependency is a separate, later step"),
+            "--online" => o.online = true,
             "--resolve-unpinned" => o.resolve_unpinned = true,
             "--cover-only" => o.cover_only = true,
             x if x.starts_with("--") => bail!("unknown option {x}"),

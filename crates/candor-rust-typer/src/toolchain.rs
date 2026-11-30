@@ -219,7 +219,13 @@ pub fn child_env(tc: &Toolchain, c: &Ctx) -> BTreeMap<String, String> {
             e.insert(k.to_string(), v);
         }
     }
-    e.insert("PATH".into(), format!("{}:/usr/bin:/bin", tc.bin.display()));
+    // SOUNDNESS R2106 — the toolchain's own `bin/` and nothing else. cargo runs `git gc --auto` through a PATH lookup
+    // after it fetches a git source (measured 2026-11-30 on cargo 1.99.1, an https git dependency that demanded
+    // credentials: the git CLI ran from `/usr/bin`). T1's `<bin>:/usr/bin:/bin` put the system git on that lookup, an
+    // execve outside the allowed set the first time the typer fetched. The toolchain's `bin/` holds no git, no `sh` and
+    // no `ssh`, so a credential helper, a `git` or an `ssh` lookup finds nothing to run. Nothing the typer runs needs
+    // another directory: cargo metadata and rustc --print link nothing.
+    e.insert("PATH".into(), tc.bin.display().to_string());
     e.insert("RUSTUP_TOOLCHAIN".into(), tc.name.clone());
     e.insert("RUSTUP_HOME".into(), rustup_home().display().to_string());
     e.insert("RUSTC".into(), tc.rustc.display().to_string());

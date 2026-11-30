@@ -536,8 +536,9 @@ jobs:
       - name: Soundness per-function oracle
         run: bash soundness/oracle_pf.sh 40
 
-  # candor-rust-typer (rust-real-typer-design lane T1): the rust-analyzer typer, a SEPARATE crate with its own lock
-  # and toolchain (ra_ap 0.0.358 needs 1.98+), outside this workspace. No candor report reads it yet. This job is
+  # candor-rust-typer (rust-real-typer-design lanes T1, T2a): the rust-analyzer typer, a SEPARATE crate with its own lock
+  # and toolchain (ra_ap 0.0.358 needs 1.98+), outside this workspace. candor-scan reads its hand-off only through the
+  # operator flag `--typer-oracle` (T2a; candor-scan's own tests read checked-in hand-offs). This job is
   # its acceptance: the rule seeds (proc macros, quarantine, build-script output, include reach, cfg arms), the
   # EXEC AUDIT under strace (every execve must be the typer, the pinned toolchain's cargo/rustc or a marker shim,
   # over six hostile seeds whose markers are shown able to fire first), std typed per configuration, two cold runs
@@ -565,8 +566,13 @@ jobs:
       # install and the typer does not need.
       - name: Build and lint the typer (own lock, --locked)
         run: cd crates/candor-rust-typer && RUSTFLAGS= cargo +1.99.1 build --release --locked && RUSTFLAGS= cargo +1.99.1 clippy --release --locked -- -D warnings
-      - name: Typer acceptance (rules, exec audit under strace, std per configuration, determinism, serve)
+      - name: Typer acceptance (rules, exec audit under strace, std per configuration, determinism, serve, origin, ancestor config, hand-off fixtures)
         run: CANDOR_TYPER_TEST_TOOLCHAIN=1.99.1 python3 -I crates/candor-rust-typer/acceptance.py --typer crates/candor-rust-typer/target/release/candor-rust-typer --scratch "$RUNNER_TEMP/typer-acc" --strace
+      # lane T2a: the plan is ONLINE by default (`cargo metadata --locked`), so the exec audit covers the FETCH path too: an
+      # https git source that demands credentials, with a git credential helper in the operator HOME (the CONTROL shows
+      # bare cargo run it). Network: it fetches from github.com anonymously and expects the fetch to be refused.
+      - name: Typer acceptance (fetch-path exec audit under strace, network)
+        run: CANDOR_TYPER_TEST_TOOLCHAIN=1.99.1 python3 -I crates/candor-rust-typer/acceptance.py --typer crates/candor-rust-typer/target/release/candor-rust-typer --scratch "$RUNNER_TEMP/typer-acc-online" --strace --only online
 
   # The stable crates on macOS — cheap cross-OS coverage for the surface adopters `cargo install`
   # (scan/query/report/classify only; the dylint lint + soundness lanes stay Linux-only — the pinned

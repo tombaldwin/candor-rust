@@ -139,7 +139,12 @@ pub fn serve(o0: &Opts) -> Result<i32> {
                     outs.push((c.id.clone(), oracle::walk_one(&st.p, c, l, &o.tree)));
                 }
                 let h = planner::tree_hash(&o.tree);
-                let v = oracle::merge(&st.p, &outs, true, h0, h);
+                let mut read = std::collections::BTreeSet::new();
+                for l in &st.loaded {
+                    read.extend(oracle::vfs_tree_files(&l.vfs, &o.tree));
+                }
+                let files = oracle::handoff_files(&o.tree, read);
+                let v = oracle::merge(&st.p, &outs, true, &h0, &h, &files);
                 let out = req["out"].as_str().map(PathBuf::from).unwrap_or_else(|| st.p.work.dir.join("serve-oracle.json"));
                 oracle::write_oracle(&out, &v)?;
                 writeln!(stdout, "{}", json!({"ok": true, "out": out, "action": action, "sites": v["summary"]["sites"], "configurations": st.p.cfgs.len()}))?;

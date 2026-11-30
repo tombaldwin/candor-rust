@@ -20,7 +20,6 @@
 //!    the plan fails (litter guard).
 use std::{
     collections::{BTreeMap, BTreeSet},
-    hash::{Hash, Hasher},
     path::{Path, PathBuf},
 };
 
@@ -37,18 +36,40 @@ fn real(p: &Path) -> PathBuf {
 }
 
 // ------------------------------------------------------------------------------------------------ litter guard
-/// A content hash of the tree: every path (relative), its kind, its symlink target and its bytes. The top-level
-/// `target/` and `.git/` are skipped (cargo's and git's, never candor's); everything else counts, nested `target/`
-/// modules included.
-pub fn tree_hash(tree: &Path) -> u64 {
-    let mut h = std::hash::DefaultHasher::new();
+/// A content hash of the tree: every path (relative), its kind, its symlink target and its bytes, as sha256 hex. The
+/// top-level `.git/` is skipped (git's, never candor's or cargo's); everything else counts, the top-level `target/`
+/// included: it is the one directory cargo writes to when it writes (`.rustc_info.json`), so an instrument that skips
+/// it is blind to the likeliest litter (Fable T1 merge review §A.7).
+///
+/// sha256, never `std::hash::DefaultHasher`: the latter's output may change between Rust releases, so it is no
+/// identity for a file that two binaries built by different compilers must agree on (Fable T1 merge review §B).
+pub fn tree_hash(tree: &Path) -> String {
+    let mut acc: Vec<u8> = Vec::new();
+    for (rel, kind, body) in tree_entries(tree, LITTER_SKIP, Some("target")) {
+        acc.extend_from_slice(rel.as_bytes());
+        acc.push(0);
+        acc.push(kind);
+        acc.extend_from_slice(crate::sha256::sha256_hex(&body).as_bytes());
+        acc.push(b'\n');
+    }
+    crate::sha256::sha256_hex(&acc)
+}
+
+/// The litter guard skips only `.git/` at the top level.
+pub const LITTER_SKIP: &[&str] = &[".git"];
+
+/// Every entry under `tree` (top-level names in `skip` left out), sorted by relative path: (rel, kind, bytes) where kind
+/// is `l` (symlink, bytes = its target), `f` (file, bytes = content), `d` (directory) or `?`. Under the top-level
+/// directory `meta_only` a file's bytes are its size and modification time instead of its content: a build directory
+/// can hold gigabytes, and a write there still changes one or the other, or adds an entry.
+pub fn tree_entries(tree: &Path, skip: &[&str], meta_only: Option<&str>) -> Vec<(String, u8, Vec<u8>)> {
     let mut stack = vec![tree.to_path_buf()];
     let mut entries: Vec<PathBuf> = Vec::new();
     while let Some(d) = stack.pop() {
         let Ok(rd) = std::fs::read_dir(&d) else { continue };
         for e in rd.flatten() {
             let p = e.path();
-            if d == tree && SKIP_TOP.iter().any(|s| e.file_name() == *s) {
+            if d == tree && skip.iter().any(|s| e.file_name() == *s) {
                 continue;
             }
             entries.push(p.clone());
@@ -58,22 +79,22 @@ pub fn tree_hash(tree: &Path) -> u64 {
         }
     }
     entries.sort();
-    for p in entries {
-        p.strip_prefix(tree).unwrap_or(&p).hash(&mut h);
-        match std::fs::symlink_metadata(&p) {
-            Ok(m) if m.file_type().is_symlink() => {
-                1u8.hash(&mut h);
-                std::fs::read_link(&p).ok().hash(&mut h);
+    entries
+        .into_iter()
+        .map(|p| {
+            let rel = p.strip_prefix(tree).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+            match std::fs::symlink_metadata(&p) {
+                Ok(m) if m.file_type().is_symlink() => (rel, b'l', std::fs::read_link(&p).map(|t| t.to_string_lossy().as_bytes().to_vec()).unwrap_or_default()),
+                Ok(m) if m.is_file() && meta_only.is_some_and(|t| rel.starts_with(&format!("{t}/"))) => {
+                    let mt = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
+                    (rel, b'm', format!("{}:{mt}", m.len()).into_bytes())
+                }
+                Ok(m) if m.is_file() => (rel, b'f', std::fs::read(&p).unwrap_or_default()),
+                Ok(_) => (rel, b'd', vec![]),
+                Err(_) => (rel, b'?', vec![]),
             }
-            Ok(m) if m.is_file() => {
-                2u8.hash(&mut h);
-                std::fs::read(&p).unwrap_or_default().hash(&mut h);
-            }
-            Ok(_) => 3u8.hash(&mut h),
-            Err(_) => 4u8.hash(&mut h),
-        }
-    }
-    h.finish()
+        })
+        .collect()
 }
 
 // ------------------------------------------------------------------------------------------------ pre-scan
@@ -381,16 +402,27 @@ pub struct Work {
     pub ctx: Ctx,
 }
 
-/// candor's CARGO_HOME (written config + the operator's download cache linked in), a candor HOME (empty), a
-/// neutral cwd, and the farm.
+/// The working directory of EVERY cargo the typer runs: `/`.
+///
+/// Draft ⟨0.45⟩ S-G, third rule: a configuration file a tool finds for itself MUST change nothing the producer reports,
+/// and cargo discovers `.cargo/config.toml` by walking up from its working directory, with no switch to turn the walk
+/// off. A cwd inside candor's scratch (T1's `work/cwd`) still has the operator's ancestors above it, so a `--work` under
+/// `$HOME` put `~/.cargo/config.toml` on the walk. From `/` the walk has one stop, `/.cargo/`, which only the machine's
+/// administrator can write. rust-analyzer's own sysroot `cargo metadata` (cwd = the toolchain's `library/`, under the
+/// operator's home on a default install) is not run at all: the plan hands ra a `sysroot_project` (`sysroot_project`
+/// below) built from candor's own library metadata, run from here.
+pub const CARGO_CWD: &str = "/";
+
+/// candor's CARGO_HOME (written config + the operator's download cache linked in), a candor HOME (empty), and the
+/// farm. Every cargo runs from `CARGO_CWD`.
 pub fn prepare(tree: &Path, work: &Path, facts: &TreeFacts, online: bool) -> Result<Work> {
     if work.exists() {
         std::fs::remove_dir_all(work)?;
     }
     let ch = work.join("cargo-home");
     let home = work.join("home");
-    let neutral = work.join("cwd");
-    for d in [&ch, &home, &neutral] {
+    let neutral = PathBuf::from(CARGO_CWD);
+    for d in [&ch, &home] {
         std::fs::create_dir_all(d)?;
     }
     let user_ch = toolchain::user_cargo_home();
@@ -425,10 +457,15 @@ pub fn prepare(tree: &Path, work: &Path, facts: &TreeFacts, online: bool) -> Res
 pub fn metadata(tc: &Toolchain, w: &Work, extra: &[&str]) -> Result<Value> {
     let mf = w.farm.join("Cargo.toml");
     let mfs = mf.display().to_string();
-    // ALWAYS offline (Fable's T0 review, change 3: `--frozen` or `--locked --offline`): cargo fetches nothing and,
-    // with the tree's lock copied in and `--locked`, resolves nothing either. A dependency not already in the
-    // operator's download cache makes this fail, and the plan degrades to members-only with the cause named.
-    let mut args = vec!["metadata", "--format-version", "1", "--manifest-path", &mfs, "--offline"];
+    // `--locked` whenever the tree has a lock (the callers pass it), so cargo neither resolves nor writes one (draft
+    // ⟨0.45⟩ S-G: that is the property, and `--locked` is sufficient). ONLINE by default: cargo fetches exactly the
+    // pinned revisions, anonymously over https, under candor's CARGO_HOME (no credential, no CLI git, no helper on
+    // PATH). `--offline` adds `--offline`: a dependency not in the operator's download cache then fails the plan, which
+    // degrades to members-only with the cause named.
+    let mut args = vec!["metadata", "--format-version", "1", "--manifest-path", &mfs];
+    if !w.ctx.online {
+        args.push("--offline");
+    }
     args.extend_from_slice(extra);
     let o = toolchain::run(tc, Bin::Cargo, &args, &w.neutral, &toolchain::child_env(tc, &w.ctx))?;
     if !o.status.success() {
@@ -488,7 +525,7 @@ pub struct Graph {
 }
 
 /// rust-project.json for one configuration, plus the members' root modules (the `--local-roots` list).
-pub fn project_json(g: &Graph, c: &Config, tc: &Toolchain, triple_cfgs: &[String], facts: &TreeFacts) -> (Value, Vec<String>) {
+pub fn project_json(g: &Graph, c: &Config, tc: &Toolchain, triple_cfgs: &[String], facts: &TreeFacts, sysroot_proj: Option<&Value>) -> (Value, Vec<String>) {
     let md = &g.md;
     let pk: BTreeMap<&str, &Value> = md["packages"].as_array().unwrap().iter().map(|p| (p["id"].as_str().unwrap(), p)).collect();
     let members: BTreeSet<&str> = md["workspace_members"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
@@ -567,6 +604,13 @@ pub fn project_json(g: &Graph, c: &Config, tc: &Toolchain, triple_cfgs: &[String
             }
         let root = real(Path::new(t["src_path"].as_str().unwrap())).display().to_string();
         let mut cfg = base.clone();
+        // SOUNDNESS R2107 — cargo compiles an integration test or a (harnessed) bench target with `--test`, so `cfg(test)`
+        // holds there in EVERY configuration. Without the atom every `#[test]` fn of `tests/*.rs` and `benches/*.rs` had
+        // no definition in any configuration: the cover counted those arms satisfied while the walk read InactiveCfg,
+        // the T1 merge review's 0.65% site residue (measured: itoa 101 of 101 residue sites, regex 57 of 57)
+        if !*is_lib && kinds(t).iter().any(|k| k == "test" || (k == "bench" && t["harness"].as_bool() != Some(false))) && !cfg.iter().any(|a| a == "test") {
+            cfg.push("test".into());
+        }
         cfg.extend(feats);
         // the tree's [env] is data for env!() in the MEMBERS; a dependency gets only its own CARGO_PKG_*
         let none = BTreeMap::new();
@@ -584,13 +628,129 @@ pub fn project_json(g: &Graph, c: &Config, tc: &Toolchain, triple_cfgs: &[String
     local.sort();
     local.dedup();
     let sysroot = tc.dir.display().to_string();
-    (json!({"sysroot": sysroot, "sysroot_src": format!("{sysroot}/lib/rustlib/src/rust/library"), "crates": crates}), local)
+    let mut pj = json!({"sysroot": sysroot, "sysroot_src": format!("{sysroot}/lib/rustlib/src/rust/library"), "crates": crates});
+    if let Some(sp) = sysroot_proj {
+        pj["sysroot_project"] = sp.clone();
+    }
+    (pj, local)
 }
 
-/// The deps state the plan reached, and the dependency records for the header (draft S-A `dependencies[]`).
-pub fn dependencies(md: &Value, lock: &Path) -> Vec<Value> {
+/// The standard library's crate graph for one configuration, as candor's OWN `cargo metadata` over the toolchain's
+/// `library/Cargo.toml` (run from `CARGO_CWD`), for `sysroot_project`. Draft ⟨0.45⟩ S-G third rule: ra's sysroot load
+/// otherwise runs that metadata itself with its cwd at `library/`, whose ancestor walk reaches the operator's
+/// `~/.cargo/config.toml` on a default install (Fable T1 merge review §A.5). The library's own `.cargo/config.toml` (the
+/// vendored-sources replacement rust-src ships) is TOOLCHAIN data: it is read as TOML and the one key cargo needs from
+/// it, a `[source]` directory replacement inside the toolchain's `library/`, is written into a candor CARGO_HOME.
+pub fn sysroot_metadata(tc: &Toolchain, w: &Work, triple: &str) -> Result<Value> {
+    let lib = tc.rust_src.clone().context("no rust-src")?;
+    let rlib = real(&lib);
+    let ch = w.dir.join("sysroot-cargo-home");
+    if !ch.join("config.toml").is_file() {
+        std::fs::create_dir_all(&ch)?;
+        let mut cfg = toml::Table::new();
+        if let Ok(src) = std::fs::read_to_string(lib.join(".cargo/config.toml"))
+            && let Ok(t) = toml::from_str::<toml::Table>(&src)
+            && let Some(srcs) = t.get("source").and_then(|v| v.as_table())
+        {
+            let mut kept = toml::Table::new();
+            for (sn, sv) in srcs {
+                let Some(st) = sv.as_table() else { continue };
+                let mut ok = toml::Table::new();
+                for (k, v) in st {
+                    match (k.as_str(), v.as_str()) {
+                        ("replace-with", Some(r)) => {
+                            ok.insert(k.clone(), toml::Value::String(r.into()));
+                        }
+                        ("directory", Some(d)) if real(&lib.join(d)).starts_with(&rlib) => {
+                            ok.insert(k.clone(), toml::Value::String(real(&lib.join(d)).display().to_string()));
+                        }
+                        _ => {}
+                    }
+                }
+                if !ok.is_empty() {
+                    kept.insert(sn.clone(), toml::Value::Table(ok));
+                }
+            }
+            if !kept.is_empty() {
+                cfg.insert("source".into(), toml::Value::Table(kept));
+            }
+        }
+        std::fs::write(ch.join("config.toml"), toml::to_string(&cfg)?)?;
+    }
+    let ctx = Ctx { cargo_home: Some(ch), child_home: w.ctx.child_home.clone(), online: false };
+    let mut env = toolchain::child_env(tc, &ctx);
+    // the library uses `public-dependency`; ra makes cargo read it as a nightly the same way (sysroot.rs)
+    env.insert("__CARGO_TEST_CHANNEL_OVERRIDE_DO_NOT_USE_THIS".into(), "nightly".into());
+    let mf = lib.join("Cargo.toml").display().to_string();
+    let args = ["metadata", "--format-version", "1", "--manifest-path", mf.as_str(), "--offline", "--locked", "--filter-platform", triple];
+    let o = toolchain::run(tc, Bin::Cargo, &args, &w.neutral, &env)?;
+    if !o.status.success() {
+        bail!("sysroot cargo metadata: {}", String::from_utf8_lossy(&o.stderr).lines().rfind(|l| !l.trim().is_empty()).unwrap_or("failed"));
+    }
+    Ok(serde_json::from_slice(&o.stdout)?)
+}
+
+/// ra's `ProjectJsonData` for the standard library, from `sysroot_metadata`: one crate per library package with a lib
+/// target, its normal dependencies from the resolve, its resolved features, and the `rustc-std-workspace-{core,alloc,
+/// std}` shims patched to the real crates, as ra's own cargo sysroot load does (`sysroot.rs` `load_library_via_cargo`).
+/// `bootstrap` is added to every crate's cfg because ra's cargo sysroot branch adds it (`workspace.rs`
+/// `sysroot_to_crate_graph`); its Json branch adds `debug_assertions` and `miri` itself.
+pub fn sysroot_project(md: &Value) -> Value {
+    let pk: BTreeMap<&str, &Value> = md["packages"].as_array().map(|a| a.iter().map(|p| (p["id"].as_str().unwrap_or(""), p)).collect()).unwrap_or_default();
+    let nodes: Vec<&Value> = md["resolve"]["nodes"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
+    let shim = |name: &str| name.strip_prefix("rustc-std-workspace-").map(|r| r.to_string());
+    let real_of: BTreeMap<String, &str> = pk.values().filter_map(|p| p["name"].as_str().map(|n| (n.to_string(), p["id"].as_str().unwrap_or("")))).collect();
+    let mut ids: Vec<&str> = nodes.iter().filter_map(|n| n["id"].as_str()).filter(|id| pk.get(id).is_some_and(|p| lib_target(p).is_some() && shim(p["name"].as_str().unwrap_or("")).is_none())).collect();
+    ids.sort();
+    let idx: BTreeMap<&str, usize> = ids.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+    let mut crates = vec![];
+    for id in &ids {
+        let p = pk[id];
+        let lt = lib_target(p).unwrap();
+        let node = nodes.iter().find(|n| n["id"].as_str() == Some(id)).unwrap();
+        let mut cfg: Vec<String> = node["features"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).map(|f| format!("feature=\"{f}\"")).collect()).unwrap_or_default();
+        cfg.push("bootstrap".into());
+        let mut deps = vec![];
+        for d in node["deps"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
+            let ks: BTreeSet<Option<&str>> = d["dep_kinds"].as_array().map(|a| a.iter().map(|k| k["kind"].as_str()).collect()).unwrap_or_default();
+            if !(ks.contains(&None) || ks.contains(&Some("normal"))) {
+                continue;
+            }
+            let mut to = d["pkg"].as_str().unwrap_or("");
+            if let Some(r) = pk.get(to).and_then(|p| shim(p["name"].as_str().unwrap_or(""))) {
+                to = real_of.get(&r).copied().unwrap_or(to);
+            }
+            if let Some(j) = idx.get(to) {
+                deps.push(json!({"crate": j, "name": d["name"].as_str().unwrap_or("")}));
+            }
+        }
+        let none = BTreeMap::new();
+        crates.push(json!({
+            "display_name": lt["name"].as_str().unwrap_or("").replace('-', "_"),
+            "root_module": real(Path::new(lt["src_path"].as_str().unwrap_or(""))).display().to_string(),
+            "edition": lt["edition"], "deps": deps, "cfg": cfg, "is_workspace_member": false,
+            "is_proc_macro": false, "env": pkg_env(p, lt, &none), "version": p["version"],
+        }));
+    }
+    json!({"crates": crates})
+}
+
+/// The dependency records for the header (draft ⟨0.45⟩ S-A `dependencies[]`), one per non-member package of the plan.
+///
+/// SOUNDNESS R2105 — `origin` says where the content came from and what vouches for it, never what the lock's `source`
+/// line says. It was `pin` for every package whose lock entry named a registry, which labelled a tree `[source]
+/// replace-with` vendor directory `pin`: the content and the `.cargo-checksum.json` cargo checks are both the tree's,
+/// and nothing was fetched. The rule now, by where cargo found the package's manifest (realpath):
+/// - INSIDE the scanned root → `tree` (a path dependency, a `[patch]` path, a vendor or local-registry directory a
+///   `[source]` replacement points at, a checkout kept under the root). `revision` is the lock's version.
+/// - OUTSIDE it → `checkout`: the typer runs cargo offline over the operator's download cache, so it obtained none of
+///   this content itself, and the revision is the cache's claim. Nothing is labelled `pin` today. `pin` needs content
+///   the producer fetched and verified against an authority the tree does not control (S-A); a producer that cannot
+///   tell `pin` from another origin records the other one.
+pub fn dependencies(md: &Value, lock: &Path, tree: &Path) -> Vec<Value> {
     let members: BTreeSet<&str> = md["workspace_members"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
     let lockp = lock_packages(lock);
+    let rtree = real(tree);
     let mut out = vec![];
     for p in md["packages"].as_array().unwrap() {
         if members.contains(p["id"].as_str().unwrap()) {
@@ -598,10 +758,11 @@ pub fn dependencies(md: &Value, lock: &Path) -> Vec<Value> {
         }
         let name = p["name"].as_str().unwrap();
         let ver = p["version"].as_str().unwrap();
+        let mf = real(Path::new(p["manifest_path"].as_str().unwrap_or("/")));
+        let in_tree = mf.starts_with(&rtree);
         let ck = lockp.iter().find(|l| l.0 == name && l.1 == ver).map(|l| l.3.clone()).unwrap_or_default();
-        let rev = if ck.is_empty() { ver.to_string() } else { format!("{ver}+sha256:{}", &ck[..ck.len().min(16)]) };
-        let src = p["source"].as_str().unwrap_or("");
-        let origin = if src.is_empty() { "checkout" } else { "pin" };
+        let rev = if ck.is_empty() || in_tree { ver.to_string() } else { format!("{ver}+sha256:{}", &ck[..ck.len().min(16)]) };
+        let origin = if in_tree { "tree" } else { "checkout" };
         out.push(json!({"package": name, "revision": rev, "origin": origin}));
     }
     out.sort_by(|a, b| a["package"].as_str().cmp(&b["package"].as_str()).then(a["revision"].as_str().cmp(&b["revision"].as_str())));

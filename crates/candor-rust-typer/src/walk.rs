@@ -127,6 +127,28 @@ fn fn_path(db: &RootDatabase, f: hir::Function) -> (String, &'static str) {
     (segs.join("::"), kind)
 }
 
+/// A type no caller can choose: no unknown part, no generic parameter (a trait body's `Self` is one), no `dyn` and no
+/// `impl Trait`. Only such a Self makes a trait's provided method the body that runs.
+fn concrete(db: &RootDatabase, t: &hir::Type<'_>) -> bool {
+    let t = t.strip_references();
+    !t.contains_unknown() && t.generic_params(db).is_empty() && t.as_dyn_trait().is_none() && t.as_impl_traits(db).is_none()
+}
+
+/// `krate::module::Name` of a type's definition.
+fn adt_path(db: &RootDatabase, a: hir::Adt) -> String {
+    let m = a.module(db);
+    let mut segs: Vec<String> = vec![m.krate(db).display_name(db).map(|n| n.to_string()).unwrap_or_else(|| "?".into())];
+    let mut mods = m.path_to_root(db);
+    mods.reverse();
+    for md in mods {
+        if let Some(n) = md.name(db) {
+            segs.push(n.as_str().to_string());
+        }
+    }
+    segs.push(a.name(db).as_str().to_string());
+    segs.join("::")
+}
+
 fn has_cfg_ancestor(n: &SyntaxNode) -> bool {
     n.ancestors().any(|a| {
         ast::AnyHasAttrs::cast(a).is_some_and(|h| h.attrs().any(|at| is_cfg_attr(&at)))
@@ -251,13 +273,20 @@ impl<'a> Ctx<'a> {
         self.adt_open(adt)
     }
 
-    fn resolved(&mut self, f: hir::Function, gs: Option<hir::GenericSubstitution<'a>>, in_macro: bool, open: Option<String>) -> Value {
+    fn resolved(&mut self, f: hir::Function, gs: Option<hir::GenericSubstitution<'a>>, in_macro: bool, open: Option<String>, self_ty: Option<hir::Type<'a>>) -> Value {
         let (p, kind) = fn_path(self.db, f);
         let krate = f.module(self.db).krate(self.db);
         let origin = origin_of(self.db, self.dep_roots, krate);
         let dt = krate.to_display_target(self.db);
+        let mut self_ty = self_ty;
         let subst = match gs {
-            Some(g) => Value::Array(g.types(self.db).into_iter().map(|(n, t)| json!([n.as_str(), t.strip_references().display(self.db, dt).to_string()])).collect()),
+            Some(g) => {
+                let ts = g.types(self.db);
+                if self_ty.is_none() {
+                    self_ty = ts.iter().find(|(n, _)| n.as_str() == "Self").map(|(_, t)| t.clone());
+                }
+                Value::Array(ts.into_iter().map(|(n, t)| json!([n.as_str(), t.strip_references().display(self.db, dt).to_string()])).collect())
+            }
             None => Value::Null,
         };
         let bodiless = !f.has_body(self.db);
@@ -273,9 +302,37 @@ impl<'a> Ctx<'a> {
                     "ra": {"r": "resolved", "callee": p, "kind": kind}});
             }
         }
-        json!({"r": "resolved", "callee": p, "kind": kind, "callee_at": self.callee_at(f), "target_kind": target_kind,
+        let mut b = json!({"r": "resolved", "callee": p, "kind": kind, "callee_at": self.callee_at(f), "target_kind": target_kind,
             "origin": origin, "subst": subst, "in_expansion": in_macro, "impl_set_closed": kind != "trait_decl",
-            "config_dependent": cfgdep})
+            "config_dependent": cfgdep});
+        // T2a's join (candor-scan `typer.rs`): the impl's self type AS WRITTEN, for the dependency key candor's own
+        // scan of that crate gives the unit (ra prints the canonical type: `NonZero<i16>` where the source says
+        // `NonZeroI16`), and, for a trait member, whether the call's Self is a CONCRETE type, which is the only case
+        // where the trait's provided body is the one that runs (a generic or `dyn` Self is dispatch, T4's)
+        if let Some(st) = self.self_src(f) {
+            b["self_src"] = json!(st);
+        }
+        if kind == "trait_decl" {
+            b["self_concrete"] = json!(self_ty.as_ref().is_some_and(|t| concrete(self.db, t)));
+        }
+        // …and the DEFINING path of the type the member runs on (`std::process::ExitStatus`), which is how a classifier
+        // names a method sink; ra's own path names the impl's module instead (`std::os::unix::process::<ExitStatus as
+        // ExitStatusExt>::from_raw`), a spelling a module-prefix rule over-charges (measured: cfgtwin l3g_glob_process_q)
+        let adt = match f.as_assoc_item(self.db).map(|a| a.container(self.db)) {
+            Some(AssocItemContainer::Impl(i)) => i.self_ty(self.db).strip_references().as_adt(),
+            Some(AssocItemContainer::Trait(_)) => self_ty.as_ref().filter(|t| concrete(self.db, t)).and_then(|t| t.strip_references().as_adt()),
+            None => None,
+        };
+        if let Some(a) = adt {
+            b["self_path"] = json!(adt_path(self.db, a));
+        }
+        b
+    }
+
+    fn self_src(&self, f: hir::Function) -> Option<String> {
+        let src = self.sema.source(f)?;
+        let imp = src.value.syntax().ancestors().find_map(ast::Impl::cast)?;
+        Some(imp.self_ty()?.syntax().text().to_string())
     }
 
     /// A site whose enclosing fn has NO definition in ra. That is cfg-inactive only when a cfg attribute encloses it.
@@ -437,7 +494,10 @@ impl<'a> Ctx<'a> {
             if let Some(mc) = ast::MethodCallExpr::cast(node.clone()) {
                 let open = mc.receiver().and_then(|r| self.open_of_expr(&r));
                 let b = match self.sema.resolve_method_call_fallback(&mc) {
-                    Some((either::Either::Left(f), gs)) => self.resolved(f, gs, in_macro, open),
+                    Some((either::Either::Left(f), gs)) => {
+                        let rt = mc.receiver().and_then(|r| self.sema.type_of_expr(&r)).map(|t| t.original);
+                        self.resolved(f, gs, in_macro, open, rt)
+                    }
                     Some((either::Either::Right(_), _)) => Self::not_typed("Unresolved", "field-call"),
                     None => self.unresolved(&node, in_macro, "method"),
                 };
@@ -452,7 +512,7 @@ impl<'a> Ctx<'a> {
                             Some((PathResolution::Def(ModuleDef::Function(f)), gs)) => {
                                 let trait_ish = matches!(f.as_assoc_item(self.db).map(|a| a.container(self.db)), Some(AssocItemContainer::Trait(_)))
                                     || f.as_assoc_item(self.db).is_some_and(|a| matches!(a.container(self.db), AssocItemContainer::Impl(i) if i.trait_(self.db).is_some()));
-                                b = Some(self.resolved(f, gs, in_macro, if trait_ish { open.clone() } else { None }));
+                                b = Some(self.resolved(f, gs, in_macro, if trait_ish { open.clone() } else { None }, None));
                             }
                             Some((PathResolution::Def(ModuleDef::Adt(_)), _)) | Some((PathResolution::Def(ModuleDef::EnumVariant(_)), _)) => {
                                 b = Some(json!({"r": "compiled-no-reference", "what": "ctor"}));
@@ -463,7 +523,7 @@ impl<'a> Ctx<'a> {
                 let b = match b {
                     Some(b) => b,
                     None => match self.sema.resolve_expr_as_callable(&callee).map(|c| c.kind()) {
-                        Some(CallableKind::Function(f)) => self.resolved(f, None, in_macro, None),
+                        Some(CallableKind::Function(f)) => self.resolved(f, None, in_macro, None, None),
                         Some(CallableKind::TupleStruct(_)) | Some(CallableKind::TupleEnumVariant(_)) => json!({"r": "compiled-no-reference", "what": "ctor"}),
                         Some(CallableKind::Closure(_)) => Self::not_typed("Unresolved", "indirect:closure"),
                         Some(CallableKind::FnPtr) => Self::not_typed("Unresolved", "indirect:fnptr"),
@@ -474,22 +534,22 @@ impl<'a> Ctx<'a> {
                 self.emit(&node, "call", in_macro, b);
             } else if let Some(be) = ast::BinExpr::cast(node.clone()) {
                 if let Some(f) = self.sema.resolve_bin_expr(&be) {
-                    let b = self.resolved(f, None, in_macro, None);
+                    let b = self.resolved(f, None, in_macro, None, None);
                     self.emit(&node, "op", in_macro, b);
                 }
             } else if let Some(ae) = ast::AwaitExpr::cast(node.clone()) {
                 if let Some(f) = self.sema.resolve_await_to_poll(&ae) {
-                    let b = self.resolved(f, None, in_macro, None);
+                    let b = self.resolved(f, None, in_macro, None, None);
                     self.emit(&node, "await", in_macro, b);
                 }
             } else if let Some(te) = ast::TryExpr::cast(node.clone()) {
                 if let Some(f) = self.sema.resolve_try_expr(&te) {
-                    let b = self.resolved(f, None, in_macro, None);
+                    let b = self.resolved(f, None, in_macro, None, None);
                     self.emit(&node, "try", in_macro, b);
                 }
             } else if let Some(ie) = ast::IndexExpr::cast(node.clone()) {
                 if let Some(f) = self.sema.resolve_index_expr(&ie) {
-                    let b = self.resolved(f, None, in_macro, None);
+                    let b = self.resolved(f, None, in_macro, None, None);
                     self.emit(&node, "index", in_macro, b);
                 }
             } else if let Some(mac) = ast::MacroCall::cast(node.clone()) {

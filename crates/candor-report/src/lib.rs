@@ -962,6 +962,29 @@ pub fn to_packaged_report_json_typed_src(
     net_partners: Option<&NetPartners>,
     dependency_sources: &[DependencySource],
 ) -> serde_json::Result<String> {
+    to_packaged_report_json_typed_by(candor, package, functions, coverage, unanalyzed, analyzed, type_surface, excluded,
+        out_of_scope, scanned_under, net_partners, dependency_sources, None)
+}
+
+/// [`to_packaged_report_json_typed_src`] with draft ⟨0.45⟩ S-A's envelope `typedBy`: the typing environment an
+/// external typer's answers are true relative to. `None` omits the key, so a report no typer answered for is
+/// byte-identical to one this writer produced before the key existed.
+#[allow(clippy::too_many_arguments)]
+pub fn to_packaged_report_json_typed_by(
+    candor: &ReportMeta,
+    package: &str,
+    functions: &[ReportEntry],
+    coverage: Option<&Coverage>,
+    unanalyzed: &[UnanalyzedUnit],
+    analyzed: Option<&Analyzed>,
+    type_surface: Option<&TypeSurface>,
+    excluded: &[ExcludedClass],
+    out_of_scope: Option<&[OutOfScopeFinding]>,
+    scanned_under: Option<&ScannedUnder>,
+    net_partners: Option<&NetPartners>,
+    dependency_sources: &[DependencySource],
+    typed_by: Option<&serde_json::Value>,
+) -> serde_json::Result<String> {
     #[derive(Serialize)]
     struct Out<'a> {
         candor: &'a ReportMeta,
@@ -980,6 +1003,9 @@ pub fn to_packaged_report_json_typed_src(
         type_surface: Option<&'a TypeSurface>,
         #[serde(rename = "dependencySources", skip_serializing_if = "<[_]>::is_empty")]
         dependency_sources: &'a [DependencySource],
+        /// draft ⟨0.45⟩ S-A — present iff an external typer answered a binding this report relies on.
+        #[serde(rename = "typedBy", skip_serializing_if = "Option::is_none")]
+        typed_by: Option<&'a serde_json::Value>,
         /// ⟨0.27⟩ SPEC §2.1 — the optional refinement surfaces this producer computes. Listed because
         /// candor-scan resolves `fs` read/write kinds; without the declaration a consumer cannot tell
         /// an omitted `fs` ("reached, kind undetermined") from an engine that never computes kinds.
@@ -1013,7 +1039,7 @@ pub fn to_packaged_report_json_typed_src(
     let resolves = if type_surface.is_some() { RESOLVES_TYPED } else { RESOLVES };
     serde_json::to_string_pretty(&Out {
         candor, package, coverage, analyzed, switches: crate::env::consulted_switches(), unanalyzed, excluded,
-        out_of_scope, scanned_under, net_partners, type_surface: ts, dependency_sources, resolves, functions,
+        out_of_scope, scanned_under, net_partners, type_surface: ts, dependency_sources, typed_by, resolves, functions,
     })
 }
 

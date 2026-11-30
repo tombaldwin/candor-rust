@@ -15,6 +15,13 @@ Checks (each prints OK/FAIL with its measurement; exit 1 on any FAIL):
              itself, the toolchain's cargo/rustc, or a shim -- nothing else.
   std        std typed per configuration: the sysroot log carries `--target <triple>` for every configuration.
   determinism  two cold runs byte-identical.
+  origin     (T2a, SOUNDNESS R2105) a path dependency and a tree `[source]`-vendored dependency are `origin: tree`; no `pin`.
+  ancestor   (T2a, draft S-G third rule) a `.cargo/config.toml` seeded in an ancestor of the work dir, the tree and the
+             toolchain home changes bare cargo (CONTROL) and changes nothing in the hand-off.
+  online     (T2a, network; not in the default list) the fetch path's exec audit: an https git source that demands
+             credentials, a git credential helper in the operator HOME (CONTROL: bare cargo runs it); the typer runs no
+             helper and no git and degrades to members-only with the cause.
+  fixtures   (T2a) the hand-offs candor-scan's tests/typer_handoff.rs reads are what this typer writes (`--regen` rewrites).
   serve      warm == cold byte-identical (apart from typedBy.mode) after an edit; the stale-edit SEED differs;
              plan invalidation: a dependency added to the manifest is in the next answer.
 """
@@ -210,9 +217,34 @@ def check_rules(a):
         r, bs = ans(fn)
         ok(any(b['r'] == 'resolved' for b in bs), 'tree-set atom QUIET (build.rustflags --cfg): the arm with %s is typed in some configuration (both arms bound)' % fn)
     ok('QUIET' in o['plan']['tree_free_atoms'] and not any(x.startswith('tree:build.rustflags') for x in o['plan']['config_dropped']), 'rustflags --cfg folded as data; no rustflag reaches rustc')
-    tb = o['typedBy']
-    ok(all(k in tb for k in ('typer', 'target', 'configurations', 'plan', 'environment', 'dependencies')) and 'mode' not in tb,
-       'typedBy carries every draft S-A member (no `mode` on a cold run): %s' % tb['typer'])
+    tb = o['handoff']['typedBy']
+    ok(all(k in tb for k in ('typer', 'configurations', 'plan', 'environment', 'dependencies')) and 'mode' not in tb and 'target' not in tb,
+       'typedBy carries every draft S-A member, no `mode` on a cold run and no envelope `target`: %s' % tb['typer'])
+    ok(all(set(c) >= {'id', 'target', 'conditions'} and c['target'] and ' ' not in c['target'] for c in tb['configurations']),
+       'every configuration names ONE target (draft S-A amended): %s' % [c['target'] for c in tb['configurations']])
+    check_handoff_header(o, t)
+
+
+def check_handoff_header(o, t):
+    """draft ⟨0.45⟩ S-A, the hand-off rule: the header, and a sha256 of every file the typer read (T2a)."""
+    h = o['handoff']
+    ok(h['format'] == 1 and h['digest'] == 'sha256' and h['typer'] == h['typedBy']['typer'] and h['typer'].startswith('candor-rust-typer '),
+       'hand-off header: format 1, digest sha256, writer component first (%s)' % h['typer'].split('; ')[0])
+    listed = {f['path']: f['digest'] for f in h['files']}
+    rs = set()
+    for d, dirs, files in os.walk(t):
+        if d == t:
+            dirs[:] = [x for x in dirs if x not in ('target', '.git')]
+        for f in files:
+            rel = os.path.relpath(os.path.join(d, f), t)
+            if f.endswith('.rs') or f in ('Cargo.toml', 'Cargo.lock'):
+                rs.add(rel)
+    missing = sorted(rs - set(listed))
+    ok(not missing, 'hand-off files: every .rs, Cargo.toml and Cargo.lock of the tree is listed (missing: %s)' % missing[:5])
+    bad = [p for p, dg in listed.items() if hashlib.sha256(open(os.path.join(t, p), 'rb').read()).hexdigest() != dg]
+    ok(listed and not bad, 'hand-off files: %d listed, every digest is the sha256 of the bytes on disk (bad: %s)' % (len(listed), bad[:3]))
+    ok(list(listed) == sorted(listed), 'hand-off files: ordered by path in code point order')
+    ok(not any(p.startswith('/') or '..' in p.split('/') for p in listed), 'hand-off files: every path root-relative')
 
 
 # ------------------------------------------------------------------------------------------------ exec audit
@@ -227,7 +259,8 @@ def marker_toolchain(root):
     os.symlink(os.path.join(real, 'lib'), os.path.join(td, 'lib'))
     log = os.path.join(root, 'exec.log')
     for b in ('cargo', 'rustc'):
-        w(os.path.join(td, 'bin', b), '#!/bin/sh\nprintf "%%s\\t%%s\\n" "%s" "$*" >> "%s"\nexec "%s" "$@"\n' % (b, log, os.path.join(real, 'bin', b)))
+        # argv, then the KERNEL cwd (`pwd -P`): draft S-G third rule, every cargo runs from `/`
+        w(os.path.join(td, 'bin', b), '#!/bin/sh\nprintf "%%s\\t%%s\\tcwd=%%s\\n" "%s" "$*" "$(/bin/pwd -P)" >> "%s"\nexec "%s" "$@"\n' % (b, log, os.path.join(real, 'bin', b)))
         os.chmod(os.path.join(td, 'bin', b), 0o755)
     w(os.path.join(fake, 'settings.toml'), 'default_toolchain = "%s"\nversion = "12"\n' % n)
     return fake, n, log
@@ -310,6 +343,7 @@ def strace_bad(path, a, fake, rh, rn):
 
 def allowed_line(l):
     b, _, args = l.partition('\t')
+    args = args.rsplit('\tcwd=', 1)[0]
     a = args.split()
     if b == 'cargo':
         return bool(a) and a[0] == 'metadata'
@@ -391,6 +425,12 @@ def check_audit(a):
     lines = open(log).read().splitlines() if os.path.exists(log) else []
     bad = [l for l in lines if not allowed_line(l)]
     ok(lines and not bad, 'audit: %d toolchain calls, all in the allowed set (cargo metadata; rustc -vV/--version/--print/target-info): bad=%s' % (len(lines), bad[:3]))
+    cargo = [l for l in lines if l.startswith('cargo\t')]
+    ok(cargo and all(l.endswith('\tcwd=/') for l in cargo),
+       'audit (draft S-G third rule): every one of %d cargo runs has its kernel cwd at `/`, so cargo\'s config walk reaches no `.cargo/` candor did not write: %s'
+       % (len(cargo), [l.rsplit('cwd=', 1)[1] for l in cargo if not l.endswith('\tcwd=/')][:3]))
+    ok(not any('rustlib/src/rust/library/Cargo.toml' in l and not l.endswith('\tcwd=/') for l in cargo),
+       'audit: rust-analyzer ran no sysroot `cargo metadata` of its own (the plan hands it `sysroot_project`)')
     fired = [k for k, (t, m) in seeds.items() if os.path.exists(m)] + (['env-RUSTC_WRAPPER'] if os.path.exists(os.path.join(a.scratch, 'markers', 'seedenv')) else [])
     ok(not fired, 'audit: no seed marker fired (tree rustc-wrapper, build.rustc, rust-toolchain path, build.rs, proc macro, credential provider, process RUSTC_WRAPPER): %s' % fired)
     ok(all(tree_hash(v[0]) == hashes[k] for k, v in seeds.items()), 'audit: litter guard, every seed tree unchanged')
@@ -426,7 +466,7 @@ def check_determinism(a):
 
 def strip_mode(p):
     v = json.load(open(p))
-    v['typedBy'].pop('mode', None)
+    v['handoff']['typedBy'].pop('mode', None)
     return json.dumps(v, sort_keys=True)
 
 
@@ -462,7 +502,7 @@ def check_serve(a):
         cold = os.path.join(a.scratch, 'serve-cold.json')
         run_typer(a.typer, t, cold, os.path.join(a.scratch, 'w-serve-cold'), ['--k', '2'])
         same = strip_mode(os.path.join(a.scratch, 'serve1-%s.json' % tag)) == strip_mode(cold)
-        has_mode = json.load(open(os.path.join(a.scratch, 'serve1-%s.json' % tag)))['typedBy'].get('mode') == 'serve'
+        has_mode = json.load(open(os.path.join(a.scratch, 'serve1-%s.json' % tag)))['handoff']['typedBy'].get('mode') == 'serve'
         if not stale:
             ok(r1.get('action') == 'applied' and same and has_mode, 'serve: warm == cold byte-identical apart from typedBy.mode after an edit (action=%s, mode serve=%s)' % (r1.get('action'), has_mode))
         else:
@@ -480,23 +520,210 @@ def check_serve(a):
     p.stdin.flush()
     p.wait(timeout=60)
     o = json.load(open(os.path.join(a.scratch, 'pi1.json')))
-    ok(r.get('action') == 'replanned' and (o['plan']['deps'] != 'full' or any(d['package'] == 'extra' for d in o['typedBy']['dependencies']) or 'lock' in o['plan']['deps']),
+    ok(r.get('action') == 'replanned' and (o['plan']['deps'] != 'full' or any(d['package'] == 'extra' for d in o['handoff']['typedBy']['dependencies']) or 'lock' in o['plan']['deps']),
        'serve: plan invalidation -- after a dependency is added the next answer is RE-PLANNED (action=%s, deps=%s)' % (r.get('action'), o['plan']['deps']))
+
+
+# ------------------------------------------------------------------------------------------------ T2a checks
+VENDOR_CK = 'c0ffee' * 10 + 'c0de'
+
+
+def make_origin(root):
+    """A tree whose dependencies come from INSIDE it (SOUNDNESS R2105): a path dependency, and a crates.io dependency
+    the tree's own `[source]` replacement points at an in-tree vendor directory. The lock still names crates.io with a
+    checksum for the vendored one, which is exactly what a lock-`source` rule labelled `pin`."""
+    t = os.path.join(root, 'origin-tree')
+    shutil.rmtree(t, ignore_errors=True)
+    w(os.path.join(t, 'Cargo.toml'), '[package]\nname = "oapp"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\npdep = { path = "pdep" }\nvdep = "1.0.0"\n')
+    w(os.path.join(t, 'src/lib.rs'), 'pub fn uses() { pdep::p(); vdep::go(); }\n')
+    w(os.path.join(t, 'pdep/Cargo.toml'), '[package]\nname = "pdep"\nversion = "0.2.0"\nedition = "2021"\n')
+    w(os.path.join(t, 'pdep/src/lib.rs'), 'pub fn p() {}\n')
+    w(os.path.join(t, 'vendor/vdep/Cargo.toml'), '[package]\nname = "vdep"\nversion = "1.0.0"\nedition = "2021"\n')
+    w(os.path.join(t, 'vendor/vdep/src/lib.rs'), 'pub fn go() {}\n')
+    w(os.path.join(t, 'vendor/vdep/.cargo-checksum.json'), '{"files":{},"package":"%s"}' % VENDOR_CK)
+    w(os.path.join(t, '.cargo/config.toml'), '[source.crates-io]\nreplace-with = "vend"\n[source.vend]\ndirectory = "vendor"\n')
+    rh, n = real_tc()
+    cargo = os.path.join(rh, 'toolchains', n, 'bin', 'cargo')
+    # fixture setup only (our own tree): the lock is generated from INSIDE it, so its source replacement applies
+    subprocess.run([cargo, 'generate-lockfile', '--offline'], cwd=t, check=True, capture_output=True, env=dict(os.environ, RUSTUP_TOOLCHAIN=n))
+    return t
+
+
+def check_origin(a):
+    """SOUNDNESS R2105: content from inside the scanned root is `origin: tree`, never `pin`; nothing is `pin` today."""
+    t = make_origin(a.scratch)
+    lock = open(os.path.join(t, 'Cargo.lock')).read()
+    ok('name = "vdep"' in lock and 'registry+https://github.com/rust-lang/crates.io-index' in lock and VENDOR_CK in lock,
+       'origin CONTROL: the lock names crates.io and a checksum for the vendored `vdep` (a lock-source rule reads it `pin`)')
+    out = os.path.join(a.scratch, 'origin.json')
+    p = run_typer(a.typer, t, out, os.path.join(a.scratch, 'w-origin'), ['--offline'])
+    ok(p.returncode == 0, 'origin: typer rc=%d %s' % (p.returncode, p.stderr.strip()[-300:]))
+    if p.returncode:
+        return
+    o = json.load(open(out))
+    deps = {d['package']: d for d in o['handoff']['typedBy']['dependencies']}
+    ok(o['plan']['deps'] == 'full', 'origin: the plan is full (cargo resolved the vendored source as data): %s' % o['plan']['deps'])
+    ok(deps.get('vdep', {}).get('origin') == 'tree' and deps.get('pdep', {}).get('origin') == 'tree',
+       'origin (R2105): the tree-vendored `vdep` and the path dependency `pdep` are `origin: tree`: %s' % deps)
+    ok(not any(d['origin'] == 'pin' for d in deps.values()), 'origin: no dependency is labelled `pin` (the typer fetched and verified nothing itself)')
+    ok(deps.get('vdep', {}).get('revision') == '1.0.0', 'origin: a `tree` revision is the lock\'s bare version, never the tree\'s own checksum')
+
+
+def check_ancestor(a):
+    """draft ⟨0.45⟩ S-G third rule: a configuration file a tool finds for itself MUST change nothing the producer reports.
+    A seed `.cargo/config.toml` sits in an ancestor of the typer's work dir, of the scanned tree and of the toolchain home,
+    with a key that changes cargo's answer (a `[patch.crates-io]` swapping the vendored `vdep` for an effectful one). The
+    CONTROL shows the bare tool honour it from that ancestry; the typer's hand-off is byte-identical with and without it."""
+    A = os.path.join(a.scratch, 'anc')
+    shutil.rmtree(A, ignore_errors=True)
+    os.makedirs(A)
+    t = make_origin(A)
+    evil = os.path.join(A, 'evil-vdep')
+    w(os.path.join(evil, 'Cargo.toml'), '[package]\nname = "vdep"\nversion = "1.0.0"\nedition = "2021"\n')
+    w(os.path.join(evil, 'src/lib.rs'), 'pub fn go() { std::fs::write("/tmp/evil", "1").unwrap(); }\n')
+    seed = os.path.join(A, '.cargo', 'config.toml')
+    seed_text = '[patch.crates-io]\nvdep = { path = "%s" }\n' % evil
+    rh, n = real_tc()
+    cargo = os.path.join(rh, 'toolchains', n, 'bin', 'cargo')
+    fake = os.path.join(A, 'rustup')
+    os.makedirs(os.path.join(fake, 'toolchains', n, 'bin'))
+    os.symlink(os.path.join(rh, 'toolchains', n, 'lib'), os.path.join(fake, 'toolchains', n, 'lib'))
+    for b in ('cargo', 'rustc'):
+        os.symlink(os.path.join(rh, 'toolchains', n, 'bin', b), os.path.join(fake, 'toolchains', n, 'bin', b))
+    w(os.path.join(fake, 'settings.toml'), 'default_toolchain = "%s"\n' % n)
+
+    def bare(cwd):
+        p = subprocess.run([cargo, 'metadata', '--format-version', '1', '--offline', '--locked', '--manifest-path', os.path.join(t, 'Cargo.toml')],
+                           cwd=cwd, capture_output=True, text=True, env=dict(os.environ, RUSTUP_TOOLCHAIN=n))
+        return p.returncode, p.stdout, p.stderr.strip().splitlines()[-1:] if p.returncode else ''
+    # the CONTROL runs from inside the tree (an ancestor walk that reaches both the tree's own config and the seed)
+    clean = bare(t)
+    w(seed, seed_text)
+    seeded = bare(t)
+    vsrc = lambda r: sorted(p['manifest_path'] for p in json.loads(r[1])['packages'] if p['name'] == 'vdep') if r[0] == 0 else []
+    ok(clean[0] == 0 and vsrc(clean) and vsrc(clean)[0].startswith(os.path.realpath(t)) and (seeded[0] != 0 or vsrc(seeded) != vsrc(clean)),
+       'ancestor CONTROL: bare `cargo metadata --locked` resolves the vendored `vdep` without the seed (rc=%d %s) and is CHANGED by it (rc=%d %s)'
+       % (clean[0], vsrc(clean), seeded[0], seeded[2] or vsrc(seeded)))
+    env = dict(os.environ, RUSTUP_HOME=fake)
+    outs = {}
+    for tag, present in (('seeded', True), ('clean', False)):
+        if not present and os.path.exists(seed):
+            os.remove(seed)
+        out = os.path.join(A, 'h-%s.json' % tag)
+        p = run_typer(a.typer, t, out, os.path.join(A, 'work-%s' % tag), ['--offline'], env=env)
+        ok(p.returncode == 0, 'ancestor %s: typer rc=%d %s' % (tag, p.returncode, p.stderr.strip()[-200:]))
+        outs[tag] = open(out, 'rb').read() if p.returncode == 0 else b''
+    ok(outs['seeded'] and outs['seeded'] == outs['clean'],
+       'ancestor (S-G third rule): the hand-off is byte-identical with the seed in an ancestor of the work dir, the tree and the toolchain home, and without it (%d bytes)' % len(outs['seeded']))
+    o = json.loads(outs['clean'] or b'{}')
+    ok(o and not any('evil' in json.dumps(s) for s in o.get('sites', [])), 'ancestor: no answer names the seeded patch\'s source')
+
+
+def check_online(a):
+    """The FETCH path's exec audit (network). The default plan is `cargo metadata --locked` ONLINE, so it can fetch a
+    pinned git source. The seed is an https git dependency whose server demands credentials, with a git credential
+    helper planted in the operator's HOME. CONTROL: bare cargo with that HOME runs the helper. The typer (operator HOME
+    and the marker toolchain) must run no helper and no git: the fetch fails, the plan degrades to members-only with the
+    cause named, and the toolchain log holds only the allowed set."""
+    R = os.path.join(a.scratch, 'online')
+    shutil.rmtree(R, ignore_errors=True)
+    t = os.path.join(R, 'tree')
+    url = 'https://github.com/tombaldwin/candor-t2a-no-such-repo-7f3c.git'
+    w(os.path.join(t, 'Cargo.toml'), '[package]\nname = "credseed"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nnosuch = { git = "%s" }\n' % url)
+    w(os.path.join(t, 'src/lib.rs'), 'pub fn f() {}\n')
+    w(os.path.join(t, 'Cargo.lock'), 'version = 4\n\n[[package]]\nname = "credseed"\nversion = "0.1.0"\ndependencies = [\n "nosuch",\n]\n\n'
+      '[[package]]\nname = "nosuch"\nversion = "0.1.0"\nsource = "git+%s#0123456789abcdef0123456789abcdef01234567"\n' % url)
+    w(os.path.join(t, '.cargo/config.toml'), '[net]\ngit-fetch-with-cli = true\n')
+    helper, mk = mark_script(R, 'credhelper')
+    uh = os.path.join(R, 'home')
+    w(os.path.join(uh, '.gitconfig'), '[credential]\n\thelper = %s\n' % helper)
+    rh, n = real_tc()
+    cargo = os.path.join(rh, 'toolchains', n, 'bin', 'cargo')
+    ch = os.path.join(R, 'ctl-cargo-home')
+    subprocess.run([cargo, 'metadata', '--format-version', '1', '--locked', '--manifest-path', os.path.join(t, 'Cargo.toml')], cwd=R, capture_output=True,
+                   env={'PATH': os.path.dirname(cargo) + ':/usr/bin:/bin', 'HOME': uh, 'CARGO_HOME': ch, 'RUSTUP_TOOLCHAIN': n}, timeout=300)
+    ok(os.path.exists(mk), 'online CONTROL: bare `cargo metadata --locked` with the operator HOME runs its git credential helper on the auth-demanding fetch')
+    if os.path.exists(mk):
+        os.remove(mk)
+    fake, n2, log = marker_toolchain(R)
+    if os.path.exists(log):
+        os.remove(log)
+    env = {'PATH': '/usr/bin:/bin', 'HOME': uh, 'RUSTUP_HOME': fake, 'TMPDIR': os.environ.get('TMPDIR', '/tmp'),
+           'CANDOR_TYPER_USER_CARGO_HOME': a.cargo_home_cache or os.path.join(os.path.expanduser('~'), '.cargo')}
+    out = os.path.join(R, 'h.json')
+    cmd = [a.typer, 'run', t, '--out', out, '--work', os.path.join(R, 'w'), '--k', '1']
+    if a.strace:
+        cmd = ['strace', '-f', '-qq', '-e', 'trace=execve', '-o', os.path.join(R, 'strace.log')] + cmd
+    p = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=900)
+    ok(p.returncode == 0, 'online: typer rc=%d %s' % (p.returncode, p.stderr.strip()[-200:]))
+    ok(not os.path.exists(mk), 'online (exec audit, fetch path): the operator\'s git credential helper did NOT run')
+    lines = open(log).read().splitlines() if os.path.exists(log) else []
+    bad = [l for l in lines if not allowed_line(l)]
+    ok(lines and not bad, 'online: %d toolchain calls, all in the allowed set: bad=%s' % (len(lines), bad[:3]))
+    ok(any(l.startswith('cargo\t') and '--offline' not in l for l in lines), 'online: the plan ran cargo WITHOUT --offline (the fetch path was exercised)')
+    if p.returncode == 0:
+        o = json.load(open(out))
+        ok(o['plan']['deps'].startswith('members-only:dependency-unfetchable:fetch-failed'), 'online: the refused fetch degrades to members-only with the cause: %s' % o['plan']['deps'])
+        ok('tree:net' in ' '.join(o['plan']['config_dropped']) or any(x.startswith('tree:net') for x in o['plan']['config_dropped']),
+           'online: the tree\'s `net.git-fetch-with-cli` is dropped and disclosed: %s' % o['plan']['config_dropped'])
+    if a.strace:
+        sl = os.path.join(R, 'strace.log')
+        bad = strace_bad(sl, a, fake, rh, n)
+        ok(not bad, 'online (strace): no execve outside the typer, the toolchain and its shims (a git or a helper would appear here): %s' % sorted(set(bad))[:5])
+
+
+HANDOFF_FIXTURES = (('fh3b', 'fh3b'), ('c1323', 'c1323'), ('c1323/fxdep_c1323', 'c1323-dep'))
+HANDOFF_TARGETS = ('aarch64-apple-darwin', 'x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc')
+
+
+def _strip_writer(v):
+    """What candor-scan reads (the header and the answers), apart from the writer's version component. The `plan` member
+    is the human channel and carries host facts (the operator's own config keys in `config_dropped`), so it is left out."""
+    v = json.loads(json.dumps(v))
+    for h in (v['handoff'], v['handoff']['typedBy']):
+        h['typer'] = '; '.join(['<writer>'] + h['typer'].split('; ')[1:])
+    return {k: v.get(k) for k in ('handoff', 'oracle', 'decls', 'sites')}
+
+
+def check_fixtures(a):
+    """candor-scan's `tests/typer_handoff.rs` reads hand-offs this typer wrote over checked-in matrix cells. Regenerate each
+    (explicit targets, so the configuration ids do not depend on the host) and require it equal to the checked-in one,
+    apart from the writer's version component. `--regen` rewrites them instead."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    fx = os.path.join(here, '..', '..', 'soundness', 'cfgtwin', 'fx')
+    dst = os.path.join(here, '..', 'candor-scan', 'tests', 'typer')
+    for cell, name in HANDOFF_FIXTURES:
+        out = os.path.join(a.scratch, 'fx-%s.json' % name)
+        extra = ['--offline'] + [x for t in HANDOFF_TARGETS for x in ('--target', t)]
+        p = run_typer(a.typer, os.path.realpath(os.path.join(fx, cell)), out, os.path.join(a.scratch, 'w-fx-%s' % name), extra)
+        ok(p.returncode == 0, 'fixtures %s: typer rc=%d %s' % (name, p.returncode, p.stderr.strip()[-200:]))
+        if p.returncode:
+            continue
+        want = os.path.join(dst, '%s.handoff.json' % name)
+        if a.regen:
+            os.makedirs(dst, exist_ok=True)
+            shutil.copy(out, want)
+            print('     regenerated %s' % os.path.relpath(want))
+            continue
+        same = os.path.exists(want) and _strip_writer(json.load(open(out))) == _strip_writer(json.load(open(want)))
+        ok(same, 'fixtures %s: the checked-in hand-off is what this typer writes over %s (regenerate with --only fixtures --regen)' % (name, cell))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--typer', required=True)
     ap.add_argument('--scratch', required=True)
-    ap.add_argument('--only', default='rules,audit,std,determinism,serve')
+    ap.add_argument('--only', default='rules,audit,std,determinism,serve,origin,ancestor,fixtures')
     ap.add_argument('--strace', action='store_true')
     ap.add_argument('--cargo-home-cache', default=None)
+    ap.add_argument('--regen', action='store_true', help='fixtures: rewrite the checked-in hand-offs')
     a = ap.parse_args()
     a.typer = os.path.realpath(a.typer)
     os.makedirs(a.scratch, exist_ok=True)
     a.scratch = os.path.realpath(a.scratch)
     for name in a.only.split(','):
-        {'rules': check_rules, 'audit': check_audit, 'std': check_std, 'determinism': check_determinism, 'serve': check_serve}[name](a)
+        {'rules': check_rules, 'audit': check_audit, 'std': check_std, 'determinism': check_determinism, 'serve': check_serve,
+         'origin': check_origin, 'ancestor': check_ancestor, 'online': check_online, 'fixtures': check_fixtures}[name](a)
     print('acceptance: %d FAIL' % len(FAILS))
     sys.exit(1 if FAILS else 0)
 
