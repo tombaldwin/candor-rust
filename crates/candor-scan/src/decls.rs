@@ -2443,6 +2443,9 @@ pub(crate) const NS_TYPES_MARK: &str = "\u{1}ns-types";
 /// name in module `m` (the `#[cfg]` twin of a re-export: `#[cfg(unix)] mod m { pub fn g() {..} }` / `#[cfg(not(unix))] mod m { pub use ..::p as g; }`)
 /// is an ARM of the re-export table's key `m::g`, as a declared TYPE twin already is (`build_reexport_names`, R1489's rule).
 pub(crate) const NS_FNS_MARK: &str = "\u{1}ns-fns";
+/// SOUNDNESS R2139 — the free fns a module body declares PRIVATE (no `pub` of any kind) and nowhere `pub` in the same module,
+/// `NS_SEP`-joined. A glob import does not bring them into another module (`decls::r2139_glob_calls`).
+pub(crate) const NS_PRIVFNS_MARK: &str = "\u{1}ns-privfns";
 
 /// SOUNDNESS R1697/R1702 — ONE MODULE NAMESPACE PER MODULE, for the question every re-export route answers in its own slice:
 /// "what does the name `x`, written in (or below) module `m`, denote?". Built once per scan from the merged edges and
@@ -2495,6 +2498,8 @@ pub(crate) struct NsIndex {
     pub(crate) types: HashMap<String, std::collections::HashSet<String>>,
     /// SOUNDNESS R1932 — `module::name` of every FREE FN a module body declares (`NS_FNS_MARK`).
     pub(crate) declared_fns: std::collections::HashSet<String>,
+    /// SOUNDNESS R2139 — `module::name` of every free fn a module declares only PRIVATE (`NS_PRIVFNS_MARK`).
+    pub(crate) private_fns: std::collections::HashSet<String>,
     /// Pass B answers of `resolve_memo` (the installed table no longer changes then), by caller and key
     memo: std::sync::Mutex<HashMap<String, Option<Vec<String>>>>,
 }
@@ -2528,6 +2533,11 @@ impl NsIndex {
                 NS_FNS_MARK => {
                     for n in e.name.split(NS_SEP).filter(|n| !n.is_empty()) {
                         ns.declared_fns.insert(qualify(&e.module, n));
+                    }
+                }
+                NS_PRIVFNS_MARK => {
+                    for n in e.name.split(NS_SEP).filter(|n| !n.is_empty()) {
+                        ns.private_fns.insert(qualify(&e.module, n));
                     }
                 }
                 NS_TYPES_MARK => {
@@ -2605,12 +2615,12 @@ impl NsIndex {
 
     /// Is a PRIVATE binding of module `owner` visible to `requester` (the module itself or a descendant)? `None`: the
     /// requester is not known, and only the crate root's private bindings (visible everywhere) are.
-    fn sees(owner: &str, requester: Option<&str>) -> bool {
+    pub(crate) fn sees(owner: &str, requester: Option<&str>) -> bool {
         owner.is_empty()
             || requester.is_some_and(|r| r == owner || r.strip_prefix(owner).is_some_and(|t| t.starts_with("::")))
     }
 
-    fn has_globs(&self, m: &str) -> bool {
+    pub(crate) fn has_globs(&self, m: &str) -> bool {
         self.placed.contains_key(m) || self.ext_globs.contains_key(m) || self.unplaced_local.contains(m)
     }
 
@@ -3191,6 +3201,8 @@ fn collect_private_uses_in(
         let mut opaque = false;
         let mut type_names: Vec<String> = Vec::new();
         let mut fn_names: Vec<String> = Vec::new();
+        let mut priv_fns: std::collections::BTreeSet<String> = Default::default();
+        let mut pub_fns: std::collections::HashSet<String> = Default::default();
         for it in items {
             // A `static`/`const` counts too: `zi::DB.q()` through an arm set is a member call on the arm's declared TYPE, the same
             // per-arm member resolution a type answer needs (Fable's `static_prov`: arm b's type gets `pq` from a provided body).
@@ -3265,8 +3277,13 @@ fn collect_private_uses_in(
                 syn::Item::Macro(_) => {}
                 other => {
                     if let Some(n) = declared_item_name(other, include_tests) {
-                        if matches!(other, syn::Item::Fn(_)) {
+                        if let syn::Item::Fn(f) = other {
                             fn_names.push(n.clone());
+                            if matches!(f.vis, syn::Visibility::Inherited) {
+                                priv_fns.insert(n.clone());
+                            } else {
+                                pub_fns.insert(n.clone());
+                            }
                         }
                         declared.insert(n.clone());
                         names.push(n);
@@ -3282,6 +3299,16 @@ fn collect_private_uses_in(
                 from: Vec::new(),
                 name: fn_names.join(&NS_SEP.to_string()),
                 alias: NS_FNS_MARK.to_string(),
+                cfg_gated: false,
+            });
+        }
+        priv_fns.retain(|n| !pub_fns.contains(n));
+        if !priv_fns.is_empty() {
+            out.push(Reexport {
+                module: modpath.to_string(),
+                from: Vec::new(),
+                name: priv_fns.into_iter().collect::<Vec<_>>().join(&NS_SEP.to_string()),
+                alias: NS_PRIVFNS_MARK.to_string(),
                 cfg_gated: false,
             });
         }
@@ -5397,6 +5424,8 @@ pub(crate) fn fninfo(
         c.unresolved_why.insert(why);
     }
     let mut calls = c.calls;
+    // SOUNDNESS R2139 — a call a body-level glob shadows, added as if written through the glob (`r2139_glob_calls`).
+    calls.extend(r2139_glob_calls(block, sig, modpath, uses, local_macros));
     for call in &mut calls {
         if call.path.contains("crate::") {
             let fixed: Vec<String> = call
@@ -8776,6 +8805,355 @@ pub(crate) fn glob_shadow_hints(block: &syn::Block, modpath: &str) -> Vec<String
     let mut v = V { modpath, scopes: Vec::new(), out: Default::default() };
     v.visit_block(block);
     v.out.into_iter().collect()
+}
+
+/// SOUNDNESS R2139 — the kill switch for `r2139_glob_calls` (it adds call edges only, but an added edge can displace a
+/// refusal downstream, so the change is attributed rather than assumed additive).
+pub(crate) fn r2139_off() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFF.get_or_init(|| candor_report::env::switch("CANDOR_R2139_OFF"))
+}
+
+/// SOUNDNESS R2139 — every call PATH written under a BODY-level glob whose HEAD no binding between the call and the glob
+/// takes: `(glob prefix as written, call path segments, bound outside)`. rustc resolves a name through the innermost scope
+/// that binds it, and a block's glob is an inner scope relative to everything outside that block — the enclosing module's
+/// items, its named and glob `use`s, a `use` or `let` in an enclosing block, the fn's parameters and the prelude
+/// (EXECUTED, `soundness/glob-shadow/fxG`). What beats the glob is a binding in the glob's own block or one nested inside it,
+/// up to the call: an item or a `use` there (any position, items are block-wide), or a `let`/closure/arm/`for` binding
+/// (values only, and only once written). `bound outside` says some scope OUTSIDE the glob's binds the head too (the shape
+/// whose call the engine read through that outer binding). A one-segment call, and the head of a multi-segment one
+/// (`other::og()` under a glob that supplies a module `other`). A local single-arm macro's template and a non-local
+/// macro's comma-separated expression arguments are walked as if written at the invocation (`macro_rules!` item paths
+/// resolve at the call site). Nested items are not walked: they are their own units.
+///
+/// Distinct from R2135's `glob_shadow_hints` (a HEDGE for an unread module, which treats a `let` as no exclusion because a
+/// hedge may widen); this one feeds RESOLUTION, so a later binding in the glob's block must exclude the glob.
+pub(crate) fn glob_shadow_sites(
+    block: &syn::Block,
+    params: &std::collections::HashSet<String>,
+    local_macros: &HashMap<String, String>,
+) -> Vec<(Vec<String>, Vec<String>, bool)> {
+    use syn::visit::Visit;
+    #[derive(Default)]
+    struct Scope {
+        globs: Vec<Vec<String>>,
+        names: std::collections::HashSet<String>,
+        locals: std::collections::HashSet<String>,
+    }
+    struct V<'m> {
+        scopes: Vec<Scope>,
+        params: &'m std::collections::HashSet<String>,
+        macros: &'m HashMap<String, String>,
+        depth: u8,
+        out: std::collections::BTreeSet<(Vec<String>, Vec<String>, bool)>,
+    }
+    fn use_tree(t: &syn::UseTree, prefix: &mut Vec<String>, sc: &mut Scope) {
+        match t {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                use_tree(&p.tree, prefix, sc);
+                prefix.pop();
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|x| use_tree(x, prefix, sc)),
+            syn::UseTree::Glob(_) => {
+                if !prefix.is_empty() {
+                    sc.globs.push(prefix.clone());
+                }
+            }
+            syn::UseTree::Name(n) => {
+                if n.ident != "self" {
+                    sc.names.insert(n.ident.to_string());
+                } else if let Some(l) = prefix.last() {
+                    sc.names.insert(l.clone());
+                }
+            }
+            syn::UseTree::Rename(r) => {
+                sc.names.insert(r.rename.to_string());
+            }
+        }
+    }
+    fn pat_idents(p: &syn::Pat, out: &mut std::collections::HashSet<String>) {
+        struct P<'o>(&'o mut std::collections::HashSet<String>);
+        impl<'ast> Visit<'ast> for P<'_> {
+            fn visit_pat_ident(&mut self, i: &'ast syn::PatIdent) {
+                self.0.insert(i.ident.to_string());
+                syn::visit::visit_pat_ident(self, i);
+            }
+        }
+        P(out).visit_pat(p);
+    }
+    impl V<'_> {
+        fn site(&mut self, segs: Vec<String>) {
+            let head = segs[0].as_str();
+            if matches!(head, "crate" | "self" | "super" | "Self") {
+                return;
+            }
+            let value = segs.len() == 1;
+            let mut globs: Vec<Vec<String>> = Vec::new();
+            let mut outside = false;
+            for sc in self.scopes.iter().rev() {
+                if sc.names.contains(head) || (value && sc.locals.contains(head)) {
+                    outside = true;
+                    break;
+                }
+                globs.extend(sc.globs.iter().cloned());
+            }
+            if globs.is_empty() {
+                return;
+            }
+            let outside = outside || (value && self.params.contains(head));
+            for g in globs {
+                self.out.insert((g, segs.clone(), outside));
+            }
+        }
+        fn with_locals(&mut self, locals: std::collections::HashSet<String>, f: impl FnOnce(&mut Self)) {
+            self.scopes.push(Scope { locals, ..Default::default() });
+            f(self);
+            self.scopes.pop();
+        }
+    }
+    impl<'ast> Visit<'ast> for V<'_> {
+        fn visit_item(&mut self, _: &'ast syn::Item) {}
+        fn visit_block(&mut self, b: &'ast syn::Block) {
+            let mut sc = Scope::default();
+            for st in &b.stmts {
+                let syn::Stmt::Item(it) = st else { continue };
+                if let syn::Item::Use(u) = it {
+                    if u.leading_colon.is_none() {
+                        use_tree(&u.tree, &mut Vec::new(), &mut sc);
+                    }
+                } else if let Some(n) = declared_item_name(it, true) {
+                    sc.names.insert(n);
+                }
+            }
+            self.scopes.push(sc);
+            for st in &b.stmts {
+                match st {
+                    syn::Stmt::Local(l) => {
+                        if let Some(init) = &l.init {
+                            self.visit_expr(&init.expr);
+                            if let Some((_, e)) = &init.diverge {
+                                self.visit_expr(e);
+                            }
+                        }
+                        let mut ids = Default::default();
+                        pat_idents(&l.pat, &mut ids);
+                        if let Some(sc) = self.scopes.last_mut() {
+                            sc.locals.extend(ids);
+                        }
+                    }
+                    other => self.visit_stmt(other),
+                }
+            }
+            self.scopes.pop();
+        }
+        fn visit_expr_closure(&mut self, c: &'ast syn::ExprClosure) {
+            let mut ids = Default::default();
+            for p in &c.inputs {
+                pat_idents(p, &mut ids);
+            }
+            self.with_locals(ids, |v| v.visit_expr(&c.body));
+        }
+        fn visit_arm(&mut self, a: &'ast syn::Arm) {
+            let mut ids = Default::default();
+            pat_idents(&a.pat, &mut ids);
+            self.with_locals(ids, |v| {
+                if let Some((_, g)) = &a.guard {
+                    v.visit_expr(g);
+                }
+                v.visit_expr(&a.body);
+            });
+        }
+        fn visit_expr_for_loop(&mut self, f: &'ast syn::ExprForLoop) {
+            self.visit_expr(&f.expr);
+            let mut ids = Default::default();
+            pat_idents(&f.pat, &mut ids);
+            self.with_locals(ids, |v| v.visit_block(&f.body));
+        }
+        fn visit_expr_let(&mut self, l: &'ast syn::ExprLet) {
+            // `if let` / `while let`: the binding is visible in the branch; kept in the enclosing scope, which can only
+            // EXCLUDE a later glob reading (the status quo), never invent one.
+            self.visit_expr(&l.expr);
+            let mut ids = Default::default();
+            pat_idents(&l.pat, &mut ids);
+            if let Some(sc) = self.scopes.last_mut() {
+                sc.locals.extend(ids);
+            }
+        }
+        fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(p) = &*c.func {
+                if p.qself.is_none() && p.path.leading_colon.is_none() {
+                    self.site(p.path.segments.iter().map(|s| s.ident.to_string()).collect());
+                }
+            }
+            syn::visit::visit_expr_call(self, c);
+        }
+        fn visit_macro(&mut self, m: &'ast syn::Macro) {
+            let local = m.path.get_ident().and_then(|i| self.macros.get(&i.to_string()));
+            if let Some(body) = local {
+                let (arms, blocks) = crate::collector::macro_template_blocks(body);
+                if arms == 1 && self.depth < 4 {
+                    self.depth += 1;
+                    for b in &blocks {
+                        self.visit_block(b);
+                    }
+                    self.depth -= 1;
+                }
+                return;
+            }
+            use syn::parse::Parser;
+            let p = syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated;
+            if let Ok(args) = p.parse2(crate::model::respan_call_site(m.tokens.clone())) {
+                for e in &args {
+                    self.visit_expr(e);
+                }
+            }
+        }
+    }
+    let mut v = V { scopes: Vec::new(), params, macros: local_macros, depth: 0, out: Default::default() };
+    v.visit_block(block);
+    v.out.into_iter().collect()
+}
+
+/// SOUNDNESS R2139 — A BODY-LEVEL GLOB BEATS EVERY BINDING OUTSIDE ITS BLOCK, AND THE CALL WAS READ THROUGH THE OUTER ONE.
+/// `use crate::other::g;` at module level and `fn s() -> bool { use crate::zz::*; g() }`: rustc calls `zz::g` (EXECUTED,
+/// `soundness/glob-shadow/fxG`), while the body's flat `use` map expanded `g` through the module's `use` to `other::g`, so a
+/// pure `other::g` made the unit ABSENT on a COMPLETE scan (`deny Env` exit 0). The same with a classified std name
+/// (`use std::fs::metadata;` read `[Fs]` over `zz::metadata`'s env read), a renamed `use`, a `use` or `let` in an enclosing
+/// block, a module-level glob, a std glob over a local `use` (`{ use std::env::*; var(..) }`), and a module head
+/// (`{ use crate::zz::*; other::og() }` beside the crate's own `mod other`).
+///
+/// RESOLUTION BY UNION: each site (`glob_shadow_sites`) adds the call AS IF WRITTEN through the glob —
+/// `crate::<module>::<path>` for a crate-local glob, `<target>::<path>` for a std/dependency one — beside the call the outer
+/// binding produced, which is left in place. The added call is resolved by the same routes as that written spelling (a
+/// unit, the re-export table, the classifier, a chained report). Nothing is removed: where the glob really supplies the name
+/// the outer binding's charge is an over-charge this change keeps (rustc would not run it), and where it does not, the added
+/// call names nothing. Gates: a crate-local glob only where its module may supply the head (it binds it explicitly, and not
+/// as a fn private to it that the caller cannot see; or it has globs or opaque items of its own), per the installed
+/// namespace index; an external glob only where something OUTSIDE the glob's block binds the head (otherwise VEIN A's
+/// `glob_candidates` already answers it), with `std::fs`/`std::env` taking only a name they export and a prelude name
+/// never sent to std. Kill switch `CANDOR_R2139_OFF`.
+pub(crate) fn r2139_glob_calls(
+    block: &syn::Block,
+    sig: &syn::Signature,
+    modpath: &str,
+    uses: &HashMap<String, String>,
+    local_macros: &HashMap<String, String>,
+) -> Vec<crate::model::Call> {
+    if r2139_off() {
+        return Vec::new();
+    }
+    let mut params = std::collections::HashSet::new();
+    for a in &sig.inputs {
+        if let syn::FnArg::Typed(t) = a {
+            let mut ids = std::collections::HashSet::new();
+            struct P<'o>(&'o mut std::collections::HashSet<String>);
+            impl<'ast> syn::visit::Visit<'ast> for P<'_> {
+                fn visit_pat_ident(&mut self, i: &'ast syn::PatIdent) {
+                    self.0.insert(i.ident.to_string());
+                }
+            }
+            syn::visit::Visit::visit_pat(&mut P(&mut ids), &t.pat);
+            params.extend(ids);
+        }
+    }
+    let sites = glob_shadow_sites(block, &params, local_macros);
+    if sites.is_empty() {
+        return Vec::new();
+    }
+    let guard = crate::lang::ns_cell().read().ok();
+    let ns = guard.as_ref().and_then(|g| g.as_ref());
+    let deps: std::collections::HashSet<&str> =
+        uses.get(crate::lang::DEPS_KEY).map(|d| d.split('\u{1}').collect()).unwrap_or_default();
+    let is_mod = |m: &str| ns.is_none_or(|ns| ns.mods.contains(m) || m.is_empty());
+    let mut out: Vec<crate::model::Call> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (prefix, segs, outside) in sites {
+        let head = segs[0].as_str();
+        let tail = segs.join("::");
+        // the module(s) the glob names, crate-rooted, where it is crate-local
+        let mut local: Vec<String> = Vec::new();
+        let mut external: Option<String> = None;
+        match prefix[0].as_str() {
+            "crate" | "self" | "super" => local.extend(crate::lang::glob_targets(&prefix, modpath).into_iter().filter(|m| is_mod(m))),
+            h => match uses.get(h).filter(|v| !v.starts_with(ITEM_SENTINEL) && !v.contains(ALIAS_ALT_SEP)) {
+                Some(v) if v.starts_with("crate::") || v.starts_with("self::") || v.starts_with("super::") => {
+                    let mut p: Vec<String> = v.split("::").map(str::to_string).collect();
+                    p.extend(prefix[1..].iter().cloned());
+                    local.extend(crate::lang::glob_targets(&p, modpath).into_iter().filter(|m| is_mod(m)));
+                }
+                Some(v) => external = Some(crate::lang::alias_join(v, &prefix[1..].iter().map(String::as_str).collect::<Vec<_>>())),
+                None => {
+                    local.extend(
+                        crate::lang::glob_targets(&prefix, modpath).into_iter().filter(|m| ns.is_some_and(|ns| ns.mods.contains(m))),
+                    );
+                    if local.is_empty() {
+                        external = Some(prefix.join("::"));
+                    }
+                }
+            },
+        }
+        let mut paths: Vec<String> = Vec::new();
+        for m in local {
+            let supplies = ns.is_none_or(|ns| {
+                let q = qualify(&m, head);
+                ns.opaque.contains(&m)
+                    || ns.has_globs(&m)
+                    || ns.names.get(&m).is_some_and(|n| n.contains(head))
+                        && !(ns.private_fns.contains(&q) && !NsIndex::sees(&m, Some(modpath)))
+            });
+            if supplies {
+                paths.push(if m.is_empty() { format!("crate::{tail}") } else { format!("crate::{m}::{tail}") });
+            }
+        }
+        if let Some(t) = external {
+            let root = t.split("::").next().unwrap_or("");
+            let std_root = matches!(root, "std" | "core" | "alloc");
+            let bound = outside
+                || uses.get(head).is_some_and(|v| !v.is_empty())
+                || uses.get(crate::lang::MODDECL_ALL_KEY).is_some_and(|l| l.split('\u{1}').any(|n| n == head))
+                || head == "drop";
+            let exports = match t.as_str() {
+                "std::fs" => crate::lang::STD_FS_NAMES.contains(&head),
+                "std::env" => crate::lang::STD_ENV_NAMES.contains(&head),
+                _ => true,
+            };
+            let prelude = std_root && matches!(head, "drop" | "Some" | "None" | "Ok" | "Err" | "Box" | "String" | "Vec" | "Option" | "Result");
+            if bound && exports && !prelude && (std_root || deps.contains(root)) {
+                paths.push(format!("{t}::{tail}"));
+            }
+        }
+        for p in paths {
+            let e = crate::lang::expand(&p, uses);
+            if !seen.insert(e.clone()) {
+                continue;
+            }
+            if candor_report::env::trace("CANDOR_R2139_INSTR") {
+                eprintln!("R2139GLOB\t{modpath}\t{tail}\t{e}\t{outside}"); // §E1 REACH COUNTER
+            }
+            let leaf = e.rsplit("::").next().unwrap_or(&e).to_string();
+            out.push(crate::model::Call {
+                sp: None,
+                assoc_via: None,
+                cside: None,
+                prov: None,
+                exact_ty: None,
+                recv_form: 0,
+                dot: false,
+                argc: 0,
+                entropy_arg: false,
+                path: e,
+                leaf,
+                str_arg: None,
+                typed: false,
+                method: false,
+                is_macro: false,
+                path_lits_partial: false,
+                path_lit2: None,
+            });
+        }
+    }
+    out
 }
 
 /// SOUNDNESS R2130 / R2131 — `FileDecls::unread_seams`. Two seams through which a file the scan may fail to read reaches a

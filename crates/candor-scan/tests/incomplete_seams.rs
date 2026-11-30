@@ -584,14 +584,17 @@ fn r2135_a_body_glob_of_an_unread_module_shadowing_an_enclosing_item_carries_unk
     let (cd, id, idir) = ul_arms(&work, &cache, "fxS", "src/zz.rs");
     let (c, i) = (rows_of(&cd), rows_of(&id));
     // CONTROL FIRST: complete, `zz`'s `f` is a second local claimant and the bare leaf is disclosed `ambiguous:` — and the hedge
-    // this row adds does not appear (nothing went unread). s8/s9 read through their module-level `use` on the complete arm: a
-    // separate defect, recorded in the lane report, asserted here only so a change to it is seen.
+    // this row adds does not appear (nothing went unread). s8/s9 were read through their module-level `use` on the complete arm
+    // (SOUNDNESS R2139); the glob's callee is now charged beside it (`decls::r2139_glob_calls`), and so is every other cell's.
     for q in R2135_CELLS {
         let r = c.get(*q);
         assert!(!r.is_some_and(|r| r.why.iter().any(|w| w == ZZ)), "complete `{q}`: {r:?}");
         if !matches!(*q, "k::s8_modlevel_use" | "k::s9_classified") {
             assert!(r.is_some_and(|r| r.why.iter().any(|w| w == "ambiguous:same-name local defs")), "complete `{q}`: {r:?}");
         }
+    }
+    for q in ["k::s8_modlevel_use", "k::s9_classified"] {
+        assert!(has(c.get(q), "Env"), "complete `{q}` (R2139): {:?}", c.get(q));
     }
     // THE CELLS: the site hedge with the unread file's reason. `deny Env Unknown` closes (exit 1); `deny Env` stays INCOMPLETE
     // (exit 2, ⟨0.21⟩ fail-closed). A visible effect beside the lost call is kept.
