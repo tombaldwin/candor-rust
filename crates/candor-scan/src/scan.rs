@@ -5090,6 +5090,50 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             direct.entry(f.qual.clone()).or_default().insert("Unknown");
             unknown_why.entry(f.qual.clone()).or_default().insert(why.clone());
         }
+        // §4 HONESTY — SOUNDNESS R2135, A BODY-LEVEL GLOB OF A MODULE THIS SCAN COULD NOT READ SHADOWS WHAT THE CALL RESOLVED TO.
+        // `fn f() {}` beside `fn g() { use crate::zz::*; f() }`: the glob is an INNER scope, so rustc resolves `f` into `zz`
+        // whenever `zz` supplies it — over the module's own `f`, a module-level `use a::f`, a module-level glob and a classified
+        // std name alike. With `zz` read, two local `f`s compete and the bare leaf is hedged `ambiguous:` (or, for a `use`-bound
+        // name, read through the `use`); with `zz` unread the module's `f` is the only claimant, the call RESOLVES, and R2130's
+        // arm — which asks only of a call nothing resolved — never runs: the unit read ABSENT (or with the classified name's
+        // effect in place of the glob's) on 0.44.2. The same shape over R145's unreadable `include!` text has no ⟨0.21⟩
+        // incomplete verdict behind it at all, so there `deny Env` exited 0. EXECUTED (`soundness/unread-leaf/fxS`, `fxS2`).
+        //
+        // SITE-LEVEL: the hedge sits on the unit whose body writes a one-segment call (or a macro, whose tokens may hold one)
+        // under a body glob of a module in `unread_scope` / `opaque_scope`, with no explicit binding of that name between the
+        // call and the glob (`decls::glob_shadow_hints`). The caller's own module is NOT consulted here (its explicit item beats
+        // its own module-level glob — R2130's C1 control), and the prelude/local-type denylist is R145's and R2130's.
+        if !unread_scope.is_empty() || !opaque_scope.is_empty() {
+            let denied = |n: &str| {
+                local_types.contains(n)
+                    || matches!(n, "Some" | "Ok" | "Err" | "drop" | "size_of" | "size_of_val" | "align_of" | "align_of_val")
+            };
+            // a macro's tokens are unparsed here; it counts only where the unit HAS a bare one-segment call the macro may hold
+            let bare_call = f.calls.iter().any(|c| {
+                !c.is_macro && !c.method && !c.typed && !c.path.contains("::") && !c.path.starts_with('<') && !denied(&c.leaf)
+            });
+            for h in &f.unread_hints {
+                let Some((m, name)) = h.strip_prefix('!').and_then(|r| r.split_once('\u{1}')) else { continue };
+                if if name.is_empty() { !bare_call } else { denied(name) } {
+                    continue;
+                }
+                let hit = unread_scope.get(m).is_some_and(|l| !l.is_empty()) || opaque_scope.contains(m);
+                if hit && crate::lang::reach_debug() {
+                    eprintln!("R2135SHADOW\t{}\t{m}\t{name}", f.qual); // §E1 REACH COUNTER
+                }
+                if let Some(labels) = unread_scope.get(m) {
+                    for l in labels {
+                        direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                        unknown_why.entry(f.qual.clone()).or_default().insert(format!("unresolved:{l} was not analyzed"));
+                    }
+                }
+                if opaque_scope.contains(m) {
+                    direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                    unknown_why.entry(f.qual.clone()).or_default()
+                        .insert("macro:items hidden by an include! this scan could not read".to_string());
+                }
+            }
+        }
         // DROP-GLUE (#3): local types this fn CONSTRUCTS that have a local `impl Drop`. The `Drop::drop`
         // body runs at scope exit — an implicit edge the call graph misses, so a guard that flushes/closes
         // on drop read silent-pure. Collected per-call below (a `T::*` associated-fn call where `T` has a

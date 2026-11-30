@@ -44,6 +44,9 @@ thread_local! {
 /// that feeds it changes; the embedded scanner version + include-tests flag make a binary upgrade or a
 /// scope change invalidate every entry automatically. A mismatch on read = full re-derivation.
 pub(crate) fn cache_schema(include_tests: bool) -> String {
+    // rev247 (rustagent-r2135): SOUNDNESS R2135 — `FnInfo::unread_hints` gains `!<module>\u{1}<name>` (a one-segment call or a
+    // macro under a BODY-level glob, `decls::glob_shadow_hints`). A rev246 entry lacks them, which is the silence they close.
+    // Mandatory.
     // rev246 (rustagent-unread-leaf): SOUNDNESS R2130/R2131 — `FnInfo` gains `unread_hints` (a body's own globs and its
     // root-anchored one-segment calls) and `FileDecls` gains `unread_seams` (in-tree `include!`s, macro-declared `mod`s). A
     // rev245 entry deserializes both EMPTY, which is the silence they close. Mandatory.
@@ -835,7 +838,7 @@ pub(crate) fn cache_schema(include_tests: bool) -> String {
     // stop. Discard those wholesale rather than trust the default.
     // rev7: FnInfo gained `ret_bound_type` (⟨typeSurface.returns⟩). A rev6 entry deserializes it as
     // None, which would silently publish an EMPTY type surface off a warm cache.
-    format!("scan-{}/rev246/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
+    format!("scan-{}/rev247/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
 }
 
 /// A stable 64-bit FNV-1a content hash, hex — no extra dependency, deterministic across runs and hosts

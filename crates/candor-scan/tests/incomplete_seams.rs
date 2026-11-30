@@ -19,6 +19,10 @@
 //!   dispatch union over a module tree with an unread file. `app/` is the chained consumer of all five producers. Ground
 //!   truth: `R2130_PROBE=executed cargo run --bin run` in each prints `true` for every probe, `false` unset (the `pure:`
 //!   line is the pure twins, `false`/`0` on both).
+//! - `soundness/unread-leaf/fxS`, `fxS2`, `appS` (R2135): a one-segment call under a BODY-level glob of a module the scan
+//!   could not read (`fxS`: `zz.rs` unparseable; `fxS2`: an `include!` of `OUT_DIR` text) where the enclosing module binds the
+//!   same name. Ground truth: `R2135_PROBE=executed cargo run --bin run` in each prints `true` for every cell (the glob's body
+//!   ran), `false` unset; the `pure:` line is `false` on both.
 //!
 //! `CANDOR_SEAMS_BIN` runs these against another candor-scan binary (how the pre-fix failures were recorded).
 
@@ -552,4 +556,100 @@ fn r2131_r2132_a_module_declared_inside_cfg_if_is_in_the_tree_for_the_dispatch_a
     let us = rows_of(&serde_json::json!({ "functions": m.doc["inc-stray"]["functions"].as_array().unwrap().iter()
         .filter(|f| f["interfaceUnion"].as_bool() == Some(true)).cloned().collect::<Vec<_>>() }));
     assert!(!has(us.get("Sink::put_r2121"), "Unknown"), "{:?}", us.get("Sink::put_r2121"));
+}
+
+// ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// R2135 — a BODY-level glob of a module the scan could not read shadows the item the call resolved to (soundness/unread-leaf
+// fxS, fxS2, appS)
+// ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+/// Every cell writes a one-segment call under a body glob of `zz`; rustc runs `zz`'s body (EXECUTED: `R2135_PROBE=executed
+/// cargo run --bin run` in `fxS` prints `true` for each, `false` unset). The enclosing module binds the same name: its own `fn`
+/// (s1–s7, s10–s12, s14), a module-level named `use` (s8), a module-level `use` of a classified std fn (s9), a module-level glob
+/// of a read module (s13).
+const R2135_CELLS: &[&str] = &[
+    "s1_root_crate", "s2_root_self", "k::s3_child_super", "s4_nested_call", "s5_inner_block", "s6_closure", "S::s7_method",
+    "k::s8_modlevel_use", "k::s9_classified", "s10_macro_call", "s11_macro_minted", "s12_transitive", "k::s13_outer_glob",
+    "s14_mixed",
+];
+/// No shadowing is possible: no body glob, a same-block item or a same-block explicit `use` beats the glob, or the glob is of a
+/// read module that supplies nothing.
+const R2135_PURE: &[&str] = &["c_plain", "c_block_item", "c_read_glob", "k::ck_local", "k::ck_use", "k::ck_outer_glob", "k::ck_block_use"];
+const R145: &str = "macro:items hidden by an include! this scan could not read";
+
+#[test]
+fn r2135_a_body_glob_of_an_unread_module_shadowing_an_enclosing_item_carries_unknown() {
+    let work = tmp("uls");
+    let cache = work.join("cache");
+    let (cd, id, idir) = ul_arms(&work, &cache, "fxS", "src/zz.rs");
+    let (c, i) = (rows_of(&cd), rows_of(&id));
+    // CONTROL FIRST: complete, `zz`'s `f` is a second local claimant and the bare leaf is disclosed `ambiguous:` — and the hedge
+    // this row adds does not appear (nothing went unread). s8/s9 read through their module-level `use` on the complete arm: a
+    // separate defect, recorded in the lane report, asserted here only so a change to it is seen.
+    for q in R2135_CELLS {
+        let r = c.get(*q);
+        assert!(!r.is_some_and(|r| r.why.iter().any(|w| w == ZZ)), "complete `{q}`: {r:?}");
+        if !matches!(*q, "k::s8_modlevel_use" | "k::s9_classified") {
+            assert!(r.is_some_and(|r| r.why.iter().any(|w| w == "ambiguous:same-name local defs")), "complete `{q}`: {r:?}");
+        }
+    }
+    // THE CELLS: the site hedge with the unread file's reason. `deny Env Unknown` closes (exit 1); `deny Env` stays INCOMPLETE
+    // (exit 2, ⟨0.21⟩ fail-closed). A visible effect beside the lost call is kept.
+    for q in R2135_CELLS {
+        let r = i.get(*q);
+        assert!(has(r, "Unknown") && r.is_some_and(|r| r.why.iter().any(|w| w == ZZ)), "inc `{q}` must carry `{ZZ}`: {r:?}");
+        assert_eq!(gate_dir(&idir, &cache, &format!("deny Env Unknown {q}"), &work), 1, "{q}");
+        assert_eq!(gate_dir(&idir, &cache, &format!("deny Env {q}"), &work), 2, "{q}: deny Env stays incomplete");
+    }
+    for q in ["k::s9_classified", "s14_mixed"] {
+        assert!(has(i.get(q), "Fs"), "`{q}` keeps its visible effect: {:?}", i.get(q));
+    }
+    for q in R2135_PURE {
+        assert!(!has(i.get(*q), "Unknown"), "inc `{q}` must stay unhedged: {:?}", i.get(*q));
+    }
+}
+
+#[test]
+fn r2135_the_r145_copy_a_body_glob_of_unreadable_include_text_carries_unknown() {
+    let work = tmp("uls2");
+    let cache = work.join("cache");
+    let d = work.join("fxS2");
+    copy_tree(&ul("fxS2"), &d);
+    let v = produce(&d, &work.join("fxS2.json"), &cache);
+    // The premise: the producer's report is COMPLETE (an `include!` of OUT_DIR is not a file the walk failed to parse), so no
+    // ⟨0.21⟩ verdict stands behind the unit — on 0.44.2 these read ABSENT and `deny Env Unknown` exited 0.
+    assert!(v.get("unanalyzed").is_none(), "premise: complete report");
+    let r = rows_of(&v);
+    for q in ["s15_include_glob", "s16_include_unresolved", "kid::s17_include_super"] {
+        let row = r.get(q);
+        assert!(has(row, "Unknown") && row.is_some_and(|x| x.why.iter().any(|w| w == R145)), "`{q}`: {row:?}");
+        assert_eq!(gate_dir(&d, &cache, &format!("deny Env Unknown {q}"), &work), 1, "{q}");
+    }
+    for q in ["c2_plain", "kid::c2_kid_plain"] {
+        assert!(!has(r.get(q), "Unknown"), "`{q}` must stay unhedged: {:?}", r.get(q));
+    }
+}
+
+#[test]
+fn r2135_the_chained_consumer_closes_deny_env_unknown_and_keeps_its_ledger() {
+    let work = tmp("ulsapp");
+    let cache = work.join("cache");
+    let (_, _, _) = ul_arms(&work, &cache, "fxS", "src/zz.rs");
+    let s2 = work.join("fxS2");
+    copy_tree(&ul("fxS2"), &s2);
+    produce(&s2, &work.join("fxS2.json"), &cache);
+    let app = work.join("appS");
+    copy_tree(&ul("appS"), &app);
+    let p = |n: &str| work.join(n).to_string_lossy().into_owned();
+    let di = format!("{},{}", p("fxS-inc.json"), p("fxS2.json"));
+    let r = consume(&app, &cache, &di);
+    for u in ["a_s1", "a_s3", "a_s9", "a_s12", "a_s14"] {
+        let row = r.get(u);
+        assert!(has(row, "Unknown") && row.is_some_and(|r| !r.invisible.is_empty()), "`{u}`: Unknown beside κ: {row:?}");
+        assert_eq!(gate(&app, &cache, &di, &format!("deny Env Unknown {u}"), &work), 1, "{u}");
+    }
+    assert!(has(r.get("a_s15"), "Unknown"), "{:?}", r.get("a_s15"));
+    assert_eq!(gate(&app, &cache, &di, "deny Env Unknown a_s15", &work), 1);
+    assert!(!has(r.get("a_pure_s"), "Unknown"), "{:?}", r.get("a_pure_s"));
+    assert_eq!(gate(&app, &cache, &di, "deny Env Unknown a_pure_s", &work), 0);
 }

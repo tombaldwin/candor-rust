@@ -8673,6 +8673,108 @@ pub(crate) fn unread_hints(block: &syn::Block, modpath: &str) -> Vec<String> {
     }
     let mut v = V { modpath, out: Default::default() };
     v.visit_block(block);
+    v.out.extend(glob_shadow_hints(block, modpath));
+    v.out.into_iter().collect()
+}
+
+/// SOUNDNESS R2135 — `!<module>\u{1}<name>`: a ONE-SEGMENT call `name(..)` written under a BODY-level glob of `<module>`, with
+/// no explicit binding of `name` (an item, or a named or renamed `use`) in any block from the call's own out to the glob's.
+/// A block's glob is an INNER scope relative to everything the enclosing module binds, so rustc resolves `name` INTO the
+/// glob whenever the glob supplies it — over the module's own `fn name`, a module-level `use a::name`, a module-level glob,
+/// and the prelude alike (EXECUTED, `soundness/unread-leaf/fxS`: fourteen spellings, every one ran the glob's body). Only a
+/// binding in the glob's block, or a block nested inside it, beats the glob. `!<module>\u{1}` (empty name) marks a macro
+/// invocation under the glob: its tokens are not parsed here, and a call in them is under the same glob.
+///
+/// The scopes are lexical and nothing is resolved: every glob of every enclosing block is listed (an inner glob of a READ
+/// module that does not supply `name` leaves the outer one live; one that does is listed anyway, which can only widen), and a
+/// `let`/closure binding of `name` is not an exclusion (it shadows only after it, so leaving it in can only widen).
+pub(crate) fn glob_shadow_hints(block: &syn::Block, modpath: &str) -> Vec<String> {
+    use syn::visit::Visit;
+    struct Scope {
+        globs: Vec<String>,
+        names: std::collections::HashSet<String>,
+    }
+    struct V<'m> {
+        modpath: &'m str,
+        scopes: Vec<Scope>,
+        out: std::collections::BTreeSet<String>,
+    }
+    fn use_tree(t: &syn::UseTree, prefix: &mut Vec<String>, modpath: &str, sc: &mut Scope) {
+        match t {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                use_tree(&p.tree, prefix, modpath, sc);
+                prefix.pop();
+            }
+            syn::UseTree::Group(g) => {
+                for x in &g.items {
+                    use_tree(x, prefix, modpath, sc);
+                }
+            }
+            syn::UseTree::Glob(_) => sc.globs.extend(crate::lang::glob_targets(prefix, modpath)),
+            syn::UseTree::Name(n) => {
+                sc.names.insert(n.ident.to_string());
+            }
+            syn::UseTree::Rename(r) => {
+                sc.names.insert(r.rename.to_string());
+            }
+        }
+    }
+    impl V<'_> {
+        fn under_globs(&mut self, name: Option<&str>) {
+            let V { scopes, out, .. } = self;
+            for sc in scopes.iter().rev() {
+                if name.is_some_and(|n| sc.names.contains(n)) {
+                    break;
+                }
+                for g in &sc.globs {
+                    out.insert(format!("!{g}\u{1}{}", name.unwrap_or("")));
+                }
+            }
+        }
+    }
+    impl<'ast> Visit<'ast> for V<'_> {
+        fn visit_block(&mut self, b: &'ast syn::Block) {
+            let mut sc = Scope { globs: Vec::new(), names: Default::default() };
+            for st in &b.stmts {
+                let syn::Stmt::Item(it) = st else { continue };
+                let id = match it {
+                    syn::Item::Use(u) => {
+                        if u.leading_colon.is_none() {
+                            use_tree(&u.tree, &mut Vec::new(), self.modpath, &mut sc);
+                        }
+                        None
+                    }
+                    syn::Item::Fn(x) => Some(&x.sig.ident),
+                    syn::Item::Const(x) => Some(&x.ident),
+                    syn::Item::Static(x) => Some(&x.ident),
+                    syn::Item::Struct(x) => Some(&x.ident),
+                    _ => None,
+                };
+                if let Some(id) = id {
+                    sc.names.insert(id.to_string());
+                }
+            }
+            self.scopes.push(sc);
+            syn::visit::visit_block(self, b);
+            self.scopes.pop();
+        }
+        fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(p) = &*c.func {
+                if p.qself.is_none() && p.path.leading_colon.is_none() && p.path.segments.len() == 1 {
+                    let name = p.path.segments[0].ident.to_string();
+                    self.under_globs(Some(&name));
+                }
+            }
+            syn::visit::visit_expr_call(self, c);
+        }
+        fn visit_macro(&mut self, m: &'ast syn::Macro) {
+            self.under_globs(None);
+            syn::visit::visit_macro(self, m);
+        }
+    }
+    let mut v = V { modpath, scopes: Vec::new(), out: Default::default() };
+    v.visit_block(block);
     v.out.into_iter().collect()
 }
 

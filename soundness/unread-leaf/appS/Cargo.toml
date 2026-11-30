@@ -1,0 +1,9 @@
+[package]
+name = "sapp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+slib = { path = "../fxS" }
+s2lib = { path = "../fxS2" }
+
+[workspace]
