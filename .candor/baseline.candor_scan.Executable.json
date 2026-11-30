@@ -18790,6 +18790,105 @@
       ]
     },
     {
+      "fn": "typer::load",
+      "loc": "crates/candor-scan/src/typer.rs:106:1: 106:71",
+      "inferred": [
+        "Fs"
+      ],
+      "direct": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Fs"
+      ],
+      "overdeclared": [],
+      "hash": "2f6c929d6e147544f5f4a5a408bc43cd",
+      "fs": [
+        "read"
+      ],
+      "invisible": [
+        "serde_json"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
+      "fn": "typer::prefix_of",
+      "loc": "crates/candor-scan/src/typer.rs:357:1: 357:66",
+      "inferred": [
+        "Fs"
+      ],
+      "direct": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Fs"
+      ],
+      "overdeclared": [],
+      "hash": "2f6c929d6e1475442110c1e954b565ca",
+      "fs": [
+        "read"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
+      "fn": "typer::union",
+      "loc": "crates/candor-scan/src/typer.rs:384:1: 390:11",
+      "inferred": [
+        "Env",
+        "Fs"
+      ],
+      "direct": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Env",
+        "Fs"
+      ],
+      "overdeclared": [],
+      "hash": "2f6c929d6e1475440d09545721ed3922",
+      "fs": [
+        "read"
+      ],
+      "calls": [
+        "typer::prefix_of"
+      ],
+      "invisible": [
+        "candor_classify"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
+      "fn": "typer::unread_files",
+      "loc": "crates/candor-scan/src/typer.rs:378:1: 378:84",
+      "inferred": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Fs"
+      ],
+      "overdeclared": [],
+      "hash": "2f6c929d6e147544d691780e35bc5a62",
+      "fs": [
+        "read"
+      ],
+      "calls": [
+        "typer::prefix_of"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
       "fn": "typesurf::SurfaceIdx::load",
       "loc": "crates/candor-scan/src/typesurf.rs:987:5: 987:109",
       "inferred": [],
