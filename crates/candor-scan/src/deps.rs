@@ -363,6 +363,15 @@ impl DepIndex {
     pub(crate) fn manifest_withheld(&self, pkg: &str) -> bool {
         self.surface.distrusted.contains(pkg) && self.crates.contains(pkg) && !self.judged_nothing_pkgs.contains(pkg)
     }
+
+    /// SOUNDNESS R2125(b) — a package one of whose chained reports JUDGED NOTHING (⟨0.24⟩), for the questions that ask
+    /// whether its members are READABLE: a trait of it in scope (`typesurf::in_scope_traits`'s unread arm) and a receiver of
+    /// it. ⟨0.24⟩ reads such a report "exactly as if unchained". NOT coverage — the κ ledger's `covered` predicate stays the
+    /// one consumer that turns a report's silence into a purity claim (`coverage_has_exactly_one_anchor_and_exactly_one_
+    /// consumer`); this only decides which disclosures still apply.
+    pub(crate) fn judged_nothing(&self, pkg: &str) -> bool {
+        self.judged_nothing_pkgs.contains(pkg)
+    }
 }
 
 /// ⟨0.21⟩ Does this dep report DECLARE ITSELF INCOMPLETE — does its `unanalyzed` manifest name source the

@@ -187,7 +187,6 @@ impl Fxm {
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 #[test]
-#[ignore = "xfail on 0.44.1 and main 4d5a9ea9 (recorded with CANDOR_SEAMS_BIN); un-ignored by the fix commit"]
 fn r2125_a_distrusted_copy_beside_a_trusted_copy_keeps_the_closed_deref_and_adds_its_miss() {
     let m = fxm();
     let probe = "u_deref";
@@ -226,7 +225,6 @@ fn r2125_a_distrusted_copy_beside_a_trusted_copy_keeps_the_closed_deref_and_adds
 }
 
 #[test]
-#[ignore = "xfail on 0.44.1 and main 4d5a9ea9 (recorded with CANDOR_SEAMS_BIN); un-ignored by the fix commit"]
 fn r2125b_a_trait_in_scope_from_a_judged_nothing_package_is_unread_as_if_unchained() {
     let work = tmp("fxj");
     let cache = work.join("cache");
@@ -273,7 +271,6 @@ fn r2125b_a_trait_in_scope_from_a_judged_nothing_package_is_unread_as_if_unchain
 const ZZ_WHY: &str = "unresolved:module crate::zz was not analyzed";
 
 #[test]
-#[ignore = "xfail on 0.44.1 and main 4d5a9ea9 (recorded with CANDOR_SEAMS_BIN); un-ignored by the fix commit"]
 fn r2122_a_producer_call_into_an_unread_module_carries_unknown_with_a_true_reason() {
     let m = fxm();
     let c = rows_of(&m.doc["complete"]);
@@ -299,7 +296,6 @@ fn r2122_a_producer_call_into_an_unread_module_carries_unknown_with_a_true_reaso
 }
 
 #[test]
-#[ignore = "xfail on 0.44.1 and main 4d5a9ea9 (recorded with CANDOR_SEAMS_BIN); un-ignored by the fix commit"]
 fn r2122_nested_module_spellings_hedge_and_a_read_child_of_an_unread_parent_does_not() {
     let work = tmp("fxn");
     let cache = work.join("cache");
@@ -332,7 +328,6 @@ fn r2122_nested_module_spellings_hedge_and_a_read_child_of_an_unread_parent_does
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 #[test]
-#[ignore = "xfail on 0.44.1 and main 4d5a9ea9 (recorded with CANDOR_SEAMS_BIN); un-ignored by the fix commit"]
 fn r2124_the_cfg_alias_arm_reads_its_walk() {
     // fxM: unclassified arm, `c::Raw`'s impl in the unread file.
     let m = fxm();

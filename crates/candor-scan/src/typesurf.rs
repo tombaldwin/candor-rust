@@ -966,7 +966,13 @@ pub(crate) struct SurfaceIdx {
     /// Packages one of whose copies is stale, judged nothing, incomplete or malformed: a walk through
     /// them is a MISS whatever a trusted copy says beside it.
     pub(crate) distrusted: HashSet<String>,
-    copies: HashMap<String, Vec<CopyTypes>>,
+    /// Each copy's table, and whether that COPY is trusted (an incomplete or malformed copy is loaded but distrusted).
+    copies: HashMap<String, Vec<(CopyTypes, bool)>>,
+    /// SOUNDNESS R2125 — packages with a distrusted copy BESIDE a trusted one. Their `types` come from the trusted copies
+    /// alone (SPEC.md §2 ⟨0.40⟩ copy rule: a distrusted copy "never outranks or erases what a trusted copy resolves"), and
+    /// a walk that READS one of their closed keys sets `Walk::copy_miss` (the distrusted copy "contributes a MISS — it
+    /// ADDS `Unknown`").
+    pub(crate) copy_miss_pkgs: HashSet<String>,
     /// Packages whose merged manifest is TRUSTED and readable — the only ones whose silence about a type's
     /// `Deref` can be read at all. A package with no such manifest (judged nothing, incomplete, stale, an
     /// older producer) is the coverage machinery's: its calls carry the κ ledger's `invisible`, exactly
@@ -1082,10 +1088,11 @@ impl SurfaceIdx {
                 None
             }
         };
-        if malformed || incomplete {
+        let distrusted = malformed || incomplete;
+        if distrusted {
             self.distrusted.insert(pkg.clone());
         }
-        self.copies.entry(pkg).or_default().push(copy);
+        self.copies.entry(pkg).or_default().push((copy, !distrusted));
     }
 
     /// Merge the per-copy `types` tables (SPEC §2 ⟨0.40⟩ "two copies union; a distrusted copy is a
@@ -1093,22 +1100,49 @@ impl SurfaceIdx {
     /// copy and absent in another, FULL in one and KIND-ONLY in the other, a different kind, malformed
     /// anywhere — is read as ABSENT. Taking `supers` from whichever copy closes the type would rebuild the
     /// short closure the manifest rule exists to forbid.
+    ///
+    /// SOUNDNESS R2125 — A DISTRUSTED COPY BESIDE A TRUSTED ONE CONTRIBUTES A MISS, NOT AN ERASURE. `distrusted` is per
+    /// PACKAGE, and this merge used to read it as "every key of the package is kind-only" (and a malformed copy, whose table
+    /// is unreadable, as "every key is absent"), whatever the trusted copy beside it said. A declarations-only copy of a
+    /// package chained beside its complete copy therefore took `w.leak()` through a CLOSED top-level `impl Deref for WrapD`
+    /// from `Env` to `[]` + `invisible` (`deny Env` 1 -> 0 over an executed `env::var`, both load orders, on 0.44.1 and main;
+    /// soundness/incomplete-seams fxM `u_deref`), and a stale, incomplete or malformed copy beside it did the same or swapped
+    /// the `Env` for a lone `Unknown`. SPEC §2 ⟨0.40⟩'s copy rule says the opposite in its own words: a distrusted copy
+    /// "contributes a MISS — it ADDS `Unknown` — and never outranks or erases what a trusted copy resolves".
+    ///
+    /// So the merge reads the TRUSTED copies only, exactly as two trusted copies always merged (identical keys kept, any
+    /// disagreement absent), whenever the package has one; a distrusted copy contributes no table, and the package is
+    /// recorded in `copy_miss_pkgs` so a walk that reads its closure adds the copy's miss (`Walk::copy_miss`). A package with
+    /// NO trusted copy reads exactly as before: the distrusted copies' identical keys, kind-only. `CANDOR_R2125_OFF=1`
+    /// restores the package-wide reading (the change can move a `kind`, so it is not purely additive).
     pub(crate) fn finish(&mut self) {
+        let r2125_off = candor_report::env::switch("CANDOR_R2125_OFF");
         for (pkg, copies) in std::mem::take(&mut self.copies) {
-            if copies.iter().any(Option::is_none) {
+            let trusted: Vec<&CopyTypes> = copies.iter().filter(|(_, t)| *t).map(|(c, _)| c).collect();
+            let pool: Vec<&CopyTypes> = if trusted.is_empty() || r2125_off {
+                copies.iter().map(|(c, _)| c).collect()
+            } else {
+                trusted.clone()
+            };
+            if pool.iter().any(|c| c.is_none()) {
                 continue; // a copy with no readable manifest: every key of the package is absent
             }
-            if !self.distrusted.contains(&pkg) {
+            // The keys are CLOSED (`supers` kept) only when they come from trusted copies.
+            let closed = if r2125_off { !self.distrusted.contains(&pkg) } else { !trusted.is_empty() };
+            if closed {
                 self.manifest_pkgs.insert(pkg.clone());
+                if self.distrusted.contains(&pkg) {
+                    self.copy_miss_pkgs.insert(pkg.clone());
+                }
             }
-            let tables: Vec<&HashMap<_, _>> = copies.iter().flatten().collect();
+            let tables: Vec<&HashMap<_, _>> = pool.iter().filter_map(|c| c.as_ref()).collect();
             let Some(first) = tables.first() else { continue };
             for (k, e) in first.iter() {
                 let Some(e) = e else { continue };
                 if !tables.iter().all(|t| t.get(k) == Some(&Some(e.clone()))) {
                     continue;
                 }
-                let supers = if self.distrusted.contains(&pkg) { None } else { e.1.clone() };
+                let supers = if closed { e.1.clone() } else { None };
                 // `deref` belongs to a CLOSED key; on a kind-only one there is nothing it can assert.
                 let deref = supers.as_ref().and(e.2.clone());
                 self.types.insert(k.clone(), TypeInfo { kind: e.0, supers, deref });
@@ -1157,6 +1191,12 @@ impl SurfaceIdx {
     pub(crate) fn pkg_distrusted(&self, key: &str) -> bool {
         key.split_once('#').is_some_and(|(p, _)| self.distrusted.contains(p))
     }
+
+    /// SOUNDNESS R2125 — is `key` a node of a package whose closed manifest came from its trusted copies while a
+    /// distrusted copy sits beside them (see `copy_miss_pkgs`)?
+    pub(crate) fn copy_miss(&self, key: &str) -> bool {
+        key.split_once('#').is_some_and(|(p, _)| self.copy_miss_pkgs.contains(p))
+    }
 }
 
 /// What a walk found for one `(start, member)`.
@@ -1169,6 +1209,11 @@ pub(crate) struct Walk {
     /// ⟨0.40⟩ Rust: the `Deref` chain could not be followed to its end — the receiver, or a type the chain
     /// reached, has no key or a KIND-ONLY one (so whether it has a `Deref`, and to what, is unknown).
     pub(crate) deref_open: bool,
+    /// SOUNDNESS R2125 — the walk READ a closed key (its `supers`, or its `Deref` or the absence of one) of a package that
+    /// also has a DISTRUSTED copy (`SurfaceIdx::copy_miss_pkgs`). What it reached through that key is kept; the distrusted
+    /// copy (another version in the build, or one whose unread file may hold an `impl`) can say nothing about the same
+    /// node, so the caller ADDS `Unknown` beside it — SPEC §2 ⟨0.40⟩ copy rule, "contributes a MISS — it ADDS `Unknown`".
+    pub(crate) copy_miss: bool,
 }
 
 /// THE WALK (SPEC §2 ⟨0.40⟩ "the walk reads absence as 'may be inherited'"). `present(key, own_only)`
@@ -1207,7 +1252,10 @@ pub(crate) fn walk(
             }
         }
         match idx.types.get(&t) {
-            Some(TypeInfo { supers: Some(s), .. }) => stack.extend(s.iter().cloned()),
+            Some(TypeInfo { supers: Some(s), .. }) => {
+                w.copy_miss |= idx.copy_miss(&t);
+                stack.extend(s.iter().cloned())
+            }
             _ => w.structural = true,
         }
     }
@@ -1328,14 +1376,22 @@ pub(crate) fn join_through_exact<'a>(
             }
         });
         w.structural |= step.structural;
+        w.copy_miss |= step.copy_miss;
         w.hits.extend(step.hits);
         if !w.hits.is_empty() || !chain.insert(t.clone()) || chain.len() > 16 {
             break;
         }
         first = false;
         match idx.surface.types.get(&t) {
-            Some(TypeInfo { supers: Some(_), deref: None, .. }) => break,
-            Some(TypeInfo { supers: Some(_), deref: Some(d), .. }) => t = d.clone(),
+            // A closed key's `Deref` (or its absence) read from a package with a distrusted copy beside: R2125's miss.
+            Some(TypeInfo { supers: Some(_), deref: None, .. }) => {
+                w.copy_miss |= idx.surface.copy_miss(&t);
+                break;
+            }
+            Some(TypeInfo { supers: Some(_), deref: Some(d), .. }) => {
+                w.copy_miss |= idx.surface.copy_miss(&t);
+                t = d.clone()
+            }
             _ => {
                 // The chain ends OPEN on a node whose members are unknown: no key, a kind-only key, or a key
                 // in a package whose manifest this consumer does not trust. For a CHAINED package that is a
@@ -1497,7 +1553,16 @@ pub(crate) fn in_scope_traits(
             }
             let leaf = u.rsplit("::").next().unwrap_or("");
             let shaped = leaf == "*" || leaf.chars().next().is_some_and(char::is_uppercase);
-            if !idx.crates.contains(&head) {
+            // SOUNDNESS R2125(b) — …and a package whose every chained report JUDGED NOTHING (⟨0.24⟩ `analyzed.count: 0`)
+            // is read "exactly as if unchained", so its traits are as unreadable as an unchained package's. `cover()`
+            // registers it in `crates` all the same, which sent it down the chained arm below and out as `false`: `use
+            // jnb::Ext; t.ext_r2125()` over a dependency receiver read ABSENT — no `Unknown`, no `invisible` — where the
+            // same tree with `jnb` unchained read `Unknown` (executed: the impl in `jnb` reads `Env`; soundness/
+            // incomplete-seams fxJ). Beside a complete copy the trait's rows join as before and this adds the copy
+            // rule's miss. `CANDOR_R2125_OFF=1` restores the chained reading.
+            if !idx.crates.contains(&head)
+                || (idx.judged_nothing(&head) && !candor_report::env::switch("CANDOR_R2125_OFF"))
+            {
                 return shaped;
             }
             // SOUNDNESS R2121 — …and a package whose report this scan HAS but which declares itself incomplete (or is
@@ -1574,6 +1639,43 @@ mod unit {
         j.load(&full, Some("d"), true, false);
         j.finish();
         assert_eq!(j.types["d#PM"].supers.as_deref(), Some(&["d#PA".to_string()][..]));
+    }
+
+    /// SOUNDNESS R2125 — a distrusted copy beside a trusted one is a MISS (`copy_miss`), never an erasure of the trusted
+    /// copy's closed keys; with no trusted copy the package reads kind-only exactly as before.
+    #[test]
+    fn r2125_a_distrusted_copy_beside_a_trusted_one_is_a_miss_not_an_erasure() {
+        let full = serde_json::json!({"package": "d", "resolves": ["types"], "typeSurface": {"types": {
+            "d#W": {"kind": "value", "supers": [], "deref": "d#I"}, "d#I": {"kind": "value", "supers": []}}}});
+        let short = serde_json::json!({"package": "d", "resolves": ["types"], "typeSurface": {"types": {
+            "d#W": {"kind": "value", "supers": []}}}});
+        let bad = serde_json::json!({"package": "d", "resolves": ["types"], "typeSurface": {"types": "x"}});
+        // (copy, trusted-by-version-and-judgment, incomplete): an incomplete copy, a malformed one, a stale/judged-nothing one
+        let others: [(&serde_json::Value, bool, bool); 3] = [(&short, true, true), (&bad, true, false), (&full, false, false)];
+        for (other, trusted, incomplete) in others {
+            for first in [true, false] {
+                let mut i = SurfaceIdx::default();
+                if first {
+                    i.load(&full, Some("d"), true, false);
+                    i.load(other, Some("d"), trusted, incomplete);
+                } else {
+                    i.load(other, Some("d"), trusted, incomplete);
+                    i.load(&full, Some("d"), true, false);
+                }
+                i.finish();
+                assert_eq!(i.types["d#W"].deref.as_deref(), Some("d#I"), "the trusted copy's closed Deref stands");
+                assert!(i.copy_miss("d#W") && i.manifest_pkgs.contains("d"), "…and the distrusted copy is a MISS beside it");
+            }
+        }
+        let mut a = SurfaceIdx::default();
+        a.load(&short, Some("d"), true, true);
+        a.finish();
+        assert!(a.types["d#W"].supers.is_none() && !a.copy_miss("d#W"), "an incomplete copy ALONE stays kind-only");
+        let mut t = SurfaceIdx::default();
+        t.load(&full, Some("d"), true, false);
+        t.load(&full, Some("d"), true, false);
+        t.finish();
+        assert!(!t.copy_miss("d#W"), "two trusted copies are no miss");
     }
 
     #[test]

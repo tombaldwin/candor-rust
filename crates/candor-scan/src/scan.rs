@@ -1296,6 +1296,30 @@ fn r2121_tail_unconfirmed(deps_idx: &DepIndex, cr_real: &str, rel: &str) -> bool
         && tail_is_siblings_under(deps_idx, cr_real, rel, false)
 }
 
+/// SOUNDNESS R2125 — the copy rule's MISS, added wherever a walk READ a closed key of a package that has a distrusted copy
+/// beside its trusted one (`Walk::copy_miss`): what the trusted closure reached is kept, and `Unknown` is ADDED for what the
+/// distrusted copy (a stale or judged-nothing report, an incomplete one whose unread file may hold an `impl`, a malformed
+/// manifest — another version of the package in the build) cannot vouch for. SPEC §2 ⟨0.40⟩: "contributes a MISS — it ADDS
+/// `Unknown` — and never outranks or erases what a trusted copy resolves". One place, called by every walk site.
+fn r2125_copy_miss_hedge(
+    w: &crate::typesurf::Walk,
+    qual: &str,
+    start: &str,
+    member: &str,
+    direct: &mut HashMap<String, BTreeSet<&'static str>>,
+    unknown_why: &mut HashMap<String, BTreeSet<String>>,
+) {
+    if !w.copy_miss {
+        return;
+    }
+    let leaf = start.rsplit(['#', ':']).next().unwrap_or(start);
+    if crate::lang::reach_debug() {
+        eprintln!("R2125COPYMISS\t{qual}\t{start}::{member}"); // §E1 REACH COUNTER
+    }
+    direct.entry(qual.to_string()).or_default().insert("Unknown");
+    unknown_why.entry(qual.to_string()).or_default().insert(format!("dispatch:{leaf}.{member}"));
+}
+
 fn tail_is_siblings_under(deps_idx: &DepIndex, cr_real: &str, rel: &str, require_trust: bool) -> bool {
     let Some((owner, leaf)) = rel.rsplit_once("::") else { return false };
     let ts = &deps_idx.surface;
@@ -5577,15 +5601,58 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         eprintln!("R1807ALIASARM\t{}\t{alt}\tkey={}", f.qual, key.as_deref().unwrap_or("-")); // §E1 REACH COUNTER
                     }
                     let mut rows: Vec<&crate::deps::DepFn> = Vec::new();
-                    if let Some(de) = key.as_ref().and_then(|k| deps_idx.by_key.get(k)) {
+                    // SOUNDNESS R2124 — THE ARM READS ITS WALK, AS THE SINGLE-ARM PATH DOES. This join took
+                    // `join_through_exact(..).0` and DISCARDED the `Walk`, and walked only where the key MISSED, so (a) a
+                    // structural miss here (an unkeyed start — a renamed re-export arm — a kind-only node, a `Deref` chain
+                    // that ends open) never disclosed on ANY manifest, and (b) on a DISTRUSTED manifest (an incomplete, stale
+                    // or malformed copy) a same-leaf sibling's tail HIT stopped the walk R2121 made the single-arm path run
+                    // beside it. `#[cfg(not(windows))] use mlib::c::Raw as T; #[cfg(windows)] use mlib::a::Raw as T;` then
+                    // `r.get_r2121()`, `c::Raw`'s impl in a file the producer could not parse: `[Fs]` + `invisible`, no
+                    // `Unknown`, `deny Env Unknown` exit 0 over an executed `env::var`, while the single-arm spelling read
+                    // `[Fs, Unknown]` (soundness/incomplete-seams fxM `u_alias`; the classified twin fxC `u_alias_c` read
+                    // `[Db, Fs]` with NO `invisible` either). Now the arm walks beside an unconfirmed tail exactly as the
+                    // single-arm path does (`r2121_tail_unconfirmed`), and every disclosure that path draws from the walk —
+                    // the open `Deref` chain, a guessed start, an in-scope trait, the copy rule's miss (R2125) — is drawn
+                    // here too. Disclosure-adding only: every row joined before is joined still. `CANDOR_R2124_OFF=1`.
+                    let r2124_off = candor_report::env::switch("CANDOR_R2124_OFF");
+                    let tail_walk = !r2124_off && rel.contains("::") && r2121_tail_unconfirmed(deps_idx, acr_real, rel);
+                    let key_row = key.as_ref().and_then(|k| deps_idx.by_key.get(k));
+                    if let Some(de) = key_row {
                         rows.push(de);
-                    } else if c.method && c.typed {
+                    }
+                    if (key_row.is_none() || tail_walk) && c.method && c.typed {
                         if let Some((tpath, member)) = rel.rsplit_once("::") {
-                            let start = deps_idx.surface.type_key(acr_real, tpath)
-                                .unwrap_or_else(|| format!("{acr_real}#{tpath}"));
+                            let ts = &deps_idx.surface;
+                            let start = ts.type_key(acr_real, tpath).unwrap_or_else(|| format!("{acr_real}#{tpath}"));
                             // a refused (sibling) tail: the walk still runs, asking its start node exactly (see the typed join)
-                            let no_tail = (arm_classified && key.is_none()).then(|| format!("{start}::{member}"));
-                            rows = crate::typesurf::join_through_exact(deps_idx, &start, member, false, no_tail.as_deref()).0;
+                            let no_tail = ((arm_classified && key.is_none()) || tail_walk).then(|| format!("{start}::{member}"));
+                            let (wrows, w) = crate::typesurf::join_through_exact(deps_idx, &start, member, false, no_tail.as_deref());
+                            rows.extend(wrows);
+                            if !r2124_off {
+                                r2125_copy_miss_hedge(&w, &f.qual, &start, member, &mut direct, &mut unknown_why);
+                                let start_guessed = !candor_report::env::switch("CANDOR_R1818_OFF")
+                                    && !ts.types.contains_key(&format!("{acr_real}#{tpath}"))
+                                    && ts.types.contains_key(&start);
+                                let in_scope = if w.hits.is_empty() && w.deref_open {
+                                    Some("<deref chain open>".to_string())
+                                } else if w.hits.is_empty() && start_guessed {
+                                    Some("<start identity guessed>".to_string())
+                                } else if w.hits.is_empty() {
+                                    let fu = f.loc.split(':').next().and_then(|r| file_uses.get(r)).copied().unwrap_or(&[]);
+                                    crate::typesurf::in_scope_publishes(deps_idx, fu, &dep_renames, &local_trait_quals, member)
+                                } else {
+                                    None
+                                };
+                                if crate::lang::reach_debug() && in_scope.is_some() {
+                                    eprintln!("R2124ARMWALK\t{}\t{alt}\t{}", f.qual, in_scope.as_deref().unwrap_or("-")); // §E1
+                                }
+                                let r1816_off = candor_report::env::switch("CANDOR_R1816_OFF");
+                                if in_scope.is_some() && (!arm_classified || ((w.structural || start_guessed) && !r1816_off)) {
+                                    let leaf = tpath.rsplit("::").next().unwrap_or(tpath);
+                                    direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                                    unknown_why.entry(f.qual.clone()).or_default().insert(format!("dispatch:{leaf}.{member}"));
+                                }
+                            }
                         }
                     }
                     if !rows.is_empty() && candor_report::env::trace("CANDOR_V053_INSTR") {
@@ -6015,7 +6082,8 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         let vkey = format!("{cr_real}#{base}");
                         let held: Vec<String> = ts.holds_of(&vkey).map(|t| t.iter().cloned().collect()).unwrap_or_default();
                         for t in &held {
-                            let (rows, _) = crate::typesurf::join_through(deps_idx, t, method, false);
+                            let (rows, w) = crate::typesurf::join_through(deps_idx, t, method, false);
+                            r2125_copy_miss_hedge(&w, &f.qual, t, method, &mut direct, &mut unknown_why);
                             for de in rows {
                                 apply_dep_fn(de, &f.qual, DepSink {
                                     direct: &mut direct, hosts: &mut hosts, cmds: &mut cmds,
@@ -6068,6 +6136,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                             for t in &cur {
                                 let (rows, w) = crate::typesurf::join_through(deps_idx, t, method, forced);
                                 all_hit &= !w.hits.is_empty();
+                                r2125_copy_miss_hedge(&w, &f.qual, t, method, &mut direct, &mut unknown_why);
                                 for de in rows {
                                     apply_dep_fn(de, &f.qual, DepSink {
                                         direct: &mut direct, hosts: &mut hosts, cmds: &mut cmds,
@@ -6283,6 +6352,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                                         eprintln!("R843HOLDS\t{}\t{cr_real}::{rest}\t{t}\thits={}\tstructural={}",
                                             f.qual, w.hits.len(), w.structural);
                                     }
+                                    r2125_copy_miss_hedge(&w, &f.qual, t, method, &mut direct, &mut unknown_why);
                                     for de in rows {
                                         apply_dep_fn(de, &f.qual, DepSink {
                                             direct: &mut direct, hosts: &mut hosts, cmds: &mut cmds,
@@ -7321,6 +7391,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                                         eprintln!("R843OWNDEREF\t{}\t{cur}->{k}::{}\thits={}\topen={}",
                                             f.qual, c.leaf, w.hits.len(), w.deref_open);
                                     }
+                                    r2125_copy_miss_hedge(&w, &f.qual, k, &c.leaf, &mut direct, &mut unknown_why);
                                     for de in rows {
                                         apply_dep_fn(de, &f.qual, DepSink {
                                             direct: &mut direct, hosts: &mut hosts, cmds: &mut cmds,
@@ -8085,6 +8156,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         let start = ts.type_key(cr_real, tpath).unwrap_or_else(|| format!("{cr_real}#{tpath}"));
                         let no_tail = (r1807_refused || r2121_walk).then(|| format!("{start}::{member}"));
                         let (rows, w) = crate::typesurf::join_through_exact(deps_idx, &start, member, false, no_tail.as_deref());
+                        r2125_copy_miss_hedge(&w, &f.qual, &start, member, &mut direct, &mut unknown_why);
                         // `deref_open` is set when the walk ENDED on a node the manifest cannot read — the start itself when
                         // it is unkeyed (a renamed re-export) or kind-only (an expansion the producer cannot see), or a
                         // `Deref` target that is. Either way the members of that node are unknown: a structural miss on
@@ -8309,7 +8381,17 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                             }
                         }
                     }
-                    if dep_recv && !st.unread.is_empty() {
+                    // SOUNDNESS R2125(b) — a trait of a JUDGED-NOTHING package is unread "as if unchained" (⟨0.24⟩), and so is
+                    // a receiver of one: a receiver whose own package judged nothing is not a chained dependency receiver for
+                    // that package's traits (unchained, `dep_recv` would be false), so those entries do not hedge it — κ's
+                    // `invisible` is its one channel, unchanged (the R608 / ⟨0.24⟩ alone reading).
+                    let recv_jn = deps_idx.judged_nothing(cr_real);
+                    let st_unread_dep: Vec<&String> = st.unread.iter().filter(|u| {
+                        let head = u.split("::").next().unwrap_or("");
+                        let head = dep_renames.get(head).map_or(head, String::as_str).replace('-', "_");
+                        !(recv_jn && deps_idx.judged_nothing(&head))
+                    }).collect();
+                    if dep_recv && !st_unread_dep.is_empty() {
                         if r1202_probe {
                             eprintln!("R1202\t{}\t{}\tunread\t{}\t-\tdep", f.qual, c.path, st.unread.join(","));
                         }
@@ -9958,6 +10040,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 if let Some((tq, m)) = mem.rsplit_once("::") {
                     let start = deps_idx.surface.type_key(owner, tq).unwrap_or_else(|| format!("{owner}#{tq}"));
                     let (rows, w) = crate::typesurf::join_through(deps_idx, &start, m, true);
+                    r2125_copy_miss_hedge(&w, &f.qual, &start, m, &mut direct, &mut unknown_why);
                     if r843_probe && !w.hits.is_empty() {
                         eprintln!("R843DYN\t{}\t{start}::{m}\thits={}", f.qual, w.hits.len());
                     }
@@ -10132,6 +10215,100 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     eprintln!("R1537CSIB\t{}\t{sib}", f.qual); // §E1 REACH COUNTER
                 }
                 calls.entry(f.qual.clone()).or_default().insert(sib.clone());
+            }
+        }
+    }
+    // SOUNDNESS R2122 — A CALL INTO A MODULE WHOSE FILE THIS SCAN COULD NOT READ IS NOT A PURITY CLAIM. A file that failed to
+    // parse (or to re-read, or whose walk aborted) contributes no unit, so a qualified call into it — `zz::free_r2121()`,
+    // `zz::Loud.put_r2121()` — resolved to nothing and read PURE in this report's own rows: `via_zz_free_r2121`,
+    // `via_zz_method_r2121` and `Holder::hold_r2121` were ABSENT from `functions[]` over an executed `env::var` (soundness/
+    // incomplete-seams fxM, `inc-zz` arm, 0.44.1 and main), and a chained consumer inherited the silence through the ordinary
+    // entry join (`deny Env Unknown u_via_free` 0). The report's `unanalyzed` discloses the FILE; nothing tied the CALL to it.
+    //
+    // Two site hedges, each on the unit whose call lost the body, each with a true reason; nothing module- or crate-wide:
+    //   (a) a path call whose written owner, anchored to the calling file's module, sits IN an unread module (an unread file's
+    //       `module_path`, or the `#[path]`-redirected module name whose arm that file is — `pm` for `other_file.rs`):
+    //       `unresolved:module crate::<m> was not analyzed`. The owner's module is its LONGEST known module prefix, read or
+    //       not, so `deep::inner::f` with only `deep/mod.rs` unread names a unit this scan has and is not hedged.
+    //   (b) a dispatch over a LOCAL abstraction (`FnInfo::dispatch`: `&dyn Sink`, `T: Sink`) when an unread file is IN THE
+    //       MODULE TREE (an out-of-line `mod` some read file declares, or the root): an implementor may sit in that file, so
+    //       the visible implementors are not the union — `dispatch:<Trait>.<member>`.
+    // A stray unparseable file that no `mod` declares is not compiled: (b) ignores it, and no path names it, so it costs no
+    // row (the P2 control). Residual, stated: a call that names the unread module only through a GLOB import; the crate ROOT
+    // unread for (a) — the surviving files' `crate::x()` calls reach here expanded to the bare leaf `x`, indistinguishable
+    // from a prelude call, so only a hedge on every unresolved bare call would cover it; a module declared only inside an
+    // unexpanded macro (`cfg_if!` among them) for (b); and an `include!`d file.
+    // Disclosure-adding only. `CANDOR_R2122_OFF=1`.
+    if !unanalyzed_units.is_empty() && !candor_report::env::switch("CANDOR_R2122_OFF") {
+        // module paths whose source this scan never read (typer-unread files are analysed and are not here)
+        let mut unread: BTreeSet<String> = unanalyzed_units.iter().map(|u| module_path(Path::new(&u.path))).collect();
+        for (own, arms) in &redirect_arms {
+            if arms.iter().any(|a| unread.contains(a.strip_prefix("crate::").unwrap_or(a))) {
+                unread.insert(own.strip_prefix("crate::").unwrap_or(own).to_string());
+            }
+        }
+        let root_unread = unread.contains("");
+        let declared: HashSet<&str> = merged.i1_foreign_macros.iter().filter_map(|e| e.strip_prefix('%')).collect();
+        let in_tree = root_unread || unread.iter().any(|m| declared.contains(m.as_str()));
+        // the module a written path's OWNER sits in: its LONGEST module prefix this scan knows of — read (`file_mods`) or
+        // not. Only an unread one is a hedge: `deep::inner::f` where `deep/mod.rs` is unread but `deep/inner.rs` was read
+        // names a unit this scan has.
+        let under = |q: &str| -> Option<&String> {
+            let segs: Vec<&str> = q.split("::").collect();
+            for n in (1..segs.len()).rev() {
+                let pre = segs[..n].join("::");
+                if let Some(m) = unread.get(&pre) {
+                    return Some(m);
+                }
+                if file_mods.contains(&pre) {
+                    return None;
+                }
+            }
+            None
+        };
+        for f in &fns {
+            let fmod = module_path(Path::new(f.loc.split(':').next().unwrap_or("")));
+            let mut hit: Option<String> = None;
+            // a synthetic marker path (`<lazy>`, `<untyped>`, …) is an encoding, not a written owner
+            for c in f.calls.iter().filter(|c| !c.is_macro && c.path.contains("::") && !c.path.contains('<')) {
+                let p = c.path.as_str();
+                let mut cands: Vec<String> = Vec::new();
+                if let Some(r) = p.strip_prefix("crate::") {
+                    cands.push(r.to_string());
+                } else if let Some(r) = p.strip_prefix("self::") {
+                    cands.push(if fmod.is_empty() { r.to_string() } else { format!("{fmod}::{r}") });
+                } else if let Some(r) = p.strip_prefix("super::") {
+                    let parent = fmod.rsplit_once("::").map_or("", |(a, _)| a);
+                    cands.push(if parent.is_empty() { r.to_string() } else { format!("{parent}::{r}") });
+                } else {
+                    cands.push(p.to_string());
+                    if !fmod.is_empty() {
+                        cands.push(format!("{fmod}::{p}"));
+                    }
+                }
+                if let Some(m) = cands.iter().find_map(|q| under(q)) {
+                    if crate::lang::reach_debug() {
+                        eprintln!("R2122PATH\t{}\t{p}\t{m}", f.qual); // §E1 — the written path that named it
+                    }
+                    hit = Some(m.clone());
+                    break;
+                }
+            }
+            if let Some(m) = hit {
+                if crate::lang::reach_debug() {
+                    eprintln!("R2122UNREAD\tcall\t{}\t{m}", f.qual); // §E1 REACH COUNTER
+                }
+                direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                unknown_why.entry(f.qual.clone()).or_default().insert(format!("unresolved:module crate::{m} was not analyzed"));
+            }
+            if in_tree {
+                for (tr, meth) in &f.dispatch {
+                    if crate::lang::reach_debug() {
+                        eprintln!("R2122UNREAD\tdispatch\t{}\t{tr}.{meth}", f.qual); // §E1 REACH COUNTER
+                    }
+                    direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                    unknown_why.entry(f.qual.clone()).or_default().insert(format!("dispatch:{tr}.{meth}"));
+                }
             }
         }
     }
