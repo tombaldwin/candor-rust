@@ -353,6 +353,18 @@ pub(crate) struct DepIndex {
     pub(crate) r1743_read: std::collections::BTreeSet<String>,
 }
 
+impl DepIndex {
+    /// SOUNDNESS R2121 — a CHAINED package whose ⟨0.40⟩ manifest the load DISTRUSTED (a stale, incomplete or malformed copy),
+    /// less a report that judged nothing (⟨0.24⟩ reads it as if unchained). Its keys are kind-only, so a walk or a sibling
+    /// test over it cannot read the producer's silence as a purity claim; what the consumer would hedge over a trusted
+    /// kind-only node it must hedge here too. NOT coverage: coverage is still withheld exactly as before (the κ ledger's
+    /// `covered`); this only says which ADDITIONAL hedges that withholding must not replace. The one predicate the walk end
+    /// (`typesurf::join_through_exact`) and the sibling-tail walk (`scan::r2121_tail_unconfirmed`) share.
+    pub(crate) fn manifest_withheld(&self, pkg: &str) -> bool {
+        self.surface.distrusted.contains(pkg) && self.crates.contains(pkg) && !self.judged_nothing_pkgs.contains(pkg)
+    }
+}
+
 /// ⟨0.21⟩ Does this dep report DECLARE ITSELF INCOMPLETE — does its `unanalyzed` manifest name source the
 /// producing scan could not analyze? See [`DepIndex::incomplete_pkgs`] for why it costs coverage.
 ///

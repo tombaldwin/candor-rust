@@ -1279,9 +1279,27 @@ fn r1807_classified_key(deps_idx: &DepIndex, cr_real: &str, rel: &str) -> Option
 /// re-export spelling never qualifies), and every effectful unit of that leaf whose owner has the same leaf is owned by a
 /// DIFFERENT published type (`a::Raw::tally_zz` beside a written `c::Raw::tally_zz`). Asked only after the full qual missed.
 fn tail_is_siblings(deps_idx: &DepIndex, cr_real: &str, rel: &str) -> bool {
+    tail_is_siblings_under(deps_idx, cr_real, rel, true)
+}
+
+/// SOUNDNESS R2121 — the same question asked of a producer whose manifest the load DISTRUSTED (incomplete, stale or malformed;
+/// not judged-nothing): its `types` keys are kind-only but still declaring paths read from source the producer did read, so
+/// "every row under the tail is another published type's" can still be read off it. What it cannot license is R1835's
+/// REFUSAL, which reads the full qual's miss as the producer's purity claim — an incomplete report's miss is not one. So the
+/// tail stays joined (what it names is true) and the caller ALSO walks from the written type with the tail withheld, as
+/// R1835 does, so the walk's structural miss can disclose. Before, the tail HIT skipped that walk: `object::build::elf::
+/// AttributesSection::new()` beside `read::elf::AttributesSection` read `Unknown` chained on the complete report and `[]` +
+/// `invisible` on the same report with one unparseable file (seeded chained census; fixture soundness/r2121/fx5, executed).
+fn r2121_tail_unconfirmed(deps_idx: &DepIndex, cr_real: &str, rel: &str) -> bool {
+    deps_idx.manifest_withheld(cr_real)
+        && !deps_idx.by_key.contains_key(&format!("{cr_real}#{rel}"))
+        && tail_is_siblings_under(deps_idx, cr_real, rel, false)
+}
+
+fn tail_is_siblings_under(deps_idx: &DepIndex, cr_real: &str, rel: &str, require_trust: bool) -> bool {
     let Some((owner, leaf)) = rel.rsplit_once("::") else { return false };
     let ts = &deps_idx.surface;
-    if owner.contains("::") && !ts.distrusted.contains(cr_real) && ts.types.contains_key(&format!("{cr_real}#{owner}")) {
+    if owner.contains("::") && (!require_trust || !ts.distrusted.contains(cr_real)) && ts.types.contains_key(&format!("{cr_real}#{owner}")) {
         let owner_leaf = owner.rsplit("::").next().unwrap_or(owner);
         let mut sibs = deps_idx.members.get(leaf).into_iter().flatten()
             .filter(|(k, o)| k == cr_real && (o == owner_leaf || o.ends_with(&format!("::{owner_leaf}"))))
@@ -7557,6 +7575,12 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 let rel = jpath.strip_prefix(&format!("{cr}::")).unwrap_or(jpath);
                 let r1835_off = candor_report::env::switch("CANDOR_R1835_OFF");
                 let mut r1835_refused = false;
+                // SOUNDNESS R2121 — a tail the sibling rule would refuse on a TRUSTED manifest, on a distrusted one: joined, and
+                // the walk below runs beside it (see `r2121_tail_unconfirmed`).
+                let r2121_walk = r1807_formed_key.is_none() && rel.contains("::") && r2121_tail_unconfirmed(deps_idx, cr_real, rel);
+                if r2121_walk && (candor_report::env::trace("CANDOR_R1807_INSTR") || r843_probe) {
+                    eprintln!("R2121TAIL	{}	{cr_real}#{rel}", f.qual); // §E1 REACH COUNTER
+                }
                 let key = if r1807_union {
                     match r1807_formed_key {
                         Some(k) => k.clone(),
@@ -8053,13 +8077,13 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     !r1816_off || deps_idx.surface.type_key(cr_real, tp).is_some()
                 });
                 let r1814_path_walk = !r1814_off && classified.is_none() && path_owner.is_some();
-                if hit.is_none() && ((c.method && c.typed) || r1807_path_walk || r1814_path_walk) && dep_default_path.is_none()
+                if (hit.is_none() || r2121_walk) && ((c.method && c.typed) || r1807_path_walk || r1814_path_walk) && dep_default_path.is_none()
                     && (!r1807_union || key.is_some() || r1807_refused)
                 {
                     if let Some((tpath, member)) = rel.rsplit_once("::") {
                         let ts = &deps_idx.surface;
                         let start = ts.type_key(cr_real, tpath).unwrap_or_else(|| format!("{cr_real}#{tpath}"));
-                        let no_tail = r1807_refused.then(|| format!("{start}::{member}"));
+                        let no_tail = (r1807_refused || r2121_walk).then(|| format!("{start}::{member}"));
                         let (rows, w) = crate::typesurf::join_through_exact(deps_idx, &start, member, false, no_tail.as_deref());
                         // `deref_open` is set when the walk ENDED on a node the manifest cannot read — the start itself when
                         // it is unkeyed (a renamed re-export) or kind-only (an expansion the producer cannot see), or a

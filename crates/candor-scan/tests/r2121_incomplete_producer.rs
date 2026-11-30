@@ -15,6 +15,7 @@
 //!   body. The incomplete report still publishes `Sink::put_r2121`'s `interfaceUnion` row — pure, from `Quiet` alone — and
 //!   that HIT short-circuited the consumer's dispatch hedge: `[]` + `invisible` where the complete arm charged `Env`.
 //! - `fx4`: a trait in scope whose declaration is in the unread file (see its test).
+//! - `fx5`: a same-leaf sibling type's tail row hit on an incomplete producer skipped the walk (see its test).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -216,4 +217,25 @@ fn r2121_a_trait_in_scope_from_an_incomplete_producer_is_unread() {
     assert_eq!(gate(&app, &cache, &arm("b"), "deny Env Unknown u_ext", &work), 1);
     assert_eq!(gate(&app, &cache, &arm("bbad"), "deny Env Unknown u_ext", &work), 1);
     let _ = std::fs::remove_dir_all(&work);
+}
+
+/// `fx5`: two published types share a leaf (`a::Raw`, `c::Raw`), and the written type's impl lives in the file the producer
+/// could not read. On the complete report the call joins `c::Raw`'s rows. On the incomplete one the full qual misses and the
+/// 2-segment tail `Raw::new_r2121` HITS `a::Raw`'s row, which skipped the walk from `c::Raw`: `[Fs]` alone over an executed
+/// `env::var`, `deny Env Unknown` 1 -> 0 on the path AND the method spelling. The tail stays joined (it is a real row of the
+/// producer) and the walk now runs beside it with the tail withheld, so its structural miss adds `Unknown`. (`u_sib_other`, a
+/// call to `a::Raw` itself, reads `Env` on the complete report only through that same tail union; it is not asserted.)
+#[test]
+fn r2121_a_sibling_tail_hit_on_an_incomplete_producer_does_not_skip_the_walk() {
+    let a = arms("fx5", |bad| std::fs::write(bad.join("src/zz.rs"), "fn broken( {\n").unwrap());
+    let (complete, _) = consume(&a.app, &a.cache, &a.complete);
+    let (inc, _) = consume(&a.app, &a.cache, &a.incomplete);
+    for p in ["u_sib_path", "u_sib_method"] {
+        assert!(complete.get(p).is_some_and(|r| r.0.contains(&"Env".to_string())), "control: `{p}` {complete:?}");
+        assert!(inc.get(p).is_some_and(|r| r.0.contains(&"Unknown".to_string())), "`{p}` must hedge on the incomplete arm: {inc:?}");
+        for deps in [&a.complete, &a.incomplete] {
+            assert_eq!(gate(&a.app, &a.cache, deps, &format!("deny Env Unknown {p}"), &a.work), 1, "{p} deps {deps}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&a.work);
 }
