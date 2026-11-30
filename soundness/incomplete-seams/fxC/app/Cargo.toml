@@ -1,0 +1,8 @@
+[package]
+name = "capp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+sqlx_core = { path = "../lib" }
+
+[workspace]

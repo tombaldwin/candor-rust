@@ -1,0 +1,8 @@
+[package]
+name = "rapp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+rlib = { path = "../lib" }
+
+[workspace]

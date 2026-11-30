@@ -1,0 +1,1 @@
+fn main() { println!("alias={} single={} path={} direct={} via={}", capp::u_alias_c(&sqlx_core::c::Raw), capp::u_single_c(&sqlx_core::c::Raw), capp::u_single_path_c(&sqlx_core::c::Raw), capp::u_direct_c(), capp::u_via_c()); }
