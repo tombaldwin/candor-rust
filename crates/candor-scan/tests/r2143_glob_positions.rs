@@ -164,6 +164,7 @@ const CELLS: &[(&str, &str)] = &[
     ("pq::k::q9_direct_vec_pop", "`A` may resolve through the body-level glob `use crate::pq::zz::ErD::*`"),
     ("pq::k::q10_reexport_holder_vec", "`AH` may resolve through the body-level glob `use crate::pq::pm::ErH::*`"),
     ("pq::k::r1_local_macro_name_collides_with_dep", "the macro `foo!` expands here with a template this scan did not read"),
+    ("pq::k::q17_matches_guard_value", "`A` may resolve through the body-level glob `use crate::pq::pm::ErP::*`"),
     ("pq::r2::r2_dep_macro_named_like_std", "the macro `println!` expands here with a template this scan did not read"),
     ("k::e8a_local_macro", "`g8` may resolve through the body-level glob `use crate::zz::*`"),
 ];
@@ -176,6 +177,8 @@ const CONTROLS: &[&str] = &[
     "k::c19_reexported_enum", "k::c31_glob_lacks_names", "k::c32_std_macros_local_capture", "k::c33_enum_glob_values",
     "k::c34_dep_macro_enum_glob", "pq::k::c6_reexport_nothing_loud", "pq::k::c6b_vec_pop_no_glob", "pq::k::c7b_option_no_glob",
     "pq::k::c8b_take_no_glob", "pq::k::c10b_holder_vec_no_glob", "pq::k::c7_dep_macro_no_glob", "pq::r2::c8_dep_std_named_no_glob",
+    // a std `matches!` PATTERN under that glob builds no value
+    "pq::k::c16_matches_pattern_only",
 ];
 
 fn produce(work: &Path, cache: &Path, off: bool) -> (PathBuf, Rows, String, String) {

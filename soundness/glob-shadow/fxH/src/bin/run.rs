@@ -71,5 +71,7 @@ fn pq_more() {
     eprintln!("-- c10b_holder_vec_no_glob"); println!("c10b={}", c10b_holder_vec_no_glob(vec![gshh::pq::loud::Holder { l: mk() }]));
     eprintln!("-- q11_noglob_enum_payload"); println!("q11={}", q11_noglob_enum_payload(vec![mk()]));
     eprintln!("-- q12_noglob_struct_payload"); println!("q12={}", q12_noglob_struct_payload(vec![mk()]));
+    eprintln!("-- c16_matches_pattern_only"); println!("c16={}", c16_matches_pattern_only(&gshh::pq::pm::ErP::B));
+    eprintln!("-- q17_matches_guard_value"); println!("q17={}", q17_matches_guard_value(&gshh::pq::pm::ErP::B, vec![mk()]));
     eprintln!("-- end2");
 }

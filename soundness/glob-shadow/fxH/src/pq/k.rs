@@ -60,3 +60,11 @@ pub fn q13_param_under_unplaced_glob(v: Vec<u8>) -> bool { use crate::pq::pm::m2
 pub fn q14_match_binding_under_unplaced_glob(o: Option<Vec<u8>>) -> bool { use crate::pq::pm::m20::*; match o { Some(x) => x.len() > 0, None => false } }
 // C15 — the same param with a `let` rebinding (a `let` local is in the walk's scope)
 pub fn c15_let_local_under_unplaced_glob(v: Vec<u8>) -> bool { use crate::pq::pm::m20::*; let w = v; w.len() > 0 }
+
+// round 2 — `matches!` under an enum glob whose payload owns a Drop: its PATTERN builds no value (C16), but a variant VALUE in
+// its guard does (Q17: `A(..)` constructs an `ErP` that drops its Loud at the guard's end)
+pub fn c16_matches_pattern_only(e: &crate::pq::pm::ErP) -> bool { use crate::pq::pm::ErP::*; matches!(e, A(_)) }
+pub fn q17_matches_guard_value(e: &crate::pq::pm::ErP, mut v: Vec<Loud>) -> bool {
+    use crate::pq::pm::ErP::*;
+    matches!(e, B if { let _x = A(v.pop().unwrap()); false })
+}

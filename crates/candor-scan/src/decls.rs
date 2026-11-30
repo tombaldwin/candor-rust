@@ -9145,6 +9145,39 @@ pub(crate) fn r2139_glob_sites(
         /// (a fragment specifier) — the template may place any token of the invocation in any position, so each counts in both
         /// namespaces, as a call head (`v`/`t`, R2139's kinds) where it is followed by `(` or `::` — plus the identifiers an
         /// implicit format capture names inside a string literal (`"{x}"`, `"{:w$}"`) and every nested macro invocation.
+        /// SOUNDNESS R2143 — `matches!` read as std's (one segment, no competing `use`, no crate-local definition; a `#[macro_use]`
+        /// crate binding it is `scan.rs`'s `S` question and hedges the unit regardless): its template is `match $e { $p $(if
+        /// $g)? => true, _ => false }`, so its tokens after the first top-level comma are a PATTERN, which runs nothing, up to a
+        /// top-level `if` (the guard, an expression). `matches!(self, Binary | Int32)` under `use DataType::*` names variants only
+        /// as patterns.
+        fn std_matches(&self, segs: &[String], leading: bool) -> bool {
+            match segs {
+                [m] => !leading
+                    && m == "matches"
+                    && self.named_use(m).is_none()
+                    && !self.uses.contains_key(&format!("{}{m}", crate::model::SCOPE_MACRO_PREFIX))
+                    && !self.local_macros.contains_key(m.as_str()),
+                [h, m] => m == "matches" && matches!(h.as_str(), "std" | "core"),
+                _ => false,
+            }
+        }
+        fn matches_names(&mut self, ts: &proc_macro2::TokenStream, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
+            use proc_macro2::TokenTree;
+            let toks: Vec<TokenTree> = ts.clone().into_iter().collect();
+            let comma = toks.iter().position(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ','));
+            // a `<` before the first comma may be a generic argument list whose comma is not the separator: read everything
+            if toks[..comma.unwrap_or(toks.len())].iter().any(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == '<')) {
+                self.macro_names(ts, expanding, out);
+                return;
+            }
+            let guard = comma.and_then(|c| toks.iter().skip(c).position(|t| matches!(t, TokenTree::Ident(x) if x == "if")).map(|g| g + c));
+            let expr: proc_macro2::TokenStream = toks[..comma.unwrap_or(toks.len())].iter().cloned().collect();
+            self.macro_names(&expr, expanding, out);
+            if let Some(g) = guard {
+                let gt: proc_macro2::TokenStream = toks[g + 1..].iter().cloned().collect();
+                self.macro_names(&gt, expanding, out);
+            }
+        }
         fn macro_names(&mut self, ts: &proc_macro2::TokenStream, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
             use proc_macro2::{Delimiter, TokenTree};
             let toks: Vec<TokenTree> = ts.clone().into_iter().collect();
@@ -9153,8 +9186,10 @@ pub(crate) fn r2139_glob_sites(
                 Some(TokenTree::Ident(x)) => Some(x.to_string()),
                 _ => None,
             };
+            let mut skip_group: Option<usize> = None;
             for (i, t) in toks.iter().enumerate() {
                 match t {
+                    TokenTree::Group(_) if skip_group == Some(i) => {}
                     TokenTree::Group(g) => self.macro_names(&g.stream(), expanding, out),
                     TokenTree::Literal(l) => format_captures(&l.to_string(), out),
                     TokenTree::Ident(id) => {
@@ -9185,6 +9220,12 @@ pub(crate) fn r2139_glob_sites(
                                 }
                             } else {
                                 self.macro_path(&segs, leading, expanding, out);
+                                if self.std_matches(&segs, leading) {
+                                    if let Some(TokenTree::Group(g)) = toks.get(i + 2) {
+                                        self.matches_names(&g.stream(), expanding, out);
+                                        skip_group = Some(i + 2);
+                                    }
+                                }
                             }
                             continue;
                         }
@@ -9420,7 +9461,11 @@ pub(crate) fn r2139_glob_sites(
                 let mut expanding = HashSet::new();
                 let segs: Vec<String> = m.path.segments.iter().map(|s| s.ident.to_string()).collect();
                 self.macro_path(&segs, m.path.leading_colon.is_some(), &mut expanding, &mut names);
-                self.macro_names(&m.tokens, &mut expanding, &mut names);
+                if self.std_matches(&segs, m.path.leading_colon.is_some()) {
+                    self.matches_names(&m.tokens, &mut expanding, &mut names);
+                } else {
+                    self.macro_names(&m.tokens, &mut expanding, &mut names);
+                }
                 for (h, kind) in names {
                     self.under_globs(&h, kind);
                 }
