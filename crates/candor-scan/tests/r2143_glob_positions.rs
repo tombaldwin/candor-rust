@@ -1,0 +1,227 @@
+//! SOUNDNESS R2143 — R2139's hedge recorded only CALL heads written under a body-level glob. rustc resolves a name INTO the glob in
+//! every position, so a value, a type, a struct literal, a trait, a format capture, a macro's own name, a crate-local template's
+//! names and a dependency macro's expansion were silent (`deny Env Unknown` exit 0 on 0.44.2 and ea531b16). THE HEDGE: every
+//! such position carries R2139's `Unknown`, and a macro whose template this crate does not hold carries one naming the macro;
+//! an ENUM glob is excluded only when its values run nothing when dropped. THE PLACEMENT (removal, `CANDOR_R2143_OFF`): a glob
+//! of an enum reached through a named re-export is placed like one declared in place.
+//!
+//! EXECUTED ground truth, `soundness/glob-shadow/fxH`: `R2143_PROBE=1 cargo run --bin run` prints `true` for every `e*` cell or a
+//! `DROP ..` line on stderr (e8d, e10b, e13, e18, e19d, e21, e22), and `false` with nothing on stderr for every `c*` control;
+//! with the variable unset nothing prints `true` or `DROP`. `appH` (chained over fxH) the same for its `a*` wrappers.
+//! `CANDOR_SEAMS_BIN` runs these against another binary (0.44.2 and ea531b16 fail every true cell).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static N: AtomicUsize = AtomicUsize::new(0);
+
+/// fn -> (inferred, unknownWhy)
+type Rows = BTreeMap<String, (Vec<String>, Vec<String>)>;
+
+fn bin() -> PathBuf {
+    std::env::var_os("CANDOR_SEAMS_BIN").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_candor-scan")))
+}
+
+fn fx(cell: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../soundness/glob-shadow").join(cell)
+}
+
+fn tmp(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("candor-r2143-{tag}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let (s, t) = (e.path(), to.join(e.file_name()));
+        if e.file_type().unwrap().is_dir() {
+            if e.file_name() != "target" && e.file_name() != ".candor" {
+                copy_tree(&s, &t);
+            }
+        } else if e.file_name() != "Cargo.lock" {
+            std::fs::copy(&s, &t).unwrap();
+        }
+    }
+}
+
+fn scan_cmd(dir: &Path, cache: &Path, deps: Option<&str>, off: bool) -> Command {
+    let mut cmd = Command::new(bin());
+    cmd.arg(dir);
+    for k in ["CANDOR_DEPS", "CANDOR_CONFIG", "CANDOR_POLICY", "CANDOR_R977_DEBUG", "CANDOR_R2143_OFF"] {
+        cmd.env_remove(k);
+    }
+    if let Some(d) = deps {
+        cmd.env("CANDOR_DEPS", d);
+    }
+    if off {
+        cmd.env("CANDOR_R2143_OFF", "1");
+    }
+    cmd.env("CANDOR_CACHE_DIR", cache);
+    cmd
+}
+
+fn scan(dir: &Path, cache: &Path, deps: Option<&str>, off: bool, out: &Path) -> Rows {
+    let o = scan_cmd(dir, cache, deps, off).arg("--out").arg(out).output().expect("run candor-scan");
+    assert_eq!(o.status.code(), Some(0), "scan failed: {}", String::from_utf8_lossy(&o.stderr));
+    let parent = out.parent().unwrap();
+    let stem = out.file_name().unwrap().to_string_lossy().into_owned();
+    let rep = std::fs::read_dir(parent)
+        .unwrap()
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .find(|p| p.file_name().is_some_and(|n| {
+            let n = n.to_string_lossy();
+            n.starts_with(&format!("{stem}.")) && n.ends_with(".scan.json")
+        }))
+        .expect("report");
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&rep).unwrap()).unwrap();
+    assert!(v.get("unanalyzed").is_none(), "premise: a COMPLETE report");
+    let mut r = Rows::new();
+    for f in v["functions"].as_array().into_iter().flatten() {
+        let strs = |k: &str| -> Vec<String> {
+            f[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
+        };
+        r.insert(f["fn"].as_str().unwrap().to_string(), (strs("inferred"), strs("unknownWhy")));
+    }
+    r
+}
+
+fn report_path(out: &Path) -> String {
+    let parent = out.parent().unwrap();
+    let stem = out.file_name().unwrap().to_string_lossy().into_owned();
+    std::fs::read_dir(parent)
+        .unwrap()
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .find(|p| p.file_name().is_some_and(|n| {
+            let n = n.to_string_lossy();
+            n.starts_with(&format!("{stem}.")) && n.ends_with(".scan.json")
+        }))
+        .expect("report")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn gate(dir: &Path, cache: &Path, deps: Option<&str>, policy: &str, work: &Path) -> i32 {
+    let n = N.fetch_add(1, Ordering::SeqCst);
+    let p = work.join(format!("p{n}.pol"));
+    std::fs::write(&p, format!("{policy}\n")).unwrap();
+    scan_cmd(dir, cache, deps, false)
+        .arg("--policy")
+        .arg(&p)
+        .arg("--out")
+        .arg(work.join(format!("g{n}")))
+        .output()
+        .expect("run candor-scan")
+        .status
+        .code()
+        .unwrap_or(-1)
+}
+
+fn has(r: &Rows, q: &str, e: &str) -> bool {
+    r.get(q).is_some_and(|v| v.0.iter().any(|x| x == e))
+}
+
+fn why(r: &Rows, q: &str, needle: &str) -> bool {
+    r.get(q).is_some_and(|v| v.1.iter().any(|w| w.contains(needle)))
+}
+
+fn unhedged(r: &Rows, q: &str) -> bool {
+    !r.get(q).is_some_and(|v| v.1.iter().any(|w| w.contains("body-level glob")))
+}
+
+/// (unit, the reason fragment that must name the glob and the position's name or macro)
+const CELLS: &[(&str, &str)] = &[
+    ("k::e8b_dep_macro_metavar", "the macro `depm::callx!` expands here with a template this scan did not read"),
+    ("k::e8c_dep_macro_template", "the macro `depm::callg8c_ext!` expands here with a template this scan did not read"),
+    ("k::e8d_dep_macro_value", "the macro `depm::bindv!` expands here"),
+    ("k::e10b_unit_struct_value", "`S10b` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e11_type_annotation", "`D11` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e12a_fn_value_local", "`g12` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e12b_fn_value_map", "`gu12` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e13_struct_literal", "`S13` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e14_qself_trait", "`Tr14` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e15_turbofish", "`D11` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e16_dyn_trait", "`Tr16` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e17f_format_capture", "`S17f` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e18_enum_glob_drop", "`S18` may resolve through the body-level glob `use crate::zz::E18::*`"),
+    ("k::e19d_reexported_enum_drop", "`Io19d` may resolve through the body-level glob `use crate::pm::Er19d::*`"),
+    ("k::e20_reexported_module", "`g20` may resolve through the body-level glob `use crate::pm::m20::*`"),
+    ("k::e21_local_template_value", "`S10b` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e22_local_macro_value", "`S10b` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e24_macro_name", "the macro `mac24!` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e27_local_impl_trait", "`Tr27` may resolve through the body-level glob `use crate::zz::*`"),
+    ("k::e8a_local_macro", "`g8` may resolve through the body-level glob `use crate::zz::*`"),
+];
+/// executed PURE and proven: a re-exported enum with no Drop (c19 — hedged on ea531b16), a glob that binds none of the names
+/// (c31), std macros and a captured LOCAL (c32), an enum glob with no Drop in value/call/pattern position (c33) and under a
+/// dependency macro (c34)
+const CONTROLS: &[&str] =
+    &["k::c19_reexported_enum", "k::c31_glob_lacks_names", "k::c32_std_macros_local_capture", "k::c33_enum_glob_values", "k::c34_dep_macro_enum_glob"];
+
+fn produce(work: &Path, cache: &Path, off: bool) -> (PathBuf, Rows, String, String) {
+    let depm = work.join("depm");
+    copy_tree(&fx("depm"), &depm);
+    scan(&depm, cache, None, false, &work.join("out/depm"));
+    let dep = report_path(&work.join("out/depm"));
+    let d = work.join("fxH");
+    copy_tree(&fx("fxH"), &d);
+    let r = scan(&d, cache, Some(&dep), off, &work.join("out/fxH"));
+    let rep = report_path(&work.join("out/fxH"));
+    (d, r, rep, dep)
+}
+
+#[test]
+fn r2143_every_position_under_a_body_glob_is_hedged() {
+    let work = tmp("fx");
+    let cache = work.join("cache");
+    let (d, r, _, dep) = produce(&work, &cache, false);
+    for (q, w) in CELLS {
+        assert!(has(&r, q, "Unknown") && why(&r, q, w), "`{q}` must carry `{w}`: {:?}", r.get(*q));
+        // a hedge, not a resolution: no concrete effect is added
+        assert!(!has(&r, q, "Env"), "`{q}`: {:?}", r.get(*q));
+        assert_eq!(gate(&d, &cache, Some(&dep), &format!("deny Env Unknown {q}"), &work), 1, "deny Env Unknown {q}");
+    }
+    for q in CONTROLS {
+        assert!(unhedged(&r, q) && !has(&r, q, "Unknown") && !has(&r, q, "Env"), "control `{q}`: {:?}", r.get(*q));
+        assert_eq!(gate(&d, &cache, Some(&dep), &format!("deny Env Unknown {q}"), &work), 0, "deny Env Unknown {q}");
+    }
+}
+
+#[test]
+fn r2143_the_chained_consumer_closes_deny_env_unknown() {
+    let work = tmp("app");
+    let cache = work.join("cache");
+    let (_, _, rep, dep) = produce(&work, &cache, false);
+    let deps = format!("{rep}:{dep}");
+    let app = work.join("appH");
+    copy_tree(&fx("appH"), &app);
+    let r = scan(&app, &cache, Some(&deps), false, &work.join("out/appH"));
+    for u in ["a8b", "a8c", "a10b", "a11", "a12a", "a13", "a17f", "a18", "a19d", "a24"] {
+        assert!(has(&r, u, "Unknown"), "`{u}`: {:?}", r.get(u));
+        assert_eq!(gate(&app, &cache, Some(&deps), &format!("deny Env Unknown {u}"), &work), 1, "{u}");
+    }
+    for u in ["ac19", "ac31"] {
+        assert!(!has(&r, u, "Unknown"), "`{u}`: {:?}", r.get(u));
+        assert_eq!(gate(&app, &cache, Some(&deps), &format!("deny Env Unknown {u}"), &work), 0, "{u}");
+    }
+}
+
+/// The re-export placement is the one REMOVAL: with `CANDOR_R2143_OFF` the re-exported enum glob is unplaced and hedged again
+/// (c19), and the seeded twin WITH a Drop (e19d) is hedged either way — the disclosure the placement must not delete.
+#[test]
+fn r2143_the_reexport_placement_is_switchable_and_keeps_the_drop_hedge() {
+    for off in [false, true] {
+        let work = tmp(if off { "off" } else { "on" });
+        let cache = work.join("cache");
+        let (_, r, _, _) = produce(&work, &cache, off);
+        assert!(why(&r, "k::e19d_reexported_enum_drop", "`Io19d` may resolve through the body-level glob"), "off={off}: {:?}", r.get("k::e19d_reexported_enum_drop"));
+        assert_eq!(why(&r, "k::c19_reexported_enum", "`Io19` may resolve through the body-level glob"), off, "off={off}: {:?}", r.get("k::c19_reexported_enum"));
+        // the re-exported MODULE is never placed by the enum rule
+        assert!(why(&r, "k::e20_reexported_module", "`g20` may resolve"), "off={off}");
+    }
+}

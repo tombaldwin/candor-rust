@@ -5164,13 +5164,23 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 else {
                     continue;
                 };
-                let value = kind == "v";
+                // `v`/`t` a call head (R2139); SOUNDNESS R2143 — `V`/`T` any other value / types-namespace position, `m` a macro's
+                // name, `M` a macro whose template this crate does not hold (`name` is its path): see `decls::r2139_glob_sites`
+                let value = matches!(kind, "v" | "V");
+                let call = matches!(kind, "v" | "t");
                 let readings: Vec<&str> = readings.strip_prefix('=').map(|r| r.split('\u{2}').collect()).unwrap_or_default();
                 let supplies = match ns {
                     None => true, // CANDOR_R1697_OFF: no namespace index, nothing is proven
+                    Some(ns) if kind == "M" => match glob_place(ns, &readings) {
+                        // the template may name ANY identifier: only an enum whose values run nothing when dropped is proven
+                        Some(m) if ns.enum_variants.contains_key(m.as_str()) => enum_drops(&m, &drop_relevant),
+                        _ => true,
+                    },
                     Some(ns) => {
-                        // a stopper beats the glob only where its target is PROVEN to bind the name's namespace
-                        let stopped = !stoppers.is_empty()
+                        // a stopper beats the glob only where its target is PROVEN to bind the name's namespace (a macro's
+                        // name has no such proof here)
+                        let stopped = matches!(kind, "v" | "t" | "V" | "T")
+                            && !stoppers.is_empty()
                             && stoppers.split('\u{2}').any(|t| {
                                 // the first reading is the anchored target, or the importing module's own child path; a free fn
                                 // declared there binds the VALUE namespace, a module read there the TYPE namespace (E0255 makes
@@ -5179,12 +5189,12 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                                 !p.is_empty() && if value { ns.declared_fns.contains(p) } else { ns.names.contains_key(p) }
                             });
                         !stopped
-                            && match glob_place(ns, &readings) {
+                            && match glob_place(ns, &readings).as_deref() {
                                 // the engine already reads a call of this unit as the glob's own binding: written through the
                                 // module (`crate::<m>::<name>`, or a longer path under it for a head), or — for a free fn `<m>`
                                 // DECLARES — left a BARE leaf because nothing outside the glob bound it, which the call graph
                                 // links by leaf to that fn (or, beside another same-named def, hedges `ambiguous:`)
-                                Some(m) if f.calls.iter().any(|c| {
+                                Some(m) if call && f.calls.iter().any(|c| {
                                     !c.method && !c.is_macro && !c.typed && {
                                         let p = c.path.strip_prefix("crate::").unwrap_or(&c.path);
                                         let want = crate::decls::qualify(m, name);
@@ -5198,7 +5208,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                                 {
                                     false
                                 }
-                                Some(m) => glob_may_supply(ns, m, name, &unread_scope, &opaque_scope, &mut HashSet::new()),
+                                Some(m) => glob_may_supply(ns, m, name, &unread_scope, &opaque_scope, &drop_relevant, &mut HashSet::new()),
                                 None => true,
                             }
                     }
@@ -5210,9 +5220,17 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     eprintln!("R2139HEDGE\t{}\t{written}\t{name}\t{kind}", f.qual); // §E1 REACH COUNTER
                 }
                 direct.entry(f.qual.clone()).or_default().insert("Unknown");
-                unknown_why.entry(f.qual.clone()).or_default().insert(format!(
-                    "unresolved:`{name}` may resolve through the body-level glob `use {written}::*` (which shadows every binding outside its block) and this scan did not decide which binding it names"
-                ));
+                unknown_why.entry(f.qual.clone()).or_default().insert(match kind {
+                    "M" => format!(
+                        "unresolved:the macro `{name}!` expands here with a template this scan did not read, so it may name an item the body-level glob `use {written}::*` supplies (which shadows every binding outside its block)"
+                    ),
+                    "m" => format!(
+                        "unresolved:the macro `{name}!` may resolve through the body-level glob `use {written}::*` (which shadows every binding outside its block) and this scan did not decide which definition it names"
+                    ),
+                    _ => format!(
+                        "unresolved:`{name}` may resolve through the body-level glob `use {written}::*` (which shadows every binding outside its block) and this scan did not decide which binding it names"
+                    ),
+                });
             }
         }
         // DROP-GLUE (#3): local types this fn CONSTRUCTS that have a local `impl Drop`. The `Drop::drop`
@@ -14794,9 +14812,47 @@ fn splice_gate(text: &str, claims: &crate::mbe::ArmClaims) -> bool {
 /// E0255, and a `use` path naming both it and an extern crate `h` is E0659), so only that reading is ever accepted. An ENUM the
 /// scan read declared at that path (`NsIndex::enum_variants`) is placed too: its glob imports its variants and nothing else. No
 /// reading (the walk could not place the path) is `None`.
-fn glob_place<'a>(ns: &crate::decls::NsIndex, readings: &[&'a str]) -> Option<&'a str> {
+///
+/// SOUNDNESS R2143 — and an ENUM reached through the importing module's own NAMED re-export (`pub use self::error::Error;`, then
+/// `use crate::proto::Error::*`): a named `use` is the only types-namespace binding of its name in its module (E0252/E0255), so
+/// the table's single local arm is what the glob's path names. Followed only through named local `use`s, one arm each, to an enum
+/// that is not also a module (a `#[cfg]` twin); anything else is unplaced, as before. Before this every such glob was unplaced
+/// and hedged, which cascaded through the contested-`From` judgement (h2: 27 `?`-sites). `CANDOR_R2143_OFF=1` turns this
+/// placement off (it removes hedges, so it is non-additive).
+fn glob_place(ns: &crate::decls::NsIndex, readings: &[&str]) -> Option<String> {
     let r = *readings.first()?;
-    (ns.names.contains_key(r) || ns.enum_variants.contains_key(r)).then_some(r)
+    if ns.names.contains_key(r) || ns.enum_variants.contains_key(r) {
+        return Some(r.to_string());
+    }
+    if r2143_off() {
+        return None;
+    }
+    let table = crate::lang::reexport_names_cell().read().ok()?;
+    let mut cur = r.to_string();
+    for _ in 0..8 {
+        if !ns.local_uses.contains(&cur) || ns.twins.contains(&cur) || ns.unknown_uses.contains(&cur) {
+            return None;
+        }
+        let arms = crate::decls::table_arms(&table, &cur)?;
+        let [arm] = arms.as_slice() else { return None };
+        let t = arm.strip_prefix("crate::")?;
+        if ns.enum_variants.contains_key(t) {
+            return (!ns.names.contains_key(t) && !ns.mods.contains(t)).then(|| t.to_string());
+        }
+        cur = t.to_string();
+    }
+    None
+}
+
+fn r2143_off() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFF.get_or_init(|| candor_report::env::switch("CANDOR_R2143_OFF"))
+}
+
+/// SOUNDNESS R2143 — may a value of enum `e` (`<module>::<Enum>`) run code when dropped? Its own `impl Drop`, or a field that
+/// owns one (`drop_relevant`, LEAF-keyed, so a same-named type elsewhere over-answers `true`).
+fn enum_drops(e: &str, drop_relevant: &HashSet<String>) -> bool {
+    drop_relevant.contains(e.rsplit("::").next().unwrap_or(e))
 }
 
 /// SOUNDNESS R2139 — may module `m`'s namespace hand `name` to a glob of it? `false` ONLY when proven absent: `m` and every module
@@ -14809,16 +14865,18 @@ fn glob_may_supply(
     name: &str,
     unread_scope: &HashMap<String, HashSet<String>>,
     opaque_scope: &HashSet<String>,
+    drop_relevant: &HashSet<String>,
     seen: &mut HashSet<String>,
 ) -> bool {
     if !seen.insert(m.to_string()) {
         return false; // already answered on this walk (a cycle adds nothing)
     }
-    if ns.enum_variants.contains_key(m) {
+    if let Some(vars) = ns.enum_variants.get(m) {
         // an enum's glob imports exactly its variants (all public; a derive adds none), and what a variant name resolves to is
         // its CONSTRUCTOR, which runs nothing: wherever the glob wins, rustc's callee is pure and the outer binding the engine
-        // followed can only over-charge. So an enum glob never hides an effect, whatever the name.
-        return false;
+        // followed can only over-charge. SOUNDNESS R2143 — except at the END of the value's scope: a variant VALUE of an enum
+        // with a `Drop` (`use E::*; let _v = A;`) drops an `E`, and that runs (EXECUTED, `soundness/glob-shadow/fxH` e18).
+        return vars.contains(name) && enum_drops(m, drop_relevant);
     }
     let Some(names) = ns.names.get(m) else { return true };
     if ns.opaque.contains(m)
@@ -14838,5 +14896,5 @@ fn glob_may_supply(
         .cloned()
         .chain(ns.private_placed.iter().filter(|(o, _)| o == m).map(|(_, s)| s.clone()))
         .collect();
-    srcs.iter().any(|s| glob_may_supply(ns, s, name, unread_scope, opaque_scope, seen))
+    srcs.iter().any(|s| glob_may_supply(ns, s, name, unread_scope, opaque_scope, drop_relevant, seen))
 }

@@ -605,6 +605,16 @@ fn r2135_a_body_glob_of_an_unread_module_shadowing_an_enclosing_item_carries_unk
         assert!(has(i.get(q), "Fs"), "`{q}` keeps its visible effect: {:?}", i.get(q));
     }
     for q in R2135_PURE {
+        // SOUNDNESS R2143 — `c_block_item`'s nested `fn fb() -> bool` writes the TYPE `bool` under the glob of the UNREAD `zz`,
+        // which may declare a type of that name (a glob shadows a primitive type), so R2139's position hedge names it: an
+        // over-hedge on the incomplete arm only (on the complete arm `zz` is read and proven not to bind `bool`). It never
+        // carries this row's reason.
+        if *q == "c_block_item" {
+            let r = i.get(*q);
+            assert!(r.is_none_or(|r| r.why.iter().all(|w| w.starts_with("unresolved:`bool` may resolve through the body-level glob"))), "inc `{q}`: {r:?}");
+            assert!(!c.get(*q).is_some_and(|r| r.inferred.iter().any(|x| x == "Unknown")), "complete `{q}`: {:?}", c.get(*q));
+            continue;
+        }
         assert!(!has(i.get(*q), "Unknown"), "inc `{q}` must stay unhedged: {:?}", i.get(*q));
     }
 }

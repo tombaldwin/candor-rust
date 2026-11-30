@@ -8813,6 +8813,10 @@ pub(crate) fn glob_shadow_hints(block: &syn::Block, modpath: &str) -> Vec<String
 ///   is the empty path) — one for a `crate::`/`self::`/`super::` head, two for a relative head; EMPTY when this walk cannot
 ///   place the path at all (a nested `mod`, a `::`-anchored path, a head a block rebinds), which the consumer reads as unproven.
 /// * `<ns>`: `v` when the name is used as a VALUE (a one-segment call), `t` when it heads a longer path (types namespace).
+///   SOUNDNESS R2143 — and the same name in EVERY other position the glob may supply it to: `V` a value (a fn item or unit
+///   struct used as a value, a format capture, a macro token), `T` the types namespace (a type, a struct literal, a trait bound,
+///   a qualified path's trait, a non-call path head), `m` a macro's own name, `M` a macro whose template this crate does not hold
+///   (`name` = its path): its expansion may name anything the glob supplies. Patterns are not read: they run nothing.
 /// * `<stoppers>`: the targets (`\u{2}`-joined, each `\u{3}`-joined readings) of every named `use` of the name between the
 ///   call and the glob. A `use` beats the glob only in the namespace its target occupies, which is not known here, so the
 ///   consumer counts a stopper only where the target is PROVEN to bind that namespace.
@@ -8846,12 +8850,58 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
         scopes: Vec<Scope>,
         out: BTreeSet<String>,
         in_mod: usize,
+        /// the callee of the `ExprCall` being visited, so its path is recorded as a CALL head (`v`/`t`) and not again as a value
+        call_path: Option<*const syn::ExprPath>,
+        /// inside a pattern (`visit_pat`): its paths run nothing
+        in_pat: usize,
     }
     const KW: &[&str] = &[
         "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for", "if",
         "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct",
         "super", "trait", "true", "type", "unsafe", "use", "where", "while", "yield", "box", "try", "union", "macro_rules",
     ];
+    /// SOUNDNESS R2143 — std's macros (the prelude names, and any `std::`/`core::`/`alloc::` path but `include!`): their templates
+    /// reach everything through `$crate::`/`::core::` paths, so they name nothing at the call site beyond the invocation's own
+    /// tokens, which are read. `include!` splices a file's tokens there and is not among them.
+    const STD_MACROS: &[&str] = &[
+        "assert", "assert_eq", "assert_ne", "cfg", "column", "compile_error", "concat", "dbg", "debug_assert", "debug_assert_eq",
+        "debug_assert_ne", "env", "eprint", "eprintln", "file", "format", "format_args", "include_bytes", "include_str", "line",
+        "matches", "module_path", "option_env", "panic", "print", "println", "stringify", "thread_local", "todo", "unimplemented",
+        "unreachable", "vec", "write", "writeln", "try",
+    ];
+    /// SOUNDNESS R2143 — the identifiers an implicit format capture names in a string literal token: `"{x}"`, `"{x:?}"`, and a
+    /// width or precision `"{:w$}"`/`"{:.p$}"` (`format_args!` resolves each in the caller's scope). `{{` is a literal brace.
+    fn format_captures(lit: &str, out: &mut Vec<(String, char)>) {
+        let is_ident = |x: &str| x.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && x.chars().all(|c| c.is_alphanumeric() || c == '_') && x != "_";
+        let body = lit.strip_prefix('r').map(|r| r.trim_matches('#')).unwrap_or(lit);
+        let Some(body) = body.strip_prefix('"').and_then(|b| b.strip_suffix('"')) else { return };
+        let mut rest = body;
+        while let Some(o) = rest.find('{') {
+            let after = &rest[o + 1..];
+            if let Some(a) = after.strip_prefix('{') {
+                rest = a;
+                continue;
+            }
+            let Some(c) = after.find('}') else { return };
+            let inner = &after[..c];
+            let (arg, spec) = inner.split_once(':').unwrap_or((inner, ""));
+            if is_ident(arg.trim()) {
+                out.push((arg.trim().to_string(), 'V'));
+            }
+            let mut run = String::new();
+            for ch in spec.chars() {
+                if ch.is_alphanumeric() || ch == '_' {
+                    run.push(ch);
+                } else {
+                    if ch == '$' && is_ident(&run) {
+                        out.push((run.clone(), 'V'));
+                    }
+                    run.clear();
+                }
+            }
+            rest = &after[c + 1..];
+        }
+    }
     /// a glob or `use` written where this walk cannot say which module a relative path starts from (inside a nested `mod`):
     /// its readings are left EMPTY, which the consumer reads as "unproven"
     const NO_READING: &str = "\u{0}";
@@ -8900,11 +8950,17 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
         P(out).visit_pat(p);
     }
     impl V<'_> {
-        /// `value`: the name is used as a value (a one-segment call); otherwise it heads a longer path.
-        fn under_globs(&mut self, name: &str, value: bool) {
-            if KW.contains(&name) {
+        /// `kind`: `v` a one-segment CALL head and `t` the head of a longer CALL path (R2139, the only kinds `scan.rs` may
+        /// answer with "the engine already reads it as the glob's"); SOUNDNESS R2143 — `V`/`T` the same name in any OTHER value
+        /// or types-namespace position (a value or fn item, a type, a struct literal, a trait, a qualified path's trait, a macro
+        /// token); `m` a MACRO's own name; `M` a macro this crate does not define (`name` is its path as written), whose expansion
+        /// may name anything the glob supplies.
+        fn under_globs(&mut self, name: &str, kind: char) {
+            if kind != 'M' && KW.contains(&name) {
                 return;
             }
+            let value = matches!(kind, 'v' | 'V');
+            let types = matches!(kind, 't' | 'T');
             let V { scopes, out, .. } = self;
             let mut stoppers: Vec<String> = Vec::new();
             let mut locals_visible = true;
@@ -8912,18 +8968,19 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
                 if value && (sc.values.contains(name) || locals_visible && sc.locals.contains(name)) {
                     return;
                 }
-                if !value && sc.types.contains(name) {
+                if types && sc.types.contains(name) {
                     return;
                 }
-                if let Some(t) = sc.uses.get(name) {
-                    stoppers.extend(t.iter().cloned());
+                if kind != 'M' {
+                    if let Some(t) = sc.uses.get(name) {
+                        stoppers.extend(t.iter().cloned());
+                    }
                 }
                 for (w, rs) in &sc.globs {
                     out.insert(format!(
-                        "?{w}\u{1}{}\u{1}{name}\u{1}{}\u{1}{}",
+                        "?{w}\u{1}{}\u{1}{name}\u{1}{kind}\u{1}{}",
                         // `=` marks the field PRESENT, so the crate root's reading (the empty path) is not read as "none"
                         if rs.is_empty() { String::new() } else { format!("={}", rs.join("\u{2}")) },
-                        if value { "v" } else { "t" },
                         stoppers.join("\u{2}")
                     ));
                 }
@@ -8946,81 +9003,132 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
             }
             false
         }
-        /// Call heads in a macro's tokens: an identifier followed by `(` or `::` (not after `.`, `::` or `$`), and through an
-        /// invoked crate-local `macro_rules!` its template's (R48, `local_macros`). A template that calls a METAVARIABLE
-        /// (`$f(..)`, `$m::g(..)`) may call any identifier of the invocation, so then every identifier counts.
-        fn macro_heads(&mut self, ts: &proc_macro2::TokenStream, expanding: &mut HashSet<String>, every: &mut bool, out: &mut Vec<(String, bool)>) {
-            use proc_macro2::{Delimiter, TokenTree};
-            let toks: Vec<TokenTree> = ts.clone().into_iter().collect();
-            for (i, t) in toks.iter().enumerate() {
-                match t {
-                    TokenTree::Group(g) => self.macro_heads(&g.stream(), expanding, every, out),
-                    TokenTree::Ident(id) => {
-                        let s = id.to_string();
-                        let prev_blocks = i > 0
-                            && matches!(&toks[i - 1], TokenTree::Punct(p) if p.as_char() == '.' || p.as_char() == '$'
-                                || p.as_char() == ':' && i > 1 && matches!(&toks[i - 2], TokenTree::Punct(q) if q.as_char() == ':'));
-                        let next = toks.get(i + 1);
-                        let paren = matches!(next, Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis);
-                        let path = matches!(next, Some(TokenTree::Punct(p)) if p.as_char() == ':')
-                            && matches!(toks.get(i + 2), Some(TokenTree::Punct(p)) if p.as_char() == ':');
-                        let bang = matches!(next, Some(TokenTree::Punct(p)) if p.as_char() == '!');
-                        if !prev_blocks && (paren || path) {
-                            out.push((s.clone(), paren));
-                        }
-                        if bang {
-                            if let Some(body) = self.local_macros.get(&s).cloned() {
-                                if expanding.insert(s.clone()) {
-                                    if let Ok(tts) = body.parse::<proc_macro2::TokenStream>() {
-                                        let tv: Vec<TokenTree> = tts.clone().into_iter().collect();
-                                        // `$x (` or `$x ::` anywhere in the template: a call through a metavariable
-                                        fn meta_call(v: &[TokenTree]) -> bool {
-                                            v.iter().enumerate().any(|(j, t)| match t {
-                                                TokenTree::Group(g) => meta_call(&g.stream().into_iter().collect::<Vec<_>>()),
-                                                TokenTree::Punct(p) if p.as_char() == '$' => {
-                                                    matches!(v.get(j + 1), Some(TokenTree::Ident(_)))
-                                                        && matches!(v.get(j + 2), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis)
-                                                        || matches!(v.get(j + 2), Some(TokenTree::Punct(q)) if q.as_char() == ':')
-                                                }
-                                                _ => false,
-                                            })
-                                        }
-                                        if meta_call(&tv) {
-                                            *every = true;
-                                        }
-                                        self.macro_heads(&tts, expanding, every, out);
-                                    }
-                                    expanding.remove(&s);
-                                }
-                            }
-                        }
-                    }
-                    _ => {}
+        /// SOUNDNESS R2143 — a macro invoked by path `segs`: its name (one segment) or path head is resolved by scope, so either may
+        /// come from the glob; a crate-local `macro_rules!` (R48, `local_macros`) contributes its template's names, which resolve
+        /// at the CALL SITE (`macro_rules!` hygiene binds only locals at the definition); std's own macros expand to `$crate::`
+        /// paths and name nothing at the call site beyond the invocation's tokens; ANY other macro's template is not read here
+        /// (a dependency's, an `include!`, a re-exported `macro_rules!` under another name), so it is recorded as `M`.
+        fn macro_path(&mut self, segs: &[String], leading_colon: bool, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
+            let Some(last) = segs.last() else { return };
+            if segs.len() == 1 && !leading_colon {
+                if last == "macro_rules" {
+                    return; // a definition: its template is read where it is invoked
                 }
-            }
-        }
-        fn idents(ts: &proc_macro2::TokenStream, out: &mut Vec<(String, bool)>) {
-            for t in ts.clone() {
-                match t {
-                    proc_macro2::TokenTree::Ident(i) => {
-                        out.push((i.to_string(), true));
-                        out.push((i.to_string(), false));
-                    }
-                    proc_macro2::TokenTree::Group(g) => Self::idents(&g.stream(), out),
-                    _ => {}
+                out.push((last.clone(), 'm'));
+                if self.local_macros.contains_key(last) {
+                    self.expand_local(last, expanding, out);
+                } else if !STD_MACROS.contains(&last.as_str()) {
+                    out.push((last.clone(), 'M'));
                 }
-            }
-        }
-        fn path_head(&mut self, p: &syn::ExprPath) {
-            if p.qself.is_some() || p.path.leading_colon.is_some() {
                 return;
             }
-            let n = p.path.segments.len();
-            if n == 1 {
-                self.under_globs(&p.path.segments[0].ident.to_string(), true);
-            } else if n >= 2 {
-                self.under_globs(&p.path.segments[0].ident.to_string(), false);
+            if !leading_colon {
+                out.push((segs[0].clone(), 'T'));
             }
+            match segs[0].as_str() {
+                "std" | "core" | "alloc" if last != "include" => {}
+                "crate" | "self" | "super" if !leading_colon && self.local_macros.contains_key(last) => self.expand_local(last, expanding, out),
+                _ => out.push((segs.join("::"), 'M')),
+            }
+        }
+        fn expand_local(&mut self, name: &str, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
+            if !expanding.insert(name.to_string()) {
+                return;
+            }
+            if let Some(tts) = self.local_macros.get(name).and_then(|b| b.parse::<proc_macro2::TokenStream>().ok()) {
+                self.macro_names(&tts, expanding, out);
+            }
+            expanding.remove(name);
+        }
+        /// SOUNDNESS R2143 — every name a macro's tokens (or a crate-local template) may hand to the scope: an identifier not after
+        /// `.` (a field or method), `::` (a later path segment), `$` (a metavariable, `$crate`), `'` (a lifetime) or `$x:`
+        /// (a fragment specifier) — the template may place any token of the invocation in any position, so each counts in both
+        /// namespaces, as a call head (`v`/`t`, R2139's kinds) where it is followed by `(` or `::` — plus the identifiers an
+        /// implicit format capture names inside a string literal (`"{x}"`, `"{:w$}"`) and every nested macro invocation.
+        fn macro_names(&mut self, ts: &proc_macro2::TokenStream, expanding: &mut HashSet<String>, out: &mut Vec<(String, char)>) {
+            use proc_macro2::{Delimiter, TokenTree};
+            let toks: Vec<TokenTree> = ts.clone().into_iter().collect();
+            let punct = |j: usize, c: char| matches!(toks.get(j), Some(TokenTree::Punct(p)) if p.as_char() == c);
+            let ident = |j: usize| match toks.get(j) {
+                Some(TokenTree::Ident(x)) => Some(x.to_string()),
+                _ => None,
+            };
+            for (i, t) in toks.iter().enumerate() {
+                match t {
+                    TokenTree::Group(g) => self.macro_names(&g.stream(), expanding, out),
+                    TokenTree::Literal(l) => format_captures(&l.to_string(), out),
+                    TokenTree::Ident(id) => {
+                        let s = id.to_string();
+                        let after_sep = i >= 2 && punct(i - 1, ':') && punct(i - 2, ':');
+                        if punct(i + 1, '!') && matches!(toks.get(i + 2), Some(TokenTree::Group(_))) {
+                            // a nested invocation: its path is the run of `ident ::` before it
+                            let mut segs = vec![s.clone()];
+                            let mut j = i;
+                            while j >= 3 && punct(j - 1, ':') && punct(j - 2, ':') {
+                                match ident(j - 3) {
+                                    Some(h) => {
+                                        segs.insert(0, h);
+                                        j -= 3;
+                                    }
+                                    None => break,
+                                }
+                            }
+                            let leading = j >= 2 && punct(j - 1, ':') && punct(j - 2, ':');
+                            if j >= 1 && punct(j - 1, '$') && segs[0] == "crate" {
+                                // `$crate::m!` in a crate-local template names this crate's macro
+                                if self.local_macros.contains_key(segs.last().map(String::as_str).unwrap_or("")) {
+                                    let last = segs.last().cloned().unwrap_or_default();
+                                    self.expand_local(&last, expanding, out);
+                                } else {
+                                    out.push((segs.join("::"), 'M'));
+                                }
+                            } else {
+                                self.macro_path(&segs, leading, expanding, out);
+                            }
+                            continue;
+                        }
+                        let skip = after_sep
+                            || i >= 1 && (punct(i - 1, '.') || punct(i - 1, '$') || punct(i - 1, '\''))
+                            || i >= 3 && punct(i - 1, ':') && !punct(i - 2, ':') && ident(i - 2).is_some() && punct(i - 3, '$');
+                        if skip {
+                            continue;
+                        }
+                        let paren = matches!(toks.get(i + 1), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis);
+                        let path = punct(i + 1, ':') && punct(i + 2, ':');
+                        if paren {
+                            out.push((s.clone(), 'v'));
+                        }
+                        if path {
+                            out.push((s.clone(), 't'));
+                        }
+                        out.push((s.clone(), 'V'));
+                        out.push((s, 'T'));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        /// The head of a path written in the body. `call`: it is an `ExprCall`'s callee (R2139's `v`/`t`); `ty`: a types-namespace
+        /// position (a type, a struct literal, a trait bound). `<X as Tr>::m` resolves the TRAIT `Tr` by scope (`X` is visited
+        /// as a type of its own); a `::`-anchored path does not resolve by scope.
+        fn path_head(&mut self, qself: Option<&syn::QSelf>, path: &syn::Path, call: bool, ty: bool) {
+            if path.leading_colon.is_some() {
+                return;
+            }
+            let Some(head) = path.segments.first().map(|s| s.ident.to_string()) else { return };
+            if let Some(q) = qself {
+                if q.position > 0 {
+                    self.under_globs(&head, 'T');
+                }
+                return;
+            }
+            let kind = match (path.segments.len() == 1 && !ty, call) {
+                (true, true) => 'v',
+                (true, false) => 'V',
+                (false, true) => 't',
+                (false, false) => 'T',
+            };
+            self.under_globs(&head, kind);
         }
         fn item_scope(&self, it: &syn::Item, sc: &mut Scope) {
             match it {
@@ -9112,6 +9220,7 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
                         for a in &l.attrs {
                             self.visit_attribute(a);
                         }
+                        self.visit_pat(&l.pat); // SOUNDNESS R2143 — `let d: D11 = ..`: the annotation is a type position
                         let mut ids = HashSet::new();
                         pat_idents(&l.pat, &mut ids);
                         if let Some(sc) = self.scopes.last_mut() {
@@ -9135,6 +9244,11 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
             self.scopes.pop();
         }
         fn visit_item_impl(&mut self, i: &'ast syn::ItemImpl) {
+            // SOUNDNESS R2143 — a body-local `impl Tr for Y {}` implements whichever `Tr` the glob supplies (its provided methods
+            // are then `Y`'s); the trait path is not a type, so `visit_type_path` does not see it
+            if let Some((_, tr, _)) = &i.trait_ {
+                self.path_head(None, tr, false, true);
+            }
             self.scopes.push(Scope { item_boundary: true, ..Default::default() });
             syn::visit::visit_item_impl(self, i);
             self.scopes.pop();
@@ -9168,37 +9282,55 @@ pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: 
         }
         fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
             if let syn::Expr::Path(p) = &*c.func {
-                self.path_head(p);
+                self.call_path = Some(p as *const syn::ExprPath);
             }
             syn::visit::visit_expr_call(self, c);
         }
+        fn visit_expr_path(&mut self, p: &'ast syn::ExprPath) {
+            let call = self.call_path.take().is_some_and(|q| std::ptr::eq(q, p));
+            // SOUNDNESS R2143 — a path in a PATTERN (`match k { A => .. }`, a range bound) runs nothing: matching a unit struct,
+            // a variant or a constant calls no user code, so whichever binding it names cannot hide an effect. A pattern's
+            // TYPE (`let d: D = ..`) is a type position and is recorded by `visit_type_path`.
+            if self.in_pat == 0 {
+                self.path_head(p.qself.as_ref(), &p.path, call, false);
+            }
+            syn::visit::visit_expr_path(self, p);
+        }
+        fn visit_type_path(&mut self, t: &'ast syn::TypePath) {
+            self.path_head(t.qself.as_ref(), &t.path, false, true);
+            syn::visit::visit_type_path(self, t);
+        }
+        fn visit_expr_struct(&mut self, e: &'ast syn::ExprStruct) {
+            self.path_head(e.qself.as_ref(), &e.path, false, true);
+            syn::visit::visit_expr_struct(self, e);
+        }
+        fn visit_trait_bound(&mut self, b: &'ast syn::TraitBound) {
+            self.path_head(None, &b.path, false, true);
+            syn::visit::visit_trait_bound(self, b);
+        }
+        fn visit_pat(&mut self, p: &'ast syn::Pat) {
+            self.in_pat += 1;
+            syn::visit::visit_pat(self, p);
+            self.in_pat -= 1;
+        }
         fn visit_macro(&mut self, m: &'ast syn::Macro) {
             if self.any_glob() {
-                let mut heads = Vec::new();
-                let mut every = false;
+                let mut names = Vec::new();
                 let mut expanding = HashSet::new();
-                // the macro's own name: a crate-local `macro_rules!` invoked by a one-segment path injects its template here
-                let mut named = proc_macro2::TokenStream::new();
-                if m.path.segments.len() == 1 && m.path.leading_colon.is_none() {
-                    let id = &m.path.segments[0].ident;
-                    named.extend([
-                        proc_macro2::TokenTree::Ident(id.clone()),
-                        proc_macro2::TokenTree::Punct(proc_macro2::Punct::new('!', proc_macro2::Spacing::Alone)),
-                    ]);
-                }
-                self.macro_heads(&named, &mut expanding, &mut every, &mut heads);
-                self.macro_heads(&m.tokens, &mut expanding, &mut every, &mut heads);
-                if every {
-                    Self::idents(&m.tokens, &mut heads);
-                }
-                for (h, value) in heads {
-                    self.under_globs(&h, value);
+                let segs: Vec<String> = m.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                self.macro_path(&segs, m.path.leading_colon.is_some(), &mut expanding, &mut names);
+                self.macro_names(&m.tokens, &mut expanding, &mut names);
+                for (h, kind) in names {
+                    self.under_globs(&h, kind);
                 }
             }
+            // a macro in a pattern position still expands to code: its tokens are read above whatever the position
+            let in_pat = std::mem::take(&mut self.in_pat);
             syn::visit::visit_macro(self, m);
+            self.in_pat = in_pat;
         }
     }
-    let mut v = V { modpath, local_macros, scopes: Vec::new(), out: Default::default(), in_mod: 0 };
+    let mut v = V { modpath, local_macros, scopes: Vec::new(), out: Default::default(), in_mod: 0, call_path: None, in_pat: 0 };
     v.visit_block(block);
     v.out.into_iter().collect()
 }
