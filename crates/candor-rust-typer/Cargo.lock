@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "candor-rust-typer"
-version = "0.44.1"
+version = "0.44.2"
 dependencies = [
  "anyhow",
  "either",
