@@ -10588,6 +10588,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         let tally = crate::typer::union(
             h,
             &crate::typer::JoinIn { dir, fns: &fns, files: &files, deps: &deps, dep_renames: &dep_renames, deps_idx },
+            &inferred,
             &mut calls,
             &mut dep_seen,
             DepSink {

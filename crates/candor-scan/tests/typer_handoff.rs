@@ -341,11 +341,11 @@ fn sha256_hex(data: &[u8]) -> String {
 
 /// The two DEPENDENCY branches of the join, over a synthetic hand-off (the dependency crates need not exist: candor-scan
 /// reads only the manifest's dependency names, and the hand-off is what a typer that compiled against them would write).
-/// A typer-resolved call into an unreported crate is a κ-ledger entry (`invisible`) ONLY where candor-classify has no
-/// answer for it, as a floored hand-arm call is; a call the classifier answers gets the classifier's effect and no
-/// `invisible`. Neither call can be typed by the hand arm (the receivers are untyped parameters).
+/// A typer-resolved call into an unreported crate the classifier answers gets the classifier's effect and no `invisible`;
+/// one it does not answer adds NOTHING (SOUNDNESS R2112: no disclosure-only addition). Neither call can be typed by the
+/// hand arm (the receivers are untyped parameters).
 #[test]
-fn a_typer_dependency_call_is_classified_or_disclosed_never_both_and_never_neither() {
+fn a_typer_dependency_call_adds_the_classifiers_effect_and_never_a_disclosure_alone() {
     let d = tmp("depjoin");
     let t = d.join("tree");
     std::fs::create_dir_all(t.join("src")).unwrap();
@@ -385,8 +385,56 @@ fn a_typer_dependency_call_is_classified_or_disclosed_never_both_and_never_neith
     // entry for it: the classifier's answer is what must stop the `invisible` (measured: the previous commit wrote it)
     assert!(effects(&typed, "via_sink").contains(&"Clock".to_string()), "the classifier answers the sink: {:?}", row(&typed, "via_sink"));
     assert!(!inv(&typed, "via_sink").iter().any(|x| x == "web_time"), "a classified call is not a blind one: {:?}", inv(&typed, "via_sink"));
-    assert!(inv(&typed, "via_unknown").iter().any(|x| x == "zzt2a_unknown"), "an unclassified call into an unreported crate is disclosed: {:?}", row(&typed, "via_unknown"));
+    // SOUNDNESS R2112: the union adds no disclosure-only content (an `invisible` the hand arm would not have written makes a
+    // row APPEAR that a chained consumer then joins in place of its own hedge), so the unclassified call adds nothing
+    assert!(row(&typed, "via_unknown").is_none(), "a disclosure-only addition is declined: {:?}", row(&typed, "via_unknown"));
     assert!(row(&plain, "via_sink").is_none() && row(&plain, "via_unknown").is_none(), "CONTROL: the hand arm sees neither call");
     assert_superset(&plain, &typed, "depjoin");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// SOUNDNESS R2112 — the CHAIN half of add-only. A producer row the typer made APPEAR with disclosure-only content (pure, an
+/// `invisible` or a `dispatchesOn` key reached through a new edge) lets a chained consumer join it in place of the dispatch
+/// hedge it gives a member with no row, so the consumer loses an `Unknown`. Shape (the chained census, async-channel
+/// `Sender::receiver_count`): the typer resolves `self.inner.blind()` in a producer member the hand arm cannot type, the
+/// callee is pure apart from an unread crate. The typed producer must publish NO row for the member the untyped one omits.
+#[test]
+fn a_typer_edge_to_a_disclosure_only_callee_makes_no_row_appear() {
+    let d = tmp("discl");
+    let t = d.join("tree");
+    std::fs::create_dir_all(t.join("src")).unwrap();
+    let manifest = "[package]\nname = \"t2a_discl\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nzzt2a_blind = \"1\"\n";
+    let lib = "pub struct In;\nimpl In { pub fn blind(&self) { zzt2a_blind::f() } }\npub struct S<C> { inner: C }\nimpl<C> S<C> { pub fn member(&self, x: impl Sized) { let _ = x; } }\n";
+    std::fs::write(t.join("Cargo.toml"), manifest).unwrap();
+    std::fs::write(t.join("src/lib.rs"), lib).unwrap();
+    let range = |needle: &str| -> (usize, usize) {
+        let a = lib.find(needle).unwrap();
+        (a, a + lib[a..].find(" }").unwrap() + 2)
+    };
+    let (a1, b1) = range("pub fn blind");
+    let (a2, b2) = range("pub fn member");
+    let typer = format!("candor-rust-typer {}; rust-analyzer ra_ap 0.0.358; rust-src 1.99.1 (x); rustc 1.99.1 (x)", env!("CARGO_PKG_VERSION"));
+    let typed_by = serde_json::json!({"typer": typer, "configurations": [{"id": "c00", "target": "aarch64-apple-darwin", "conditions": []}],
+        "plan": ["declared"], "environment": {}, "dependencies": []});
+    let h = serde_json::json!({
+        "handoff": {"format": 1, "typer": typer, "digest": "sha256", "typedBy": typed_by, "files": [
+            {"path": "Cargo.toml", "digest": sha256_hex(manifest.as_bytes())},
+            {"path": "src/lib.rs", "digest": sha256_hex(lib.as_bytes())}]},
+        "oracle": "candor-rust-typer-oracle/2",
+        "decls": [{"at": format!("src/lib.rs:{a1}-{b1}")}, {"at": format!("src/lib.rs:{a2}-{b2}")}],
+        "sites": [{"file": "src/lib.rs", "caller": format!("src/lib.rs:{a2}-{b2}"), "answers": {"c00": {"r": "resolved",
+            "callee": "t2a_discl::<In>::blind", "callee_at": format!("src/lib.rs:{a1}-{b1}"), "kind": "inherent", "origin": "member",
+            "target_kind": "Local", "self_path": "t2a_discl::In"}}}],
+    });
+    let hp = d.join("h.json");
+    std::fs::write(&hp, serde_json::to_vec(&h).unwrap()).unwrap();
+    let plain = scan(&t, &d.join("plain"), None, None, None);
+    let typed = scan(&t, &d.join("typed"), Some(&hp), None, None);
+    assert_eq!(typed.rc, 0, "{}", typed.stderr);
+    let blind = row(&plain, "In::blind").map(|r| r["invisible"].to_string()).unwrap_or_default();
+    assert!(blind.contains("zzt2a_blind"), "CONTROL: the callee is a disclosure-only row (pure + invisible): {blind}");
+    assert!(row(&plain, "S::member").is_none(), "CONTROL: the hand arm publishes no row for the member");
+    assert!(row(&typed, "S::member").is_none(), "the typed producer publishes no row the untyped one omits: {:?}", row(&typed, "S::member"));
+    assert_superset(&plain, &typed, "discl");
     let _ = std::fs::remove_dir_all(&d);
 }

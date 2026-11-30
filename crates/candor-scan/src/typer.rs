@@ -336,8 +336,10 @@ pub(crate) struct Tally {
     pub(crate) local_collision: usize,
     pub(crate) dep_joined: usize,
     pub(crate) dep_miss_covered: usize,
-    pub(crate) dep_kappa: usize,
+    pub(crate) dep_kappa_declined: usize,
     pub(crate) dep_classified: usize,
+    pub(crate) dep_disclosure_only: usize,
+    pub(crate) local_disclosure_only: usize,
     pub(crate) std_charged: usize,
     pub(crate) skipped_dispatch: usize,
     pub(crate) skipped_bodiless: usize,
@@ -386,6 +388,7 @@ pub(crate) fn unread_files(h: &Handoff, dir: &str, files: &[String]) -> Vec<Stri
 pub(crate) fn union(
     h: &Handoff,
     inp: &JoinIn<'_>,
+    hand_inferred: &HashMap<String, BTreeSet<&'static str>>,
     calls: &mut HashMap<String, BTreeSet<String>>,
     dep_seen: &mut HashMap<String, usize>,
     sink: DepSink<'_>,
@@ -491,6 +494,14 @@ pub(crate) fn union(
             }
             match &a.at {
                 Some(at) if mine.contains(&at.0) => match unit_of(at) {
+                    // SOUNDNESS R2112 — only an edge that CARRIES something: a callee the hand arm's fixpoint charges
+                    // (a concrete effect or an `Unknown`). An edge to a callee that is pure apart from an `invisible`
+                    // or a `dispatchesOn` key propagates that disclosure alone, which makes rows APPEAR in this report
+                    // that the hand arm omitted, and a chained consumer joining such a row withdraws the dispatch hedge
+                    // it gives a member with no row (measured on the chained census against 0.44.1: 571 consumer rows
+                    // lost an `Unknown`, 564 of them to `[]` + `invisible`). Declining the edge adds nothing; it removes
+                    // nothing the hand arm reports
+                    Ok(q) if !hand_inferred.get(q.as_str()).is_some_and(|e| !e.is_empty()) => t.local_disclosure_only += 1,
                     Ok(q) => {
                         if calls.entry(caller.clone()).or_default().insert(q.clone()) {
                             t.local_edges += 1;
@@ -511,6 +522,12 @@ pub(crate) fn union(
                     for k in dep_keys(a) {
                         for cr in [real.clone(), real.replace('-', "_")] {
                             if let Some(de) = inp.deps_idx.by_key.get(&format!("{cr}#{k}")) {
+                                // the same rule for a joined entry: only one that carries an effect or an `Unknown`
+                                hit = true;
+                                if de.effects.is_empty() {
+                                    t.dep_disclosure_only += 1;
+                                    break;
+                                }
                                 apply_dep_fn(de, &caller, DepSink {
                                     direct: &mut *direct, hosts: &mut *hosts, cmds: &mut *cmds, paths: &mut *paths,
                                     tables: &mut *tables, incomplete: &mut *incomplete, unknown_why: &mut *unknown_why,
@@ -546,12 +563,11 @@ pub(crate) fn union(
                     } else if classified {
                         t.dep_classified += 1;
                     } else {
-                        // no report to join and no classifier answer: the κ ledger, exactly as a FLOORED hand-arm call
-                        // into the crate (the hand arm files only those; a call the classifier answers is not blind).
-                        // The coverage filter downstream keeps it as `invisible` only for a genuinely blind crate
-                        *dep_seen.entry(alias.clone()).or_insert(0) += 1;
-                        blind_direct.entry(caller.clone()).or_default().insert(alias.clone());
-                        t.dep_kappa += 1;
+                        // no report to join and no classifier answer: the hand arm would file a κ-ledger entry
+                        // (`invisible`) for a floored call. The union does NOT (SOUNDNESS R2112, above): a disclosure-only
+                        // addition materialises rows a chained consumer then joins in place of its own hedge. Counted.
+                        let _ = (&mut *dep_seen, &mut *blind_direct);
+                        t.dep_kappa_declined += 1;
                     }
                 }
             }
