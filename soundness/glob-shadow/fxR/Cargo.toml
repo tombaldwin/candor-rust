@@ -1,0 +1,8 @@
+[package]
+name = "gshr"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+tokio = { version = "1", features = ["fs"] }
+depl = { path = "../depl" }
+[workspace]

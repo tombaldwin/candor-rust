@@ -1,0 +1,7 @@
+[package]
+name = "gshj"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+depb = { path = "../depb" }
+[workspace]

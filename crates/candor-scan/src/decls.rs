@@ -2443,6 +2443,10 @@ pub(crate) const NS_TYPES_MARK: &str = "\u{1}ns-types";
 /// name in module `m` (the `#[cfg]` twin of a re-export: `#[cfg(unix)] mod m { pub fn g() {..} }` / `#[cfg(not(unix))] mod m { pub use ..::p as g; }`)
 /// is an ARM of the re-export table's key `m::g`, as a declared TYPE twin already is (`build_reexport_names`, R1489's rule).
 pub(crate) const NS_FNS_MARK: &str = "\u{1}ns-fns";
+/// SOUNDNESS R2139 — an ENUM a module declares, as `module` = `<module>::<Enum>` and `name` = its variants (`NS_SEP`-joined, every
+/// `#[cfg]` arm). A glob of the enum (`use self::E::*`) imports exactly those, which is what lets the R2139 hedge prove that such
+/// a glob does not supply `Ok`/`Some`/a same-named fn. Read ONLY into `NsIndex::enum_variants`, never as a module.
+pub(crate) const NS_ENUM_MARK: &str = "\u{1}ns-enum";
 
 /// SOUNDNESS R1697/R1702 — ONE MODULE NAMESPACE PER MODULE, for the question every re-export route answers in its own slice:
 /// "what does the name `x`, written in (or below) module `m`, denote?". Built once per scan from the merged edges and
@@ -2495,6 +2499,8 @@ pub(crate) struct NsIndex {
     pub(crate) types: HashMap<String, std::collections::HashSet<String>>,
     /// SOUNDNESS R1932 — `module::name` of every FREE FN a module body declares (`NS_FNS_MARK`).
     pub(crate) declared_fns: std::collections::HashSet<String>,
+    /// SOUNDNESS R2139 — `<module>::<Enum>` -> its variant names (`NS_ENUM_MARK`). Not a module: no other reader consults it.
+    pub(crate) enum_variants: HashMap<String, std::collections::HashSet<String>>,
     /// Pass B answers of `resolve_memo` (the installed table no longer changes then), by caller and key
     memo: std::sync::Mutex<HashMap<String, Option<Vec<String>>>>,
 }
@@ -2529,6 +2535,9 @@ impl NsIndex {
                     for n in e.name.split(NS_SEP).filter(|n| !n.is_empty()) {
                         ns.declared_fns.insert(qualify(&e.module, n));
                     }
+                }
+                NS_ENUM_MARK => {
+                    ns.enum_variants.entry(e.module.clone()).or_default().extend(e.name.split(NS_SEP).filter(|n| !n.is_empty()).map(str::to_string));
                 }
                 NS_TYPES_MARK => {
                     ns.types.entry(e.module.clone()).or_default().extend(e.name.split(NS_SEP).filter(|n| !n.is_empty()).map(str::to_string));
@@ -3257,6 +3266,18 @@ fn collect_private_uses_in(
                         used.insert(alias.clone());
                         names.push(alias);
                     }
+                }
+                syn::Item::Enum(en) if include_tests || !is_cfg_test(&en.attrs) => {
+                    let n = en.ident.to_string();
+                    out.push(Reexport {
+                        module: qualify(modpath, &n),
+                        from: Vec::new(),
+                        name: en.variants.iter().map(|v| v.ident.to_string()).collect::<Vec<_>>().join(&NS_SEP.to_string()),
+                        alias: NS_ENUM_MARK.to_string(),
+                        cfg_gated: false,
+                    });
+                    declared.insert(n.clone());
+                    names.push(n);
                 }
                 syn::Item::Macro(m) if m.ident.is_none() => opaque = true,
                 // a `macro_rules!` definition is textually scoped, not a path-namespace binding: recording it would let a
@@ -4350,7 +4371,8 @@ pub(crate) fn fninfo(
     // longer LOST, so a std/covered call classifies as it would at module level and an external crate is
     // disclosed in the ledger exactly as a module-level `use` would disclose it. Never fabrication: it only
     // resolves a name to its already-declared origin — a genuinely-local pure call stays pure.
-    let unread_hints = unread_hints(block, modpath);
+    let mut unread_hints = unread_hints(block, modpath);
+    unread_hints.extend(r2139_glob_sites(block, modpath, local_macros)); // SOUNDNESS R2139 — `?` entries, see there
     let mut local_uses = HashMap::new();
     // VEIN A — a body-local `use self::a::Tx` is relative to the fn's module, and `collect_use` can only
     // anchor it if the map it writes into says which module that is. Seeded for the walk and removed
@@ -8774,6 +8796,408 @@ pub(crate) fn glob_shadow_hints(block: &syn::Block, modpath: &str) -> Vec<String
         }
     }
     let mut v = V { modpath, scopes: Vec::new(), out: Default::default() };
+    v.visit_block(block);
+    v.out.into_iter().collect()
+}
+
+/// SOUNDNESS R2139 — `?<glob>\u{1}<readings>\u{1}<name>\u{1}<ns>\u{1}<stoppers>`: a name this body RESOLVES BY SCOPE (the head
+/// of a call path, `g(..)` or `m::g(..)`, or a call head found in a macro's tokens) written under a BODY-level glob `use
+/// <glob>::*`, with no binding that provably beats the glob between them. rustc resolves such a name INTO the glob whenever the
+/// glob supplies it, over every binding outside the glob's block: module items, named, renamed and glob `use`s of the module,
+/// `use`s and `let`s of an enclosing block, the fn's parameters, the prelude and module heads (EXECUTED,
+/// `soundness/glob-shadow/fxG`). The engine follows the outer binding; `scan.rs` hedges the unit wherever the glob may supply
+/// the name (`may_supply_through_glob`). Nothing here is resolved: this is the syntax, read in the over-approximating direction.
+///
+/// * `<readings>`: `=` and the crate-root-relative module(s) the glob may name (`lang::glob_targets`, `\u{2}`-joined; the root
+///   is the empty path) — one for a `crate::`/`self::`/`super::` head, two for a relative head; EMPTY when this walk cannot
+///   place the path at all (a nested `mod`, a `::`-anchored path, a head a block rebinds), which the consumer reads as unproven.
+/// * `<ns>`: `v` when the name is used as a VALUE (a one-segment call), `t` when it heads a longer path (types namespace).
+/// * `<stoppers>`: the targets (`\u{2}`-joined, each `\u{3}`-joined readings) of every named `use` of the name between the
+///   call and the glob. A `use` beats the glob only in the namespace its target occupies, which is not known here, so the
+///   consumer counts a stopper only where the target is PROVEN to bind that namespace.
+///
+/// What provably beats the glob, and so ends the walk (each EXECUTED in `fxG`): an item of the right namespace in the glob's
+/// block or a block nested in it (`fn`/`const`/`static`/tuple or unit `struct` for a value; `mod`/`struct`/`enum`/`union`/
+/// `type`/`trait` for a path head), a `let` or closure parameter in such a block before the use (values only, and not across a
+/// nested `fn`, which cannot see locals), and a nested fn's own parameters. Anything else — a `match`/`if let` binding, a
+/// generic parameter, a type-only item over a value — does not end it, which can only widen the hedge.
+pub(crate) fn r2139_glob_sites(block: &syn::Block, modpath: &str, local_macros: &HashMap<String, String>) -> Vec<String> {
+    use std::collections::{BTreeSet, HashSet};
+    use syn::visit::Visit;
+    #[derive(Default)]
+    struct Scope {
+        /// (written prefix, readings)
+        globs: Vec<(String, Vec<String>)>,
+        values: HashSet<String>,
+        types: HashSet<String>,
+        /// a local (`let`, closure or fn parameter): a VALUE binding that a nested `fn` cannot see
+        locals: HashSet<String>,
+        /// alias -> target readings, each `\u{3}`-joined
+        uses: HashMap<String, Vec<String>>,
+        /// a nested `fn`/`impl` body starts here: locals of the scopes OUTSIDE it are not visible inside
+        item_boundary: bool,
+        /// an inline `mod` starts here: nothing of the enclosing blocks is visible inside it
+        mod_barrier: bool,
+    }
+    struct V<'m> {
+        modpath: &'m str,
+        local_macros: &'m HashMap<String, String>,
+        scopes: Vec<Scope>,
+        out: BTreeSet<String>,
+        in_mod: usize,
+    }
+    const KW: &[&str] = &[
+        "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for", "if",
+        "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct",
+        "super", "trait", "true", "type", "unsafe", "use", "where", "while", "yield", "box", "try", "union", "macro_rules",
+    ];
+    /// a glob or `use` written where this walk cannot say which module a relative path starts from (inside a nested `mod`):
+    /// its readings are left EMPTY, which the consumer reads as "unproven"
+    const NO_READING: &str = "\u{0}";
+    fn use_tree(t: &syn::UseTree, prefix: &mut Vec<String>, modpath: &str, sc: &mut Scope) {
+        match t {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                use_tree(&p.tree, prefix, modpath, sc);
+                prefix.pop();
+            }
+            syn::UseTree::Group(g) => {
+                for x in &g.items {
+                    use_tree(x, prefix, modpath, sc);
+                }
+            }
+            syn::UseTree::Glob(_) => {
+                sc.globs.push((prefix.join("::"), if modpath == NO_READING { Vec::new() } else { crate::lang::glob_targets(prefix, modpath) }));
+            }
+            syn::UseTree::Name(n) => {
+                let (alias, full) = if n.ident == "self" {
+                    (prefix.last().cloned().unwrap_or_default(), prefix.clone())
+                } else {
+                    let mut f = prefix.clone();
+                    f.push(n.ident.to_string());
+                    (n.ident.to_string(), f)
+                };
+                sc.uses.entry(alias).or_default().push(crate::lang::glob_targets(&full, modpath).join("\u{3}"));
+            }
+            syn::UseTree::Rename(r) => {
+                let mut f = prefix.clone();
+                if r.ident != "self" {
+                    f.push(r.ident.to_string());
+                }
+                sc.uses.entry(r.rename.to_string()).or_default().push(crate::lang::glob_targets(&f, modpath).join("\u{3}"));
+            }
+        }
+    }
+    fn pat_idents(p: &syn::Pat, out: &mut HashSet<String>) {
+        struct P<'o>(&'o mut HashSet<String>);
+        impl<'ast> Visit<'ast> for P<'_> {
+            fn visit_pat_ident(&mut self, i: &'ast syn::PatIdent) {
+                self.0.insert(i.ident.to_string());
+                syn::visit::visit_pat_ident(self, i);
+            }
+        }
+        P(out).visit_pat(p);
+    }
+    impl V<'_> {
+        /// `value`: the name is used as a value (a one-segment call); otherwise it heads a longer path.
+        fn under_globs(&mut self, name: &str, value: bool) {
+            if KW.contains(&name) {
+                return;
+            }
+            let V { scopes, out, .. } = self;
+            let mut stoppers: Vec<String> = Vec::new();
+            let mut locals_visible = true;
+            for sc in scopes.iter().rev() {
+                if value && (sc.values.contains(name) || locals_visible && sc.locals.contains(name)) {
+                    return;
+                }
+                if !value && sc.types.contains(name) {
+                    return;
+                }
+                if let Some(t) = sc.uses.get(name) {
+                    stoppers.extend(t.iter().cloned());
+                }
+                for (w, rs) in &sc.globs {
+                    out.insert(format!(
+                        "?{w}\u{1}{}\u{1}{name}\u{1}{}\u{1}{}",
+                        // `=` marks the field PRESENT, so the crate root's reading (the empty path) is not read as "none"
+                        if rs.is_empty() { String::new() } else { format!("={}", rs.join("\u{2}")) },
+                        if value { "v" } else { "t" },
+                        stoppers.join("\u{2}")
+                    ));
+                }
+                if sc.item_boundary {
+                    locals_visible = false;
+                }
+                if sc.mod_barrier {
+                    return;
+                }
+            }
+        }
+        fn any_glob(&self) -> bool {
+            for sc in self.scopes.iter().rev() {
+                if !sc.globs.is_empty() {
+                    return true;
+                }
+                if sc.mod_barrier {
+                    return false;
+                }
+            }
+            false
+        }
+        /// Call heads in a macro's tokens: an identifier followed by `(` or `::` (not after `.`, `::` or `$`), and through an
+        /// invoked crate-local `macro_rules!` its template's (R48, `local_macros`). A template that calls a METAVARIABLE
+        /// (`$f(..)`, `$m::g(..)`) may call any identifier of the invocation, so then every identifier counts.
+        fn macro_heads(&mut self, ts: &proc_macro2::TokenStream, expanding: &mut HashSet<String>, every: &mut bool, out: &mut Vec<(String, bool)>) {
+            use proc_macro2::{Delimiter, TokenTree};
+            let toks: Vec<TokenTree> = ts.clone().into_iter().collect();
+            for (i, t) in toks.iter().enumerate() {
+                match t {
+                    TokenTree::Group(g) => self.macro_heads(&g.stream(), expanding, every, out),
+                    TokenTree::Ident(id) => {
+                        let s = id.to_string();
+                        let prev_blocks = i > 0
+                            && matches!(&toks[i - 1], TokenTree::Punct(p) if p.as_char() == '.' || p.as_char() == '$'
+                                || p.as_char() == ':' && i > 1 && matches!(&toks[i - 2], TokenTree::Punct(q) if q.as_char() == ':'));
+                        let next = toks.get(i + 1);
+                        let paren = matches!(next, Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis);
+                        let path = matches!(next, Some(TokenTree::Punct(p)) if p.as_char() == ':')
+                            && matches!(toks.get(i + 2), Some(TokenTree::Punct(p)) if p.as_char() == ':');
+                        let bang = matches!(next, Some(TokenTree::Punct(p)) if p.as_char() == '!');
+                        if !prev_blocks && (paren || path) {
+                            out.push((s.clone(), paren));
+                        }
+                        if bang {
+                            if let Some(body) = self.local_macros.get(&s).cloned() {
+                                if expanding.insert(s.clone()) {
+                                    if let Ok(tts) = body.parse::<proc_macro2::TokenStream>() {
+                                        let tv: Vec<TokenTree> = tts.clone().into_iter().collect();
+                                        // `$x (` or `$x ::` anywhere in the template: a call through a metavariable
+                                        fn meta_call(v: &[TokenTree]) -> bool {
+                                            v.iter().enumerate().any(|(j, t)| match t {
+                                                TokenTree::Group(g) => meta_call(&g.stream().into_iter().collect::<Vec<_>>()),
+                                                TokenTree::Punct(p) if p.as_char() == '$' => {
+                                                    matches!(v.get(j + 1), Some(TokenTree::Ident(_)))
+                                                        && matches!(v.get(j + 2), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis)
+                                                        || matches!(v.get(j + 2), Some(TokenTree::Punct(q)) if q.as_char() == ':')
+                                                }
+                                                _ => false,
+                                            })
+                                        }
+                                        if meta_call(&tv) {
+                                            *every = true;
+                                        }
+                                        self.macro_heads(&tts, expanding, every, out);
+                                    }
+                                    expanding.remove(&s);
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        fn idents(ts: &proc_macro2::TokenStream, out: &mut Vec<(String, bool)>) {
+            for t in ts.clone() {
+                match t {
+                    proc_macro2::TokenTree::Ident(i) => {
+                        out.push((i.to_string(), true));
+                        out.push((i.to_string(), false));
+                    }
+                    proc_macro2::TokenTree::Group(g) => Self::idents(&g.stream(), out),
+                    _ => {}
+                }
+            }
+        }
+        fn path_head(&mut self, p: &syn::ExprPath) {
+            if p.qself.is_some() || p.path.leading_colon.is_some() {
+                return;
+            }
+            let n = p.path.segments.len();
+            if n == 1 {
+                self.under_globs(&p.path.segments[0].ident.to_string(), true);
+            } else if n >= 2 {
+                self.under_globs(&p.path.segments[0].ident.to_string(), false);
+            }
+        }
+        fn item_scope(&self, it: &syn::Item, sc: &mut Scope) {
+            match it {
+                syn::Item::Use(u) => {
+                    // `use ::dep::*` names an external crate whatever the module: its readings are not crate-local
+                    let mp = if self.in_mod > 0 || u.leading_colon.is_some() { NO_READING } else { self.modpath };
+                    use_tree(&u.tree, &mut Vec::new(), mp, sc);
+                }
+                syn::Item::Fn(x) => {
+                    sc.values.insert(x.sig.ident.to_string());
+                }
+                syn::Item::Const(x) => {
+                    sc.values.insert(x.ident.to_string());
+                }
+                syn::Item::Static(x) => {
+                    sc.values.insert(x.ident.to_string());
+                }
+                syn::Item::Struct(x) => {
+                    sc.types.insert(x.ident.to_string());
+                    if !matches!(x.fields, syn::Fields::Named(_)) {
+                        sc.values.insert(x.ident.to_string());
+                    }
+                }
+                syn::Item::Enum(x) => {
+                    sc.types.insert(x.ident.to_string());
+                }
+                syn::Item::Union(x) => {
+                    sc.types.insert(x.ident.to_string());
+                }
+                syn::Item::Type(x) => {
+                    sc.types.insert(x.ident.to_string());
+                }
+                syn::Item::Trait(x) => {
+                    sc.types.insert(x.ident.to_string());
+                }
+                syn::Item::Mod(x) => {
+                    sc.types.insert(x.ident.to_string());
+                }
+                _ => {}
+            }
+        }
+    }
+    impl<'ast> Visit<'ast> for V<'_> {
+        fn visit_block(&mut self, b: &'ast syn::Block) {
+            let mut sc = Scope::default();
+            for st in &b.stmts {
+                if let syn::Stmt::Item(it) = st {
+                    self.item_scope(it, &mut sc);
+                }
+            }
+            // A RELATIVE glob head (`use zz::*`, `use E::*`) that a block binds itself (`use crate::x as zz;`, a block `mod`/`enum`)
+            // names what that binding names, not either reading: unproven.
+            let rebound = |h: &str, sc: &Scope, outer: &[Scope]| {
+                let hit = |s: &Scope| s.uses.contains_key(h) || s.types.contains(h);
+                if hit(sc) {
+                    return true;
+                }
+                for o in outer.iter().rev() {
+                    if hit(o) {
+                        return true;
+                    }
+                    if o.mod_barrier {
+                        break;
+                    }
+                }
+                false
+            };
+            let heads: Vec<(usize, String)> = sc
+                .globs
+                .iter()
+                .enumerate()
+                .filter_map(|(i, (w, _))| w.split("::").next().filter(|h| !matches!(*h, "crate" | "self" | "super")).map(|h| (i, h.to_string())))
+                .collect();
+            for (i, h) in heads {
+                if h.is_empty() || rebound(&h, &sc, &self.scopes) {
+                    sc.globs[i].1.clear();
+                }
+            }
+            self.scopes.push(sc);
+            for st in &b.stmts {
+                match st {
+                    syn::Stmt::Local(l) => {
+                        if let Some(init) = &l.init {
+                            self.visit_expr(&init.expr);
+                            if let Some((_, e)) = &init.diverge {
+                                self.visit_expr(e);
+                            }
+                        }
+                        for a in &l.attrs {
+                            self.visit_attribute(a);
+                        }
+                        let mut ids = HashSet::new();
+                        pat_idents(&l.pat, &mut ids);
+                        if let Some(sc) = self.scopes.last_mut() {
+                            sc.locals.extend(ids);
+                        }
+                    }
+                    other => self.visit_stmt(other),
+                }
+            }
+            self.scopes.pop();
+        }
+        fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+            let mut sc = Scope { item_boundary: true, ..Default::default() };
+            for i in &f.sig.inputs {
+                if let syn::FnArg::Typed(t) = i {
+                    pat_idents(&t.pat, &mut sc.locals);
+                }
+            }
+            self.scopes.push(sc);
+            syn::visit::visit_item_fn(self, f);
+            self.scopes.pop();
+        }
+        fn visit_item_impl(&mut self, i: &'ast syn::ItemImpl) {
+            self.scopes.push(Scope { item_boundary: true, ..Default::default() });
+            syn::visit::visit_item_impl(self, i);
+            self.scopes.pop();
+        }
+        fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
+            let mut sc = Scope { item_boundary: true, ..Default::default() };
+            for i in &f.sig.inputs {
+                if let syn::FnArg::Typed(t) = i {
+                    pat_idents(&t.pat, &mut sc.locals);
+                }
+            }
+            self.scopes.push(sc);
+            syn::visit::visit_impl_item_fn(self, f);
+            self.scopes.pop();
+        }
+        fn visit_item_mod(&mut self, m: &'ast syn::ItemMod) {
+            self.scopes.push(Scope { mod_barrier: true, item_boundary: true, ..Default::default() });
+            self.in_mod += 1;
+            syn::visit::visit_item_mod(self, m);
+            self.in_mod -= 1;
+            self.scopes.pop();
+        }
+        fn visit_expr_closure(&mut self, c: &'ast syn::ExprClosure) {
+            let mut sc = Scope::default();
+            for p in &c.inputs {
+                pat_idents(p, &mut sc.locals);
+            }
+            self.scopes.push(sc);
+            syn::visit::visit_expr_closure(self, c);
+            self.scopes.pop();
+        }
+        fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
+            if let syn::Expr::Path(p) = &*c.func {
+                self.path_head(p);
+            }
+            syn::visit::visit_expr_call(self, c);
+        }
+        fn visit_macro(&mut self, m: &'ast syn::Macro) {
+            if self.any_glob() {
+                let mut heads = Vec::new();
+                let mut every = false;
+                let mut expanding = HashSet::new();
+                // the macro's own name: a crate-local `macro_rules!` invoked by a one-segment path injects its template here
+                let mut named = proc_macro2::TokenStream::new();
+                if m.path.segments.len() == 1 && m.path.leading_colon.is_none() {
+                    let id = &m.path.segments[0].ident;
+                    named.extend([
+                        proc_macro2::TokenTree::Ident(id.clone()),
+                        proc_macro2::TokenTree::Punct(proc_macro2::Punct::new('!', proc_macro2::Spacing::Alone)),
+                    ]);
+                }
+                self.macro_heads(&named, &mut expanding, &mut every, &mut heads);
+                self.macro_heads(&m.tokens, &mut expanding, &mut every, &mut heads);
+                if every {
+                    Self::idents(&m.tokens, &mut heads);
+                }
+                for (h, value) in heads {
+                    self.under_globs(&h, value);
+                }
+            }
+            syn::visit::visit_macro(self, m);
+        }
+    }
+    let mut v = V { modpath, local_macros, scopes: Vec::new(), out: Default::default(), in_mod: 0 };
     v.visit_block(block);
     v.out.into_iter().collect()
 }

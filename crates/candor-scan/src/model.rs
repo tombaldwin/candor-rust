@@ -409,8 +409,11 @@ pub(crate) struct FnInfo {
     /// anchors at the crate ROOT (`crate::f()`, `super::f()` one level down), which the path expansion hands on as the bare
     /// leaf `f`. SOUNDNESS R2135: `!<module>\u{1}<name>` for a one-segment call written under a body glob of `<module>` with
     /// no explicit binding of `name` in between, and `!<module>\u{1}` for a macro there (`decls::glob_shadow_hints`). Read only
-    /// where a file of the crate went unread or an `include!` could not be read (`scan.rs`). Cached (`cache_schema` rev247): a
-    /// pre-rev entry would deserialize it EMPTY or without the `!` entries, which reproduces the silence.
+    /// where a file of the crate went unread or an `include!` could not be read (`scan.rs`). SOUNDNESS R2139:
+    /// `?<glob>\u{1}<readings>\u{1}<name>\u{1}<v|t>\u{1}<stoppers>` for a name resolved by scope (a call head, or one in a
+    /// macro's tokens) under a body glob, read in a COMPLETE scan too (`decls::r2139_glob_sites`, the scan.rs R2139 hedge).
+    /// Cached (`cache_schema` rev248): a pre-rev entry would deserialize it EMPTY or without the `!`/`?` entries, which
+    /// reproduces the silence.
     #[serde(rename = "uh", default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) unread_hints: Vec<String>,
     /// STEP 0b instrument only (`sidecar.rs`): the notes the collector made at this body's call sites (refusals, dispatches,

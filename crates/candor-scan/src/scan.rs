@@ -5134,6 +5134,87 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 }
             }
         }
+        // §4 HONESTY — SOUNDNESS R2139, A BODY-LEVEL GLOB SHADOWS EVERY BINDING OUTSIDE ITS BLOCK, AND THIS ENGINE FOLLOWED THE
+        // OUTER ONE. `use crate::other::g;` beside `fn t() { use crate::zz::*; g() }`: the glob is an inner scope, so rustc
+        // resolves `g` INTO `zz` whenever `zz` supplies it — over module items, named/renamed/glob `use`s, an enclosing block's
+        // `use`/`let`, the fn's parameters, the prelude and a module head (`other::og()`) alike — while the call list carries the
+        // outer binding. On 0.44.2 every such unit read the outer callee's effects only (`deny Env` and `deny Env Unknown` exit
+        // 0 over a glob callee that reads the environment; EXECUTED, `soundness/glob-shadow/fxG`).
+        //
+        // A HEDGE, NOT A RESOLUTION: deciding what the glob imports needs name resolution with visibility, which is the real
+        // typer's job (two hand resolutions of it fabricated). SITE-LEVEL: the unit whose body writes the name under the glob
+        // (`decls::r2139_glob_sites`) carries `Unknown` naming the glob and the name. The ONE exclusion is absence, proven in
+        // the over-approximating direction: the glob is of a crate-local module whose namespace this scan read whole, and
+        // neither that module nor anything its globs reach binds the name in ANY namespace at ANY visibility
+        // (`glob_may_supply`). A binding between the use and the glob counts only where it is proven to occupy the name's
+        // namespace. Anything unproven — an external or unplaced glob, an unread or macro-opaque module, a relative head this
+        // pass cannot place — hedges. And one case needs no hedge because nothing is lost: the engine already reads the call as
+        // the glob's own binding — its path names `crate::<module>::<name>`, or it stayed a BARE leaf (nothing outside the glob
+        // bound it, so no outer binding was followed) and `<module>` declares that free fn, which the call graph links by leaf or
+        // hedges `ambiguous:` beside a same-named def (`{ use crate::zz::*; free_x() }` with no other `free_x` in scope — the
+        // common shape, where a hedge would only over-disclose).
+        {
+            let ns_guard = crate::lang::ns_cell().read().ok();
+            let ns = ns_guard.as_ref().and_then(|g| g.as_ref());
+            for h in &f.unread_hints {
+                let Some(r) = h.strip_prefix('?') else { continue };
+                let mut it = r.split('\u{1}');
+                let (Some(written), Some(readings), Some(name), Some(kind), Some(stoppers)) =
+                    (it.next(), it.next(), it.next(), it.next(), it.next())
+                else {
+                    continue;
+                };
+                let value = kind == "v";
+                let readings: Vec<&str> = readings.strip_prefix('=').map(|r| r.split('\u{2}').collect()).unwrap_or_default();
+                let supplies = match ns {
+                    None => true, // CANDOR_R1697_OFF: no namespace index, nothing is proven
+                    Some(ns) => {
+                        // a stopper beats the glob only where its target is PROVEN to bind the name's namespace
+                        let stopped = !stoppers.is_empty()
+                            && stoppers.split('\u{2}').any(|t| {
+                                // the first reading is the anchored target, or the importing module's own child path; a free fn
+                                // declared there binds the VALUE namespace, a module read there the TYPE namespace (E0255 makes
+                                // either the only binding of that name in its module)
+                                let p = t.split('\u{3}').next().unwrap_or("");
+                                !p.is_empty() && if value { ns.declared_fns.contains(p) } else { ns.names.contains_key(p) }
+                            });
+                        !stopped
+                            && match glob_place(ns, &readings) {
+                                // the engine already reads a call of this unit as the glob's own binding: written through the
+                                // module (`crate::<m>::<name>`, or a longer path under it for a head), or — for a free fn `<m>`
+                                // DECLARES — left a BARE leaf because nothing outside the glob bound it, which the call graph
+                                // links by leaf to that fn (or, beside another same-named def, hedges `ambiguous:`)
+                                Some(m) if f.calls.iter().any(|c| {
+                                    !c.method && !c.is_macro && !c.typed && {
+                                        let p = c.path.strip_prefix("crate::").unwrap_or(&c.path);
+                                        let want = crate::decls::qualify(m, name);
+                                        if value {
+                                            p == want || c.path == name && ns.declared_fns.contains(&want)
+                                        } else {
+                                            p.starts_with(&format!("{want}::"))
+                                        }
+                                    }
+                                }) =>
+                                {
+                                    false
+                                }
+                                Some(m) => glob_may_supply(ns, m, name, &unread_scope, &opaque_scope, &mut HashSet::new()),
+                                None => true,
+                            }
+                    }
+                };
+                if !supplies {
+                    continue;
+                }
+                if crate::lang::reach_debug() {
+                    eprintln!("R2139HEDGE\t{}\t{written}\t{name}\t{kind}", f.qual); // §E1 REACH COUNTER
+                }
+                direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                unknown_why.entry(f.qual.clone()).or_default().insert(format!(
+                    "unresolved:`{name}` may resolve through the body-level glob `use {written}::*` (which shadows every binding outside its block) and this scan did not decide which binding it names"
+                ));
+            }
+        }
         // DROP-GLUE (#3): local types this fn CONSTRUCTS that have a local `impl Drop`. The `Drop::drop`
         // body runs at scope exit — an implicit edge the call graph misses, so a guard that flushes/closes
         // on drop read silent-pure. Collected per-call below (a `T::*` associated-fn call where `T` has a
@@ -14704,4 +14785,56 @@ fn splice_gate(text: &str, claims: &crate::mbe::ArmClaims) -> bool {
         return true;
     }
     text.contains('!')
+}
+
+/// SOUNDNESS R2139 — the ONE crate-local module a body glob's readings (`decls::r2139_glob_sites`, crate-root-relative) PROVABLY
+/// name, or `None` when that is not proven. An anchored glob (`crate::`/`self::`/`super::`) has one reading and names it when it is
+/// a module whose namespace this scan read. A relative head has two (`<here>::h::..` and `h::..`); the first is a CHILD MODULE of
+/// the importing module exactly when it is one this scan read (a child `mod h` and any other binding of `h` in one module is
+/// E0255, and a `use` path naming both it and an extern crate `h` is E0659), so only that reading is ever accepted. An ENUM the
+/// scan read declared at that path (`NsIndex::enum_variants`) is placed too: its glob imports its variants and nothing else. No
+/// reading (the walk could not place the path) is `None`.
+fn glob_place<'a>(ns: &crate::decls::NsIndex, readings: &[&'a str]) -> Option<&'a str> {
+    let r = *readings.first()?;
+    (ns.names.contains_key(r) || ns.enum_variants.contains_key(r)).then_some(r)
+}
+
+/// SOUNDNESS R2139 — may module `m`'s namespace hand `name` to a glob of it? `false` ONLY when proven absent: `m` and every module
+/// its globs reach were read whole (a namespace marker, no item macro or `include!`, nothing unread, no external or unplaced
+/// glob) and none binds `name` in any namespace at any visibility. Visibility is deliberately NOT consulted — a private binding
+/// counts as a supply — because a visibility narrowing is an exclusion this hedge cannot prove; it can only over-hedge.
+fn glob_may_supply(
+    ns: &crate::decls::NsIndex,
+    m: &str,
+    name: &str,
+    unread_scope: &HashMap<String, HashSet<String>>,
+    opaque_scope: &HashSet<String>,
+    seen: &mut HashSet<String>,
+) -> bool {
+    if !seen.insert(m.to_string()) {
+        return false; // already answered on this walk (a cycle adds nothing)
+    }
+    if let Some(vs) = ns.enum_variants.get(m) {
+        // an enum's glob imports exactly its variants (all public, every `#[cfg]` arm listed); a derive adds no variant
+        return vs.contains(name);
+    }
+    let Some(names) = ns.names.get(m) else { return true };
+    if ns.opaque.contains(m)
+        || ns.unplaced_local.contains(m)
+        || ns.ext_globs.get(m).is_some_and(|v| !v.is_empty())
+        || unread_scope.contains_key(m)
+        || opaque_scope.contains(m)
+        || names.contains(name)
+    {
+        return true;
+    }
+    let srcs: Vec<String> = ns
+        .placed
+        .get(m)
+        .into_iter()
+        .flatten()
+        .cloned()
+        .chain(ns.private_placed.iter().filter(|(o, _)| o == m).map(|(_, s)| s.clone()))
+        .collect();
+    srcs.iter().any(|s| glob_may_supply(ns, s, name, unread_scope, opaque_scope, seen))
 }

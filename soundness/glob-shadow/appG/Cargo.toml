@@ -1,0 +1,9 @@
+[package]
+name = "gshapp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+gshlib = { path = "../fxG" }
+depa = { path = "../depa" }
+
+[workspace]
