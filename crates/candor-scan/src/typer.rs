@@ -337,6 +337,7 @@ pub(crate) struct Tally {
     pub(crate) dep_joined: usize,
     pub(crate) dep_miss_covered: usize,
     pub(crate) dep_kappa: usize,
+    pub(crate) dep_classified: usize,
     pub(crate) std_charged: usize,
     pub(crate) skipped_dispatch: usize,
     pub(crate) skipped_bodiless: usize,
@@ -524,20 +525,12 @@ pub(crate) fn union(
                             break;
                         }
                     }
-                    if hit {
-                        t.dep_joined += 1;
-                    } else if covered {
-                        t.dep_miss_covered += 1;
-                    } else {
-                        // no report to join: the κ ledger, exactly as a floored hand-arm call into the crate (the
-                        // coverage filter downstream keeps it as `invisible` only for a genuinely blind crate)
-                        *dep_seen.entry(alias.clone()).or_insert(0) += 1;
-                        blind_direct.entry(caller.clone()).or_default().insert(alias.clone());
-                        t.dep_kappa += 1;
-                    }
                     // a named external sink is classified by its definition path as well (concrete effects only)
+                    let mut classified = false;
                     for sp in classify_spellings(a) {
-                        for e in candor_classify::classify_all(&alias, &sp.replacen(&krate, &alias, 1)).unwrap_or_default() {
+                        let effs = candor_classify::classify_all(&alias, &sp.replacen(&krate, &alias, 1)).unwrap_or_default();
+                        classified |= effs.iter().any(|e| *e != "Unknown");
+                        for e in effs {
                             if e != "Unknown" && !hand_direct.get(&caller).is_some_and(|s| s.contains(e)) && direct.entry(caller.clone()).or_default().insert(e) {
                                 if candor_classify::also_hides_locator(e) {
                                     incomplete.entry(caller.clone()).or_default().insert(e);
@@ -545,6 +538,20 @@ pub(crate) fn union(
                                 t.std_charged += 1;
                             }
                         }
+                    }
+                    if hit {
+                        t.dep_joined += 1;
+                    } else if covered {
+                        t.dep_miss_covered += 1;
+                    } else if classified {
+                        t.dep_classified += 1;
+                    } else {
+                        // no report to join and no classifier answer: the κ ledger, exactly as a FLOORED hand-arm call
+                        // into the crate (the hand arm files only those; a call the classifier answers is not blind).
+                        // The coverage filter downstream keeps it as `invisible` only for a genuinely blind crate
+                        *dep_seen.entry(alias.clone()).or_insert(0) += 1;
+                        blind_direct.entry(caller.clone()).or_default().insert(alias.clone());
+                        t.dep_kappa += 1;
                     }
                 }
             }
