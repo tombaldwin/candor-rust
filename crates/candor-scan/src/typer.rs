@@ -333,6 +333,7 @@ pub(crate) struct Tally {
     pub(crate) caller_ambiguous: usize,
     pub(crate) local_edges: usize,
     pub(crate) local_unmapped: usize,
+    pub(crate) local_collision: usize,
     pub(crate) dep_joined: usize,
     pub(crate) dep_miss_covered: usize,
     pub(crate) dep_kappa: usize,
@@ -406,9 +407,25 @@ pub(crate) fn union(
             units.entry((rf, a, b)).or_default().push(f.qual.clone());
         }
     }
+    // A candor KEY that names more than one source fn cannot carry one of them: an edge to it reaches every body behind
+    // it, and only one runs. candor keys distinct impls alike where the self types differ only in generic arguments or
+    // are spelled by a macro (`impl Tr for Box<i8>` / `Box<u8>` are both `Box::m`; `impl Rec for nz!(u8)` / `nz!(u16)`
+    // are four `record` rows at one loc), so the typer's precise edge would join the effectful twin's body
+    // (measured: rust-ra-shadow fixtures R1829 and R1848, the pure twins read `Fs`). Such a key takes no edge here; the
+    // hand arm's own answer for the site stands.
+    let mut per_qual_fns: HashMap<&str, usize> = HashMap::new();
+    for f in inp.fns {
+        *per_qual_fns.entry(f.qual.as_str()).or_default() += 1;
+    }
+    let mut per_qual_decls: HashMap<&str, usize> = HashMap::new();
+    for qs in units.values() {
+        for q in qs.iter().collect::<BTreeSet<_>>() {
+            *per_qual_decls.entry(q.as_str()).or_default() += 1;
+        }
+    }
     let unit_of = |k: &(String, u32, u32)| -> Result<&String, bool> {
         match units.get(k).map(|v| v.as_slice()) {
-            Some([one]) => Ok(one),
+            Some([one]) if per_qual_fns.get(one.as_str()) == Some(&1) && per_qual_decls.get(one.as_str()) == Some(&1) => Ok(one),
             Some([]) | None => Err(false),
             Some(_) => Err(true),
         }
@@ -478,7 +495,8 @@ pub(crate) fn union(
                             t.local_edges += 1;
                         }
                     }
-                    Err(_) => t.local_unmapped += 1,
+                    Err(true) => t.local_collision += 1,
+                    Err(false) => t.local_unmapped += 1,
                 },
                 _ => {
                     // another crate: rule (ii), the key is ADDED and joined as the hand arm joins one

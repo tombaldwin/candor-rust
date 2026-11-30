@@ -673,7 +673,7 @@ def check_online(a):
         ok(not bad, 'online (strace): no execve outside the typer, the toolchain and its shims (a git or a helper would appear here): %s' % sorted(set(bad))[:5])
 
 
-HANDOFF_FIXTURES = (('fh3b', 'fh3b'), ('c1323', 'c1323'), ('c1323/fxdep_c1323', 'c1323-dep'))
+HANDOFF_FIXTURES = (('fh3b', 'fh3b'), ('c1323', 'c1323'), ('c1323/fxdep_c1323', 'c1323-dep'), ('@collide', 'collide'))
 HANDOFF_TARGETS = ('aarch64-apple-darwin', 'x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc')
 
 
@@ -696,7 +696,8 @@ def check_fixtures(a):
     for cell, name in HANDOFF_FIXTURES:
         out = os.path.join(a.scratch, 'fx-%s.json' % name)
         extra = ['--offline'] + [x for t in HANDOFF_TARGETS for x in ('--target', t)]
-        p = run_typer(a.typer, os.path.realpath(os.path.join(fx, cell)), out, os.path.join(a.scratch, 'w-fx-%s' % name), extra)
+        src = os.path.join(dst, cell[1:]) if cell.startswith('@') else os.path.join(fx, cell)
+        p = run_typer(a.typer, os.path.realpath(src), out, os.path.join(a.scratch, 'w-fx-%s' % name), extra)
         ok(p.returncode == 0, 'fixtures %s: typer rc=%d %s' % (name, p.returncode, p.stderr.strip()[-200:]))
         if p.returncode:
             continue

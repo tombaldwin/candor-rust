@@ -275,3 +275,22 @@ fn an_analysed_file_the_hand_off_does_not_list_is_typer_unread() {
     assert_eq!(g.rc, 2, "a configured gate over a typer-unread file is INCOMPLETE: {}", g.stderr);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A candor key naming several source fns takes no typer edge: candor keys `impl Tr for Box<i8>` and `Box<u8>` both
+/// `Box::m`, and four `impl Rec for nz!(..)` members `record`, so an edge to the key would charge the pure twin with the
+/// effectful twin's body (measured before the guard: both `_q` probes read `Fs`). Executed: `_e` writes, `_q` does not.
+#[test]
+fn a_key_naming_several_fns_takes_no_typer_edge() {
+    let d = tmp("collide");
+    let h = handoff("collide", &d);
+    let cell = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/typer/collide");
+    let plain = scan(&cell, &d.join("plain"), None, None, None);
+    let typed = scan(&cell, &d.join("typed"), Some(&h), None, None);
+    assert_eq!(typed.rc, 0, "{}", typed.stderr);
+    for q in ["collide_box_q", "collide_mac_q"] {
+        assert_eq!(effects(&typed, q).contains(&"Fs".to_string()), effects(&plain, q).contains(&"Fs".to_string()),
+                   "{q}: the typer adds no charge through a colliding key (plain {:?}, typed {:?})", effects(&plain, q), effects(&typed, q));
+    }
+    assert_superset(&plain, &typed, "collide");
+    let _ = std::fs::remove_dir_all(&d);
+}
