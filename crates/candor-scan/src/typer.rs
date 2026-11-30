@@ -443,6 +443,7 @@ pub(crate) fn union(
     let DepSink { direct, hosts, cmds, paths, tables, incomplete, unknown_why, blind_direct, dep_invisible, unknown_via_dep } = sink;
     // the hand arm's own direct effects, before this join touched them (the `incomplete` rule below reads them)
     let hand_direct: HashMap<String, BTreeSet<&'static str>> = direct.clone();
+    let mut cand_edges: Vec<(String, String)> = vec![];
     for (ck, answers) in &h.by_caller {
         if !mine.contains(&ck.0) {
             continue;
@@ -501,12 +502,9 @@ pub(crate) fn union(
                     // it gives a member with no row (measured on the chained census against 0.44.1: 571 consumer rows
                     // lost an `Unknown`, 564 of them to `[]` + `invisible`). Declining the edge adds nothing; it removes
                     // nothing the hand arm reports
-                    Ok(q) if !hand_inferred.get(q.as_str()).is_some_and(|e| !e.is_empty()) => t.local_disclosure_only += 1,
-                    Ok(q) => {
-                        if calls.entry(caller.clone()).or_default().insert(q.clone()) {
-                            t.local_edges += 1;
-                        }
-                    }
+                    // (decided after the loop, against the fixpoint WITH this union's own additions: a callee the hand
+                    // arm reads pure can gain an effect from its own typed sites)
+                    Ok(q) => cand_edges.push((caller.clone(), q.clone())),
                     Err(true) => t.local_collision += 1,
                     Err(false) => t.local_unmapped += 1,
                 },
@@ -571,6 +569,23 @@ pub(crate) fn union(
                     }
                 }
             }
+        }
+    }
+    // the local edges: only those into a callee the fixpoint charges (an effect or an `Unknown`), the fixpoint taken over
+    // the hand arm's edges, every candidate edge and this union's direct additions. An edge into a callee whose fixpoint is
+    // empty moves no effect anywhere, only a disclosure (R2112), so leaving every such edge out changes no fixpoint
+    let mut with_cand = calls.clone();
+    for (a, b) in &cand_edges {
+        with_cand.entry(a.clone()).or_default().insert(b.clone());
+    }
+    let all: Vec<String> = inp.fns.iter().map(|f| f.qual.clone()).collect();
+    let fix = propagate(direct, &with_cand, &all);
+    let _ = hand_inferred;
+    for (a, b) in cand_edges {
+        if !fix.get(&b).is_some_and(|e| !e.is_empty()) {
+            t.local_disclosure_only += 1;
+        } else if calls.entry(a).or_default().insert(b) {
+            t.local_edges += 1;
         }
     }
     t
