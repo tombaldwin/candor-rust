@@ -438,3 +438,52 @@ fn a_typer_edge_to_a_disclosure_only_callee_makes_no_row_appear() {
     assert_superset(&plain, &typed, "discl");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// R2112's edge rule reads the fixpoint WITH the union's own additions: a callee the hand arm reads pure can gain an
+/// effect from its own typed sites, and the edge into it must be kept (the rule read the hand fixpoint alone for one
+/// commit, and the macropath matrix lost 12 of its 24 new charges). Here `inner` has one site the hand arm cannot type
+/// (an untyped parameter's method, which the typer resolves to `std::fs::write`), and `outer` calls `inner` through a
+/// receiver only the typer types.
+#[test]
+fn an_edge_into_a_callee_the_typer_charges_is_kept() {
+    let d = tmp("fixedge");
+    let t = d.join("tree");
+    std::fs::create_dir_all(t.join("src")).unwrap();
+    let manifest = "[package]\nname = \"t2a_fixedge\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    let lib = "pub struct In;\nimpl In { pub fn inner(&self, p: impl Sized) { let _ = p; } }\npub fn outer(x: impl Sized) { let _ = x; }\n";
+    std::fs::write(t.join("Cargo.toml"), manifest).unwrap();
+    std::fs::write(t.join("src/lib.rs"), lib).unwrap();
+    let range = |needle: &str| -> (usize, usize) {
+        let a = lib.find(needle).unwrap();
+        (a, a + lib[a..].find(" }").unwrap() + 2)
+    };
+    let (a1, b1) = range("pub fn inner");
+    let (a2, b2) = range("pub fn outer");
+    let typer = format!("candor-rust-typer {}; rust-analyzer ra_ap 0.0.358; rust-src 1.99.1 (x); rustc 1.99.1 (x)", env!("CARGO_PKG_VERSION"));
+    let typed_by = serde_json::json!({"typer": typer, "configurations": [{"id": "c00", "target": "aarch64-apple-darwin", "conditions": []}],
+        "plan": ["declared"], "environment": {}, "dependencies": []});
+    let h = serde_json::json!({
+        "handoff": {"format": 1, "typer": typer, "digest": "sha256", "typedBy": typed_by, "files": [
+            {"path": "Cargo.toml", "digest": sha256_hex(manifest.as_bytes())},
+            {"path": "src/lib.rs", "digest": sha256_hex(lib.as_bytes())}]},
+        "oracle": "candor-rust-typer-oracle/2",
+        "decls": [{"at": format!("src/lib.rs:{a1}-{b1}")}, {"at": format!("src/lib.rs:{a2}-{b2}")}],
+        "sites": [
+            {"file": "src/lib.rs", "caller": format!("src/lib.rs:{a1}-{b1}"), "answers": {"c00": {"r": "resolved", "callee": "std::fs::write",
+                "callee_at": "sysroot:std/src/fs.rs:0-1", "kind": "free", "origin": "sysroot", "target_kind": "DepSource"}}},
+            {"file": "src/lib.rs", "caller": format!("src/lib.rs:{a2}-{b2}"), "answers": {"c00": {"r": "resolved",
+                "callee": "t2a_fixedge::<In>::inner", "callee_at": format!("src/lib.rs:{a1}-{b1}"), "kind": "inherent", "origin": "member",
+                "target_kind": "Local", "self_path": "t2a_fixedge::In"}}},
+        ],
+    });
+    let hp = d.join("h.json");
+    std::fs::write(&hp, serde_json::to_vec(&h).unwrap()).unwrap();
+    let plain = scan(&t, &d.join("plain"), None, None, None);
+    let typed = scan(&t, &d.join("typed"), Some(&hp), None, None);
+    assert_eq!(typed.rc, 0, "{}", typed.stderr);
+    assert!(row(&plain, "outer").is_none() && row(&plain, "In::inner").is_none(), "CONTROL: the hand arm sees neither call");
+    assert!(effects(&typed, "In::inner").contains(&"Fs".to_string()), "the typed site charges the callee: {:?}", row(&typed, "In::inner"));
+    assert!(effects(&typed, "outer").contains(&"Fs".to_string()), "the edge into the typer-charged callee is kept: {:?}", row(&typed, "outer"));
+    assert_superset(&plain, &typed, "fixedge");
+    let _ = std::fs::remove_dir_all(&d);
+}
