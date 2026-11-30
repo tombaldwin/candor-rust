@@ -673,7 +673,7 @@ def check_online(a):
         ok(not bad, 'online (strace): no execve outside the typer, the toolchain and its shims (a git or a helper would appear here): %s' % sorted(set(bad))[:5])
 
 
-HANDOFF_FIXTURES = (('fh3b', 'fh3b'), ('c1323', 'c1323'), ('c1323/fxdep_c1323', 'c1323-dep'), ('@collide', 'collide'))
+HANDOFF_FIXTURES = (('fh3b', 'fh3b'), ('c1323', 'c1323'), ('c1323/fxdep_c1323', 'c1323-dep'), ('@collide', 'collide'), ('@featseed', 'featseed'))
 HANDOFF_TARGETS = ('aarch64-apple-darwin', 'x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc')
 
 

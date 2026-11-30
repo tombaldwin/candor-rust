@@ -369,6 +369,33 @@ impl<'a> Ctx<'a> {
         Self::not_typed("Unresolved", "enclosing fn has no definition")
     }
 
+    /// The text of the first `#[cfg(..)]` on an ancestor of `node` INSIDE its fn (a statement, expression, local item or
+    /// block) that is false, or not evaluable, in this crate's configuration. The fn itself and everything outside it
+    /// are `no_def`'s (an inactive fn has no definition at all).
+    fn inactive_statement(&self, node: &SyntaxNode) -> Option<String> {
+        // the node ITSELF first: an outer attribute on an expression statement attaches to its outermost expression
+        // (`#[cfg(..)] f().unwrap();` puts the cfg on the method call)
+        for a in node.ancestors() {
+            if ast::Fn::can_cast(a.kind()) {
+                return None;
+            }
+            let Some(h) = ast::AnyHasAttrs::cast(a) else { continue };
+            for at in h.attrs() {
+                if !is_cfg_attr(&at) {
+                    continue;
+                }
+                let text = crate::cover::meta_split(&at).map(|x| x.1).unwrap_or_default();
+                let inner = text.trim().strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or("");
+                match crate::cover::parse_pred(inner) {
+                    Some(p) if p.eval(&self.crate_atoms) => {}
+                    Some(_) => return Some(text),
+                    None => return Some(format!("unevaluated:{text}")),
+                }
+            }
+        }
+        None
+    }
+
     fn unresolved(&self, node: &SyntaxNode, in_macro: bool, what: &str) -> Value {
         if !in_macro && self.caller_of(node) == "<inactive>" {
             return self.no_def(node);
@@ -489,6 +516,39 @@ impl<'a> Ctx<'a> {
                 // (measured: lru's 304 "residue" sites were method calls keyed `call` where inactive)
                 let form = if ast::MethodCallExpr::can_cast(node.kind()) { "method" } else { "call" };
                 self.emit(&node, form, in_macro, b);
+                continue;
+            }
+            // SOUNDNESS R2117 — a site on a statement or expression a `#[cfg]` switches OFF in this configuration reads
+            // InactiveCfg whatever its form. ra lowers no body for a cfg'd-out statement, so a METHOD call there
+            // already failed to resolve, but a PATH call resolves by name alone and read `resolved` in every
+            // configuration (measured: Fable's featseed, `std::fs::write` under `#[cfg(feature = "loud")]` resolved in
+            // c00..c02 while the `.unwrap()` on the same statement did not), which charged the default build with it
+            let site_form = if ast::MethodCallExpr::can_cast(node.kind()) {
+                Some("method")
+            } else if ast::CallExpr::can_cast(node.kind()) {
+                Some("call")
+            } else if ast::BinExpr::can_cast(node.kind()) {
+                Some("op")
+            } else if ast::AwaitExpr::can_cast(node.kind()) {
+                Some("await")
+            } else if ast::TryExpr::can_cast(node.kind()) {
+                Some("try")
+            } else if ast::IndexExpr::can_cast(node.kind()) {
+                Some("index")
+            } else if ast::MacroCall::can_cast(node.kind()) {
+                Some("macro")
+            } else {
+                None
+            };
+            if let Some(form) = site_form
+                && let Some(pred) = self.inactive_statement(&node)
+            {
+                tick(&mut self.out.tally, "inactive_statement");
+                if form == "macro" {
+                    it.skip_subtree();
+                } else {
+                    self.emit(&node, form, in_macro, Self::not_typed("InactiveCfg", pred));
+                }
                 continue;
             }
             if let Some(mc) = ast::MethodCallExpr::cast(node.clone()) {

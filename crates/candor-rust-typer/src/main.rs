@@ -38,8 +38,9 @@ pub const RA_AP: &str = "0.0.358";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The oracle BODY's own format version (bumped on any change a reader must know about). /2: the file is a draft
 /// ⟨0.45⟩ hand-off (a `handoff` header with per-file sha256 digests, `typedBy` inside it, one target per configuration),
-/// and resolved answers carry `self_src`/`self_concrete` (T2a's join reads both).
-pub const ORACLE_FORMAT: &str = "candor-rust-typer-oracle/2";
+/// and resolved answers carry `self_src`/`self_concrete` (T2a's join reads both). /3: every decl lists the `configs`
+/// whose walk defined it (R2117), and a site on a cfg'd-out statement reads InactiveCfg in every form.
+pub const ORACLE_FORMAT: &str = "candor-rust-typer-oracle/3";
 /// The draft ⟨0.45⟩ S-A hand-off header's `format` (shared by every engine; a reader that does not know it refuses).
 pub const HANDOFF_FORMAT: u64 = 1;
 

@@ -368,7 +368,7 @@ fn a_typer_dependency_call_adds_the_classifiers_effect_and_never_a_disclosure_al
         "handoff": {"format": 1, "typer": typer, "digest": "sha256", "typedBy": typed_by, "files": [
             {"path": "Cargo.toml", "digest": sha256_hex(manifest.as_bytes())},
             {"path": "src/lib.rs", "digest": sha256_hex(lib.as_bytes())}]},
-        "oracle": "candor-rust-typer-oracle/2",
+        "oracle": "candor-rust-typer-oracle/3",
         "decls": [{"at": format!("src/lib.rs:{a1}-{b1}")}, {"at": format!("src/lib.rs:{a2}-{b2}")}],
         "sites": [
             {"file": "src/lib.rs", "caller": format!("src/lib.rs:{a1}-{b1}"), "answers": ans("web_time::web::<Instant>::now", "web_time::Instant")},
@@ -420,7 +420,7 @@ fn a_typer_edge_to_a_disclosure_only_callee_makes_no_row_appear() {
         "handoff": {"format": 1, "typer": typer, "digest": "sha256", "typedBy": typed_by, "files": [
             {"path": "Cargo.toml", "digest": sha256_hex(manifest.as_bytes())},
             {"path": "src/lib.rs", "digest": sha256_hex(lib.as_bytes())}]},
-        "oracle": "candor-rust-typer-oracle/2",
+        "oracle": "candor-rust-typer-oracle/3",
         "decls": [{"at": format!("src/lib.rs:{a1}-{b1}")}, {"at": format!("src/lib.rs:{a2}-{b2}")}],
         "sites": [{"file": "src/lib.rs", "caller": format!("src/lib.rs:{a2}-{b2}"), "answers": {"c00": {"r": "resolved",
             "callee": "t2a_discl::<In>::blind", "callee_at": format!("src/lib.rs:{a1}-{b1}"), "kind": "inherent", "origin": "member",
@@ -466,7 +466,7 @@ fn an_edge_into_a_callee_the_typer_charges_is_kept() {
         "handoff": {"format": 1, "typer": typer, "digest": "sha256", "typedBy": typed_by, "files": [
             {"path": "Cargo.toml", "digest": sha256_hex(manifest.as_bytes())},
             {"path": "src/lib.rs", "digest": sha256_hex(lib.as_bytes())}]},
-        "oracle": "candor-rust-typer-oracle/2",
+        "oracle": "candor-rust-typer-oracle/3",
         "decls": [{"at": format!("src/lib.rs:{a1}-{b1}")}, {"at": format!("src/lib.rs:{a2}-{b2}")}],
         "sites": [
             {"file": "src/lib.rs", "caller": format!("src/lib.rs:{a1}-{b1}"), "answers": {"c00": {"r": "resolved", "callee": "std::fs::write",
@@ -485,5 +485,53 @@ fn an_edge_into_a_callee_the_typer_charges_is_kept() {
     assert!(effects(&typed, "In::inner").contains(&"Fs".to_string()), "the typed site charges the callee: {:?}", row(&typed, "In::inner"));
     assert!(effects(&typed, "outer").contains(&"Fs".to_string()), "the edge into the typer-charged callee is kept: {:?}", row(&typed, "outer"));
     assert_superset(&plain, &typed, "fixedge");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// SOUNDNESS R2117 (Fable's T2a merge review §B.1) — SPEC ⟨0.38⟩ R982 / R977 on the typed route. The covering set types a
+/// `features: all` configuration to reach items the default build compiles out; its answers must not charge items the
+/// default build compiles. And a path call on a cfg'd-out statement is not "resolved" in a configuration that compiles
+/// the statement out (it was, in every configuration, while the method call on the same statement was not).
+/// Executed (`cargo run --example run`): the default build writes nothing; `--features loud` writes `l` and `m`.
+#[test]
+fn a_non_default_feature_arm_charges_no_default_compiled_unit() {
+    let d = tmp("featseed");
+    let h = handoff("featseed", &d);
+    let cell = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/typer/featseed");
+    let plain = scan(&cell, &d.join("plain"), None, None, None);
+    let typed = scan(&cell, &d.join("typed"), Some(&h), None, None);
+    assert_eq!(typed.rc, 0, "{}", typed.stderr);
+    let fs = |r: &Run, p: &str| effects(r, p).contains(&"Fs".to_string());
+    // R982: the default build is described; neither feature arm is in it
+    assert!(!fs(&typed, "gated_arm_e"), "gated_arm_e: a feature arm the default does not enable is not charged: {:?}", row(&typed, "gated_arm_e"));
+    assert!(!fs(&typed, "calls_loud_e"), "calls_loud_e: no edge through a feature arm: {:?}", row(&typed, "calls_loud_e"));
+    assert!(row(&typed, "gated_arm_q").is_none(), "the twin stays pure");
+    // the negative controls: a platform arm still unions (⟨0.38⟩), and the compiled-out item keeps its own row (R977)
+    assert!(fs(&typed, "platform_arm_e"), "platform_arm_e keeps Fs: {:?}", row(&typed, "platform_arm_e"));
+    assert!(fs(&typed, "only_loud_e"), "loud_mod::only_loud_e keeps Fs: {:?}", row(&typed, "only_loud_e"));
+    assert_superset(&plain, &typed, "featseed");
+    // the typer's own per-site attribution: every site on the cfg'd-out statement reads InactiveCfg outside `features: all`
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&h).unwrap()).unwrap();
+    let lib = std::fs::read_to_string(cell.join("src/lib.rs")).unwrap();
+    let (a, b) = {
+        let s = lib.find("pub fn gated_arm_e").unwrap();
+        (s, s + lib[s..].find("\n}").unwrap())
+    };
+    let all: Vec<String> = v["plan"]["configurations"].as_array().unwrap().iter()
+        .filter(|c| c["features"] != "default").map(|c| c["id"].as_str().unwrap().to_string()).collect();
+    let mut n = 0;
+    for s in v["sites"].as_array().unwrap() {
+        let st = s["start"].as_u64().unwrap() as usize;
+        if s["file"] != "src/lib.rs" || st < a || st > b {
+            continue;
+        }
+        for (cid, ans) in s["answers"].as_object().unwrap() {
+            if !all.contains(cid) {
+                n += 1;
+                assert_eq!(ans["why"], "InactiveCfg", "site {} ({}) in {cid}: {ans}", s["form"], st);
+            }
+        }
+    }
+    assert!(n >= 2, "CONTROL: the path call and the method call on the gated statement were both found ({n} answers)");
     let _ = std::fs::remove_dir_all(&d);
 }

@@ -42,7 +42,7 @@ use std::sync::OnceLock;
 
 pub(crate) const WRITER_NAME: &str = "candor-rust-typer";
 /// The hand-off BODY format this binary reads (the writer's `oracle` member).
-pub(crate) const BODY_FORMAT: &str = "candor-rust-typer-oracle/2";
+pub(crate) const BODY_FORMAT: &str = "candor-rust-typer-oracle/3";
 /// The draft ⟨0.45⟩ S-A hand-off HEADER format this binary reads.
 pub(crate) const HANDOFF_FORMAT: u64 = 1;
 /// The S-F reason for an analysed file the hand-off does not list.
@@ -77,7 +77,8 @@ pub(crate) struct Handoff {
     /// the typer's fn declarations `(file, start, end)` (member crates), for innermost attribution of candor's units
     pub(crate) decls: BTreeMap<String, Vec<(u32, u32)>>,
     /// caller declaration range -> the resolved answers of every site in it, unioned over configurations
-    pub(crate) by_caller: BTreeMap<(String, u32, u32), BTreeSet<Ans>>,
+    /// … each with the configurations that gave it (the lane's partition of what the union added, `CANDOR_T2A_INSTR`)
+    pub(crate) by_caller: BTreeMap<(String, u32, u32), BTreeMap<Ans, BTreeSet<String>>>,
 }
 
 static HANDOFF: OnceLock<Option<Handoff>> = OnceLock::new();
@@ -159,25 +160,45 @@ pub(crate) fn load(path: &str, root: &Path) -> Result<Handoff, String> {
             if n > 5 { ", …" } else { "" }
         ));
     }
+    // SOUNDNESS R2117 — SPEC ⟨0.38⟩ R982/R977. The configurations whose feature set is the manifest's DEFAULT describe
+    // the build; a configuration the covering set gave other features (`all`, `no-default`) exists to type items the
+    // default build compiles out. A site in a fn some default configuration defines takes answers from the default
+    // configurations only (platform atoms still range over all of them, ⟨0.38⟩); a site in a fn no default
+    // configuration defines (R977: analysed anyway) takes answers from every configuration that typed it.
+    let default_cfgs: BTreeSet<String> = v
+        .pointer("/plan/configurations")
+        .and_then(|x| x.as_array())
+        .into_iter()
+        .flatten()
+        .filter(|c| c.get("features").and_then(|x| x.as_str()) == Some("default"))
+        .filter_map(|c| c.get("id").and_then(|x| x.as_str()).map(String::from))
+        .collect();
     let mut decls: BTreeMap<String, Vec<(u32, u32)>> = BTreeMap::new();
+    let mut decl_cfgs: BTreeMap<(String, u32, u32), BTreeSet<String>> = BTreeMap::new();
     for d in v.get("decls").and_then(|x| x.as_array()).into_iter().flatten() {
         if let Some((f, a, b)) = d.get("at").and_then(|x| x.as_str()).and_then(parse_at) {
-            decls.entry(f).or_default().push((a, b));
+            decls.entry(f.clone()).or_default().push((a, b));
+            let cs = d.get("configs").and_then(|x| x.as_array()).into_iter().flatten().filter_map(|x| x.as_str().map(String::from));
+            decl_cfgs.entry((f, a, b)).or_default().extend(cs);
         }
     }
     for v in decls.values_mut() {
         v.sort();
         v.dedup();
     }
-    let mut by_caller: BTreeMap<(String, u32, u32), BTreeSet<Ans>> = BTreeMap::new();
+    let mut by_caller: BTreeMap<(String, u32, u32), BTreeMap<Ans, BTreeSet<String>>> = BTreeMap::new();
     for s in v.get("sites").and_then(|x| x.as_array()).into_iter().flatten() {
         let Some(caller) = s.get("caller").and_then(|x| x.as_str()).and_then(parse_at) else { continue };
-        for (_, a) in s.get("answers").and_then(|x| x.as_object()).into_iter().flatten() {
+        let in_default = decl_cfgs.get(&caller).is_some_and(|cs| cs.iter().any(|c| default_cfgs.contains(c)));
+        for (cid, a) in s.get("answers").and_then(|x| x.as_object()).into_iter().flatten() {
             if a.get("r").and_then(|x| x.as_str()) != Some("resolved") {
                 continue;
             }
+            if in_default && !default_cfgs.contains(cid) {
+                continue;
+            }
             let g = |k: &str| a.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-            by_caller.entry(caller.clone()).or_default().insert(Ans {
+            by_caller.entry(caller.clone()).or_default().entry(Ans {
                 callee: g("callee"),
                 at: a.get("callee_at").and_then(|x| x.as_str()).and_then(parse_at),
                 kind: g("kind"),
@@ -186,7 +207,7 @@ pub(crate) fn load(path: &str, root: &Path) -> Result<Handoff, String> {
                 self_src: a.get("self_src").and_then(|x| x.as_str()).map(String::from),
                 self_concrete: a.get("self_concrete").and_then(|x| x.as_bool()).unwrap_or(false),
                 self_path: a.get("self_path").and_then(|x| x.as_str()).map(String::from),
-            });
+            }).or_default().insert(cid.clone());
         }
     }
     Ok(Handoff { root: root.to_path_buf(), typed_by, files, decls, by_caller })
@@ -385,6 +406,14 @@ pub(crate) fn unread_files(h: &Handoff, dir: &str, files: &[String]) -> Vec<Stri
 }
 
 #[allow(clippy::too_many_arguments)]
+/// `CANDOR_T2A_INSTR`: one line per effect the union adds directly, and per edge it keeps: the lane's partition of bucket 1
+/// by mechanism and by the configurations that gave the answer. Never read by any route.
+fn trace_add(on: bool, caller: &str, mech: &str, what: &str, cfgs: &str) {
+    if on {
+        eprintln!("T2AADD\t{caller}\t{mech}\t{what}\t{cfgs}"); // §E1 REACH COUNTER
+    }
+}
+
 pub(crate) fn union(
     h: &Handoff,
     inp: &JoinIn<'_>,
@@ -394,6 +423,7 @@ pub(crate) fn union(
     sink: DepSink<'_>,
 ) -> Tally {
     let mut t = Tally::default();
+    let instr = candor_report::env::trace("CANDOR_T2A_INSTR");
     let Some(pre) = prefix_of(h, inp.dir) else { return t };
     let mine: BTreeSet<String> = inp.files.iter().map(|f| format!("{pre}{f}")).collect();
     // candor's units, attributed to the INNERMOST typer declaration whose range holds their `loc`
@@ -443,7 +473,7 @@ pub(crate) fn union(
     let DepSink { direct, hosts, cmds, paths, tables, incomplete, unknown_why, blind_direct, dep_invisible, unknown_via_dep } = sink;
     // the hand arm's own direct effects, before this join touched them (the `incomplete` rule below reads them)
     let hand_direct: HashMap<String, BTreeSet<&'static str>> = direct.clone();
-    let mut cand_edges: Vec<(String, String)> = vec![];
+    let mut cand_edges: Vec<(String, String, String)> = vec![];
     for (ck, answers) in &h.by_caller {
         if !mine.contains(&ck.0) {
             continue;
@@ -459,7 +489,8 @@ pub(crate) fn union(
                 continue;
             }
         };
-        for a in answers {
+        for (a, cfgs) in answers {
+            let cfgs = cfgs.iter().cloned().collect::<Vec<_>>().join(",");
             t.answers += 1;
             if a.target_kind == "Bodiless" {
                 t.skipped_bodiless += 1;
@@ -489,6 +520,7 @@ pub(crate) fn union(
                             incomplete.entry(caller.clone()).or_default().insert(e);
                         }
                         t.std_charged += 1;
+                        trace_add(instr, &caller, "std-classify", &format!("{e}:{}", a.callee), &cfgs);
                     }
                 }
                 continue;
@@ -504,7 +536,7 @@ pub(crate) fn union(
                     // nothing the hand arm reports
                     // (decided after the loop, against the fixpoint WITH this union's own additions: a callee the hand
                     // arm reads pure can gain an effect from its own typed sites)
-                    Ok(q) => cand_edges.push((caller.clone(), q.clone())),
+                    Ok(q) => cand_edges.push((caller.clone(), q.clone(), cfgs.clone())),
                     Err(true) => t.local_collision += 1,
                     Err(false) => t.local_unmapped += 1,
                 },
@@ -526,6 +558,7 @@ pub(crate) fn union(
                                     t.dep_disclosure_only += 1;
                                     break;
                                 }
+                                trace_add(instr, &caller, "dep-join", &format!("{}:{cr}#{k}", de.effects.iter().copied().collect::<Vec<_>>().join("+")), &cfgs);
                                 apply_dep_fn(de, &caller, DepSink {
                                     direct: &mut *direct, hosts: &mut *hosts, cmds: &mut *cmds, paths: &mut *paths,
                                     tables: &mut *tables, incomplete: &mut *incomplete, unknown_why: &mut *unknown_why,
@@ -551,6 +584,7 @@ pub(crate) fn union(
                                     incomplete.entry(caller.clone()).or_default().insert(e);
                                 }
                                 t.std_charged += 1;
+                                trace_add(instr, &caller, "dep-classify", &format!("{e}:{}", a.callee), &cfgs);
                             }
                         }
                     }
@@ -575,17 +609,18 @@ pub(crate) fn union(
     // the hand arm's edges, every candidate edge and this union's direct additions. An edge into a callee whose fixpoint is
     // empty moves no effect anywhere, only a disclosure (R2112), so leaving every such edge out changes no fixpoint
     let mut with_cand = calls.clone();
-    for (a, b) in &cand_edges {
+    for (a, b, _) in &cand_edges {
         with_cand.entry(a.clone()).or_default().insert(b.clone());
     }
     let all: Vec<String> = inp.fns.iter().map(|f| f.qual.clone()).collect();
     let fix = propagate(direct, &with_cand, &all);
-    let _ = hand_inferred;
-    for (a, b) in cand_edges {
+    for (a, b, cfgs) in cand_edges {
         if !fix.get(&b).is_some_and(|e| !e.is_empty()) {
             t.local_disclosure_only += 1;
-        } else if calls.entry(a).or_default().insert(b) {
+        } else if calls.entry(a.clone()).or_default().insert(b.clone()) {
             t.local_edges += 1;
+            let mech = if hand_inferred.get(&b).is_some_and(|e| !e.is_empty()) { "edge-to-hand-charged" } else { "edge-to-typer-charged" };
+            trace_add(instr, &a, mech, &b, &cfgs);
         }
     }
     t

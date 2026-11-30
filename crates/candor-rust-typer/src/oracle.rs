@@ -398,7 +398,14 @@ pub fn merge(p: &Prepared, outs: &[(String, WalkOut)], mode_serve: bool, hash_be
             e.1.insert(id.clone(), s["b"].clone());
         }
         for d in &w.decls {
-            decls.entry(d["at"].as_str().unwrap().to_string()).or_insert_with(|| d.clone());
+            // the configurations whose walk DEFINED this fn: T2a's join takes a site in a fn the default build compiles
+            // from default-feature configurations only (SPEC ⟨0.38⟩ R982), and one in a fn it compiles out from all (R977)
+            let e = decls.entry(d["at"].as_str().unwrap().to_string()).or_insert_with(|| {
+                let mut x = d.clone();
+                x["configs"] = json!([]);
+                x
+            });
+            e["configs"].as_array_mut().unwrap().push(json!(id));
         }
         open.extend(w.open_types.iter().cloned());
         tally.insert(id.clone(), w.tally.clone());
