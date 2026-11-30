@@ -1,0 +1,8 @@
+[package]
+name = "uniapp"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+unilib = { path = "../lib" }
+
+[workspace]
