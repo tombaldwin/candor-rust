@@ -1,6 +1,6 @@
 [package]
 name = "candor-rust-typer"
-version = "0.44.2"
+version = "0.44.3"
 edition = "2024"
 rust-version = "1.98"
 description = "candor-rust's rust-analyzer typer: types a crate under a candor-written plan (zero execution of the scanned tree) and writes a versioned three-valued binding oracle. Changes no report by itself."
