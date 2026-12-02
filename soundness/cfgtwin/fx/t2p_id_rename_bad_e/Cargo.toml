@@ -1,0 +1,9 @@
+[package]
+name = "cf_t2p_id_rename_bad_e"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+async_trait = { package = "async-trait", path = "fxdep_t2p_ident" }
+
+[workspace]

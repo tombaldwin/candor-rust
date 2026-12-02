@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_flii",
+ "lib": false,
+ "note": "T2p 2.6 (R1803 proc-macro half, in-crate): an item-position proc macro adds `impl LoadIt for A`",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_fli_impl_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_fli_impl_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.6"
+  }
+ ],
+ "t2p": true
+}

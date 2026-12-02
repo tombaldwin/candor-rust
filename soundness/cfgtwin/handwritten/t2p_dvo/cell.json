@@ -1,0 +1,119 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvo",
+ "lib": false,
+ "note": "T2p 2.2: a derive whose NAME is not the trait (R1804 in-crate); beside a pure visible implementor; generic / dyn / impl-Trait spellings",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dvo_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_meth_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_ufcs_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_ufcs_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_gen_s",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_gen_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_gen_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_dyn_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_dyn_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_impltrait_s",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_impltrait_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_impltrait_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  }
+ ],
+ "t2p": true
+}

@@ -1,0 +1,9 @@
+[package]
+name = "cf_t2p_bs1"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[dependencies]
+
+[workspace]

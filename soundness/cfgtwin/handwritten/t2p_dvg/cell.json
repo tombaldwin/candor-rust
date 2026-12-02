@@ -1,0 +1,47 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvg",
+ "lib": false,
+ "note": "T2p 2.1: the derive NAMES the trait (derive Go -> impl Go), so the R828 hold applies (the control for 2.2); generic and dyn spellings beside a visible pure implementor",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_gen_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_gen_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_dyn_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_dyn_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  }
+ ],
+ "t2p": true
+}

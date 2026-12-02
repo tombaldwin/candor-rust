@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs4",
+ "lib": false,
+ "note": "T2p 2.7 control: build.rs (and a `mod bs_helper;` it declares) write a file at BUILD time; the library has no run-time effect",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_bs_self_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

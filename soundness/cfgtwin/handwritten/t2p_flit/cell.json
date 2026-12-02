@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_flit",
+ "lib": false,
+ "note": "T2p 2.6: an item-position proc macro adds `impl Drop for A`; type position (drop glue)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_fli_type_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_fli_type_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.6"
+  }
+ ],
+ "t2p": true
+}

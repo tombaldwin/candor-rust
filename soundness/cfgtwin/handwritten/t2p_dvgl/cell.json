@@ -1,0 +1,56 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvgl",
+ "lib": false,
+ "note": "T2p 2.1/2.5: the DERIVE variants of the R2146 glob shadow and the R2150 u8-alias; the control uses #[derive(Debug)] so the absence exclusion must fire",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_glob_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_dv_glob_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dvt_glob_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dvt_glob_re_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvt_glob_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  }
+ ],
+ "t2p": true
+}

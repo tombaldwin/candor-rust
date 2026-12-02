@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_ato",
+ "lib": false,
+ "note": "T2p 2.5: an attribute on a CONST adds `impl Shout for B`; nothing on B marks it (the hardest attribute cell)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_ato_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_ato_meth_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  }
+ ],
+ "t2p": true
+}

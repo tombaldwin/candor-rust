@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs8",
+ "lib": false,
+ "note": "T2p 2.7: a READABLE in-tree relative include! at item position (the control: readable includes resolve)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_inc_rel_e",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

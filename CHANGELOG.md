@@ -11,6 +11,8 @@ and routinely does change gate verdicts — read every ⚠ entry before bumping 
 
 ## Unreleased
 
+- Tests only (no engine change): the T2p attack matrix for proc macros and build-script output, as 38 checked-in cfgtwin cells (`soundness/cfgtwin/fx/t2p_*`, written by `soundness/t2p/author.py`) with executed ground truth. `soundness/cfgtwin/run.py` gains `--typer BIN` (a typed column through `candor-rust-typer` and `candor-scan --typer-oracle`), per-probe required readings (`XFAIL` marks a cell that is wrong on this binary), `--strict` and `--dump`. Wired into the `typer` CI job.
+
 ## [0.44.3] — 2026-12-01
 
 - **In plain terms: this patch only makes reports more cautious; it removes nothing a 0.44.2 report said.** Two situations used to read as pure and now carry `Unknown` with a reason naming the cause:

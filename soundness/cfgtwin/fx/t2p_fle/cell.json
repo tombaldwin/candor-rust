@@ -1,0 +1,92 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_fle",
+ "lib": false,
+ "note": "T2p 2.6 function-like proc macros in EXPRESSION / STATEMENT position (R2064 pin), the macro_rules! control, the facade re-export (R2064 named residual) and the generated-caller control",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_fle_body_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_fle_body_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_fle_use_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_fle_stmt_items_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_fle_stmt_items_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_fle_macro_rules_ctl",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_fli_facade_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_fli_facade_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_gen_caller_ctl",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "4"
+  }
+ ],
+ "t2p": true
+}

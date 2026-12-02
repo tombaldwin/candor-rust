@@ -1,0 +1,1915 @@
+{
+ "t2p_atf.T|t2p_atT_meth_e|rows": null,
+ "t2p_atf.T|t2p_atT_meth_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf.T|t2p_atf_builtin_p|rows": null,
+ "t2p_atf.T|t2p_atf_call_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf.T|t2p_atf_call_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf.T|t2p_atf_tool_p|rows": null,
+ "t2p_atf.T|t2p_ati_meth_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf.T|t2p_ati_meth_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf|t2p_atT_meth_e|rows": null,
+ "t2p_atf|t2p_atT_meth_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf|t2p_atf_builtin_p|rows": null,
+ "t2p_atf|t2p_atf_call_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf|t2p_atf_call_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf|t2p_atf_tool_p|rows": null,
+ "t2p_atf|t2p_ati_meth_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atf|t2p_ati_meth_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_atl.T|t2p_at_fnbody_item_e|rows": null,
+ "t2p_atl.T|t2p_at_fnbody_item_p|rows": null,
+ "t2p_atl|t2p_at_fnbody_item_e|rows": null,
+ "t2p_atl|t2p_at_fnbody_item_p|rows": null,
+ "t2p_atm.T|t2p_atm_call_e|rows": null,
+ "t2p_atm.T|t2p_atm_call_p|rows": null,
+ "t2p_atm.T|t2p_atm_glob_ctl|rows": null,
+ "t2p_atm.T|t2p_atm_glob_e|rows": null,
+ "t2p_atm.T|t2p_atm_type_glob_e|rows": null,
+ "t2p_atm.T|t2p_atm_type_glob_p|rows": null,
+ "t2p_atm.T|t2p_atm_type_glob_re_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "unresolved:`A` may resolve through the body-level glob `use crate::pm::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names",
+   "unresolved:`v` may resolve through the body-level glob `use crate::pm::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names"
+  ]
+ },
+ "t2p_atm|t2p_atm_call_e|rows": null,
+ "t2p_atm|t2p_atm_call_p|rows": null,
+ "t2p_atm|t2p_atm_glob_ctl|rows": null,
+ "t2p_atm|t2p_atm_glob_e|rows": null,
+ "t2p_atm|t2p_atm_type_glob_e|rows": null,
+ "t2p_atm|t2p_atm_type_glob_p|rows": null,
+ "t2p_atm|t2p_atm_type_glob_re_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "unresolved:`A` may resolve through the body-level glob `use crate::pm::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names",
+   "unresolved:`v` may resolve through the body-level glob `use crate::pm::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names"
+  ]
+ },
+ "t2p_ato.T|t2p_ato_meth_e|rows": null,
+ "t2p_ato.T|t2p_ato_meth_p|rows": null,
+ "t2p_ato|t2p_ato_meth_e|rows": null,
+ "t2p_ato|t2p_ato_meth_p|rows": null,
+ "t2p_att.T|t2p_att_meth_e|rows": null,
+ "t2p_att.T|t2p_att_meth_p|rows": null,
+ "t2p_att.T|t2p_att_type_e|rows": null,
+ "t2p_att.T|t2p_att_type_p|rows": null,
+ "t2p_att.T|t2p_att_ufcs_e|rows": null,
+ "t2p_att.T|t2p_att_ufcs_p|rows": null,
+ "t2p_attg.T|t2p_att_dyn_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Shout::shout"
+  ],
+  "inferred": []
+ },
+ "t2p_attg.T|t2p_att_dyn_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Mute::mute"
+  ],
+  "inferred": []
+ },
+ "t2p_attg.T|t2p_att_gen_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Shout::shout"
+  ],
+  "inferred": []
+ },
+ "t2p_attg.T|t2p_att_gen_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Mute::mute"
+  ],
+  "inferred": []
+ },
+ "t2p_attg.T|t2p_att_gen_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Shout::shout"
+  ],
+  "inferred": []
+ },
+ "t2p_attg|t2p_att_dyn_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Shout::shout"
+  ],
+  "inferred": []
+ },
+ "t2p_attg|t2p_att_dyn_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Mute::mute"
+  ],
+  "inferred": []
+ },
+ "t2p_attg|t2p_att_gen_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Shout::shout"
+  ],
+  "inferred": []
+ },
+ "t2p_attg|t2p_att_gen_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Mute::mute"
+  ],
+  "inferred": []
+ },
+ "t2p_attg|t2p_att_gen_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_attg#Shout::shout"
+  ],
+  "inferred": []
+ },
+ "t2p_att|t2p_att_meth_e|rows": null,
+ "t2p_att|t2p_att_meth_p|rows": null,
+ "t2p_att|t2p_att_type_e|rows": null,
+ "t2p_att|t2p_att_type_p|rows": null,
+ "t2p_att|t2p_att_ufcs_e|rows": null,
+ "t2p_att|t2p_att_ufcs_p|rows": null,
+ "t2p_atx.T|t2p_at_extern_e|rows": null,
+ "t2p_atx.T|t2p_at_extern_p|rows": null,
+ "t2p_atx|t2p_at_extern_e|rows": null,
+ "t2p_atx|t2p_at_extern_p|rows": null,
+ "t2p_bs1.T|t2p_bsc_arm_e|rows": {
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs1.T|t2p_bsc_arm_p|rows": null,
+ "t2p_bs1.T|t2p_bsc_cfgmacro_e|rows": {
+  "direct": [
+   "Env",
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs1.T|t2p_bsc_val_e|rows": {
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs1.T|t2p_bse_env_e|rows": {
+  "direct": [
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Fs"
+  ]
+ },
+ "t2p_bs1.T|t2p_bse_env_p|rows": null,
+ "t2p_bs10.T|t2p_inc_str_p|rows": null,
+ "t2p_bs10|t2p_inc_str_p|rows": null,
+ "t2p_bs1|t2p_bsc_arm_e|rows": {
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs1|t2p_bsc_arm_p|rows": null,
+ "t2p_bs1|t2p_bsc_cfgmacro_e|rows": {
+  "direct": [
+   "Env",
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs1|t2p_bsc_val_e|rows": {
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs1|t2p_bse_env_e|rows": {
+  "direct": [
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Fs"
+  ]
+ },
+ "t2p_bs1|t2p_bse_env_p|rows": null,
+ "t2p_bs2.T|t2p_bsc_checkcfg_e|rows": {
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs2|t2p_bsc_checkcfg_e|rows": {
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs3.T|t2p_inc_esc_e|rows": null,
+ "t2p_bs3.T|t2p_inc_esc_p|rows": null,
+ "t2p_bs3|t2p_inc_esc_e|rows": null,
+ "t2p_bs3|t2p_inc_esc_p|rows": null,
+ "t2p_bs4.T|t2p_bs_self_ctl|rows": null,
+ "t2p_bs4|t2p_bs_self_ctl|rows": null,
+ "t2p_bs5.T|t2p_bs_chain_ctl|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_bsprod",
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_bs5.T|t2p_bs_chain_ctl|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_bsprod",
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_bs5.T|t2p_bs_chain_pure_ctl|crows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_bsprod"
+  ]
+ },
+ "t2p_bs5.T|t2p_bs_chain_pure_ctl|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_bsprod"
+  ]
+ },
+ "t2p_bs5|t2p_bs_chain_ctl|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_bs5|t2p_bs_chain_ctl|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_bsprod",
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_bs5|t2p_bs_chain_pure_ctl|crows": null,
+ "t2p_bs5|t2p_bs_chain_pure_ctl|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_bsprod"
+  ]
+ },
+ "t2p_bs6.T|t2p_inc_fn_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:module items hidden by an unexpanded macro"
+  ]
+ },
+ "t2p_bs6|t2p_inc_fn_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:module items hidden by an unexpanded macro"
+  ]
+ },
+ "t2p_bs7.T|t2p_inc_body_e|rows": null,
+ "t2p_bs7|t2p_inc_body_e|rows": null,
+ "t2p_bs8.T|t2p_inc_rel_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs",
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:module items hidden by an unexpanded macro"
+  ]
+ },
+ "t2p_bs8|t2p_inc_rel_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:module items hidden by an unexpanded macro"
+  ]
+ },
+ "t2p_bs9.T|t2p_inc_body_rel_e|rows": {
+  "direct": [
+   "Env",
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_bs9|t2p_inc_body_rel_e|rows": null,
+ "t2p_dv.T|t2p_dv_meth_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `A1` may implement `go`"
+  ]
+ },
+ "t2p_dv.T|t2p_dv_meth_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `Q1` may implement `go`"
+  ]
+ },
+ "t2p_dv.T|t2p_dv_path_e|rows": null,
+ "t2p_dv.T|t2p_dv_path_p|rows": null,
+ "t2p_dv.T|t2p_dv_type_e|rows": null,
+ "t2p_dv.T|t2p_dv_type_let_e|rows": null,
+ "t2p_dv.T|t2p_dv_type_let_p|rows": null,
+ "t2p_dv.T|t2p_dv_type_p|rows": null,
+ "t2p_dv.T|t2p_dv_type_vec_e|rows": null,
+ "t2p_dv.T|t2p_dv_type_vec_p|rows": null,
+ "t2p_dv.T|t2p_dv_ufcs_e|rows": null,
+ "t2p_dv.T|t2p_dv_ufcs_p|rows": null,
+ "t2p_dvc.T|t2p_atc_fn_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvc.T|t2p_atc_fn_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvc.T|t2p_dvc_attr_e|rows": null,
+ "t2p_dvc.T|t2p_dvc_attr_p|rows": null,
+ "t2p_dvc.T|t2p_dvc_meth_e|rows": null,
+ "t2p_dvc.T|t2p_dvc_meth_p|rows": null,
+ "t2p_dvc.T|t2p_dvc_off_p|rows": null,
+ "t2p_dvchain.T|t2p_ch_live_ctl|crows": {
+  "direct": [
+   "Env",
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_dvchain.T|t2p_ch_live_ctl|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_gen_e|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Go::go"
+  ],
+  "inferred": []
+ },
+ "t2p_dvchain.T|t2p_dv_chain_gen_e|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Go::go"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_gen_p|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Gq::gq"
+  ],
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_gen_p|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Gq::gq"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_meth_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:A.go",
+   "dispatch:Go.go"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_meth_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_meth_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:QA.gq"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_meth_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_type_e|crows": null,
+ "t2p_dvchain.T|t2p_dv_chain_type_e|rows": null,
+ "t2p_dvchain.T|t2p_dv_chain_type_p|crows": null,
+ "t2p_dvchain.T|t2p_dv_chain_type_p|rows": null,
+ "t2p_dvchain.T|t2p_dv_chain_ufcs_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:A.go"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_ufcs_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_ufcs_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Gq.gq",
+   "dispatch:QA.gq"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dv_chain_ufcs_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_allmacro_ctl|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:LoadItH.load_it_h",
+   "dispatch:TH.load_it_h"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_allmacro_ctl|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_allmacro_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:T.load_it"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_allmacro_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_allmacro_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:TQ.load_it"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_allmacro_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_dyn_e|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_dyn_e|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_dyn_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Calm.calm"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_dyn_p|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_gen_e|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_gen_e|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_gen_p|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_gen_p|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_libgen_e|crows": null,
+ "t2p_dvchain.T|t2p_dvo_chain_libgen_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_libgen_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Calm.calm"
+  ]
+ },
+ "t2p_dvchain.T|t2p_dvo_chain_libgen_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_fli_chain_e|crows": null,
+ "t2p_dvchain.T|t2p_fli_chain_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain.T|t2p_fli_chain_p|crows": null,
+ "t2p_dvchain.T|t2p_fli_chain_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_ch_live_ctl|crows": {
+  "direct": [
+   "Env",
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_dvchain|t2p_ch_live_ctl|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_gen_e|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Go::go"
+  ],
+  "inferred": []
+ },
+ "t2p_dvchain|t2p_dv_chain_gen_e|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Go::go"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_gen_p|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Gq::gq"
+  ],
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_gen_p|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Gq::gq"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_meth_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:A.go",
+   "dispatch:Go.go"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_meth_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_meth_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:QA.gq"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_meth_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_type_e|crows": null,
+ "t2p_dvchain|t2p_dv_chain_type_e|rows": null,
+ "t2p_dvchain|t2p_dv_chain_type_p|crows": null,
+ "t2p_dvchain|t2p_dv_chain_type_p|rows": null,
+ "t2p_dvchain|t2p_dv_chain_ufcs_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:A.go"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_ufcs_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_ufcs_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Gq.gq",
+   "dispatch:QA.gq"
+  ]
+ },
+ "t2p_dvchain|t2p_dv_chain_ufcs_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_allmacro_ctl|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:LoadItH.load_it_h",
+   "dispatch:TH.load_it_h"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_allmacro_ctl|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_allmacro_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:T.load_it"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_allmacro_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_allmacro_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:TQ.load_it"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_allmacro_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_dyn_e|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvchain|t2p_dvo_chain_dyn_e|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_dyn_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Calm.calm"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_dyn_p|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_gen_e|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvchain|t2p_dvo_chain_gen_e|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Sneak::sneak"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_gen_p|crows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_gen_p|rows": {
+  "dispatchesOn": [
+   "fxdep_t2p_prod#Calm::calm"
+  ],
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_libgen_e|crows": null,
+ "t2p_dvchain|t2p_dvo_chain_libgen_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_libgen_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Calm.calm"
+  ]
+ },
+ "t2p_dvchain|t2p_dvo_chain_libgen_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_fli_chain_e|crows": null,
+ "t2p_dvchain|t2p_fli_chain_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvchain|t2p_fli_chain_p|crows": null,
+ "t2p_dvchain|t2p_fli_chain_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prod"
+  ]
+ },
+ "t2p_dvc|t2p_atc_fn_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvc|t2p_atc_fn_p|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvc|t2p_dvc_attr_e|rows": null,
+ "t2p_dvc|t2p_dvc_attr_p|rows": null,
+ "t2p_dvc|t2p_dvc_meth_e|rows": null,
+ "t2p_dvc|t2p_dvc_meth_p|rows": null,
+ "t2p_dvc|t2p_dvc_off_p|rows": null,
+ "t2p_dvg.T|t2p_dv_dyn_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Go::go"
+  ],
+  "inferred": []
+ },
+ "t2p_dvg.T|t2p_dv_dyn_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Gq::gq"
+  ],
+  "inferred": []
+ },
+ "t2p_dvg.T|t2p_dv_gen_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Go::go"
+  ],
+  "inferred": []
+ },
+ "t2p_dvg.T|t2p_dv_gen_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Gq::gq"
+  ],
+  "inferred": []
+ },
+ "t2p_dvgl.T|t2p_dv_glob_ctl|rows": null,
+ "t2p_dvgl.T|t2p_dv_glob_e|rows": null,
+ "t2p_dvgl.T|t2p_dvt_glob_e|rows": null,
+ "t2p_dvgl.T|t2p_dvt_glob_p|rows": null,
+ "t2p_dvgl.T|t2p_dvt_glob_re_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "unresolved:`A` may resolve through the body-level glob `use crate::pmd::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names",
+   "unresolved:`v` may resolve through the body-level glob `use crate::pmd::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names"
+  ]
+ },
+ "t2p_dvgl|t2p_dv_glob_ctl|rows": null,
+ "t2p_dvgl|t2p_dv_glob_e|rows": null,
+ "t2p_dvgl|t2p_dvt_glob_e|rows": null,
+ "t2p_dvgl|t2p_dvt_glob_p|rows": null,
+ "t2p_dvgl|t2p_dvt_glob_re_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "unresolved:`A` may resolve through the body-level glob `use crate::pmd::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names",
+   "unresolved:`v` may resolve through the body-level glob `use crate::pmd::E8R::*` (which shadows every binding outside its block) and this scan did not decide which binding it names"
+  ]
+ },
+ "t2p_dvgn.T|t2p_dv_dyn_nopl_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "dispatchesOn": [
+   "cf_t2p_dvgn#Go::go"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Go.go"
+  ]
+ },
+ "t2p_dvgn.T|t2p_dv_gen_nopl_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvgn#Go::go"
+  ],
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvgn|t2p_dv_dyn_nopl_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "dispatchesOn": [
+   "cf_t2p_dvgn#Go::go"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Go.go"
+  ]
+ },
+ "t2p_dvgn|t2p_dv_gen_nopl_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvgn#Go::go"
+  ],
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_dvg|t2p_dv_dyn_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Go::go"
+  ],
+  "inferred": []
+ },
+ "t2p_dvg|t2p_dv_dyn_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Gq::gq"
+  ],
+  "inferred": []
+ },
+ "t2p_dvg|t2p_dv_gen_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Go::go"
+  ],
+  "inferred": []
+ },
+ "t2p_dvg|t2p_dv_gen_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvg#Gq::gq"
+  ],
+  "inferred": []
+ },
+ "t2p_dvi.T|t2p_dvi_meth_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `A1` may implement `go`"
+  ]
+ },
+ "t2p_dvi.T|t2p_dvi_meth_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `Q1` may implement `go`"
+  ]
+ },
+ "t2p_dvi.T|t2p_dvi_ufcs_e|rows": null,
+ "t2p_dvi.T|t2p_dvi_ufcs_p|rows": null,
+ "t2p_dvichain.T|t2p_dvi_chain_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:A.go",
+   "dispatch:Go.go"
+  ]
+ },
+ "t2p_dvichain.T|t2p_dvi_chain_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prodi"
+  ]
+ },
+ "t2p_dvichain.T|t2p_dvi_chain_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Go.go",
+   "dispatch:Q.go"
+  ]
+ },
+ "t2p_dvichain.T|t2p_dvi_chain_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prodi"
+  ]
+ },
+ "t2p_dvichain|t2p_dvi_chain_e|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:A.go",
+   "dispatch:Go.go"
+  ]
+ },
+ "t2p_dvichain|t2p_dvi_chain_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prodi"
+  ]
+ },
+ "t2p_dvichain|t2p_dvi_chain_p|crows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "dispatch:Go.go",
+   "dispatch:Q.go"
+  ]
+ },
+ "t2p_dvichain|t2p_dvi_chain_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_prodi"
+  ]
+ },
+ "t2p_dvi|t2p_dvi_meth_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `A1` may implement `go`"
+  ]
+ },
+ "t2p_dvi|t2p_dvi_meth_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `Q1` may implement `go`"
+  ]
+ },
+ "t2p_dvi|t2p_dvi_ufcs_e|rows": null,
+ "t2p_dvi|t2p_dvi_ufcs_p|rows": null,
+ "t2p_dvo.T|t2p_dvo_dyn_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_dyn_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Calm::calm"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_gen_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_gen_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Calm::calm"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_gen_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_impltrait_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_impltrait_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Calm::calm"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_impltrait_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo.T|t2p_dvo_meth_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `C1` may implement `sneak`"
+  ]
+ },
+ "t2p_dvo.T|t2p_dvo_meth_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `Q1` may implement `calm`"
+  ]
+ },
+ "t2p_dvo.T|t2p_dvo_ufcs_e|rows": null,
+ "t2p_dvo.T|t2p_dvo_ufcs_p|rows": null,
+ "t2p_dvoc.T|t2p_dvo_closed_ctl|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvoc#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvoc.T|t2p_dvo_closed_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvoc#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvoc|t2p_dvo_closed_ctl|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvoc#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvoc|t2p_dvo_closed_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvoc#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_dyn_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_dyn_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Calm::calm"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_gen_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_gen_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Calm::calm"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_gen_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_impltrait_e|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_impltrait_p|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Calm::calm"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_impltrait_s|rows": {
+  "dispatchesOn": [
+   "cf_t2p_dvo#Sneak::sneak"
+  ],
+  "inferred": []
+ },
+ "t2p_dvo|t2p_dvo_meth_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `C1` may implement `sneak`"
+  ]
+ },
+ "t2p_dvo|t2p_dvo_meth_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `Q1` may implement `calm`"
+  ]
+ },
+ "t2p_dvo|t2p_dvo_ufcs_e|rows": null,
+ "t2p_dvo|t2p_dvo_ufcs_p|rows": null,
+ "t2p_dv|t2p_dv_meth_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `A1` may implement `go`"
+  ]
+ },
+ "t2p_dv|t2p_dv_meth_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `Q1` may implement `go`"
+  ]
+ },
+ "t2p_dv|t2p_dv_path_e|rows": null,
+ "t2p_dv|t2p_dv_path_p|rows": null,
+ "t2p_dv|t2p_dv_type_e|rows": null,
+ "t2p_dv|t2p_dv_type_let_e|rows": null,
+ "t2p_dv|t2p_dv_type_let_p|rows": null,
+ "t2p_dv|t2p_dv_type_p|rows": null,
+ "t2p_dv|t2p_dv_type_vec_e|rows": null,
+ "t2p_dv|t2p_dv_type_vec_p|rows": null,
+ "t2p_dv|t2p_dv_ufcs_e|rows": null,
+ "t2p_dv|t2p_dv_ufcs_p|rows": null,
+ "t2p_fle.T|t2p_fle_body_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_fle.T|t2p_fle_body_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkq!` expansion not read"
+  ]
+ },
+ "t2p_fle.T|t2p_fle_macro_rules_ctl|rows": {
+  "direct": [
+   "Env",
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_fle.T|t2p_fle_stmt_items_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw_stmt!` expansion not read"
+  ]
+ },
+ "t2p_fle.T|t2p_fle_stmt_items_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkq_stmt!` expansion not read"
+  ]
+ },
+ "t2p_fle.T|t2p_fle_use_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_fle.T|t2p_fli_facade_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_facade"
+  ]
+ },
+ "t2p_fle.T|t2p_fli_facade_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_facade"
+  ]
+ },
+ "t2p_fle.T|t2p_gen_caller_ctl|rows": {
+  "direct": [
+   "Env",
+   "Fs",
+   "Unknown"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs",
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:attribute macro `fxdep_t2p_pm_register` may rewrite this body"
+  ]
+ },
+ "t2p_fle|t2p_fle_body_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_fle|t2p_fle_body_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkq!` expansion not read"
+  ]
+ },
+ "t2p_fle|t2p_fle_macro_rules_ctl|rows": {
+  "direct": [
+   "Env",
+   "Fs"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs"
+  ]
+ },
+ "t2p_fle|t2p_fle_stmt_items_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw_stmt!` expansion not read"
+  ]
+ },
+ "t2p_fle|t2p_fle_stmt_items_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkq_stmt!` expansion not read"
+  ]
+ },
+ "t2p_fle|t2p_fle_use_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "invisible": [
+   "fxdep_t2p_pm"
+  ],
+  "unknownWhy": [
+   "macro:proc-macro `fxdep_t2p_pm_mkw!` expansion not read"
+  ]
+ },
+ "t2p_fle|t2p_fli_facade_e|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_facade"
+  ]
+ },
+ "t2p_fle|t2p_fli_facade_p|rows": {
+  "inferred": [],
+  "invisible": [
+   "fxdep_t2p_facade"
+  ]
+ },
+ "t2p_fle|t2p_gen_caller_ctl|rows": {
+  "direct": [
+   "Env",
+   "Fs",
+   "Unknown"
+  ],
+  "incomplete": [
+   "Fs"
+  ],
+  "inferred": [
+   "Env",
+   "Fs",
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:attribute macro `fxdep_t2p_pm_register` may rewrite this body"
+  ]
+ },
+ "t2p_flic.T|t2p_fli_call_e|rows": null,
+ "t2p_flic.T|t2p_fli_call_p|rows": null,
+ "t2p_flic|t2p_fli_call_e|rows": null,
+ "t2p_flic|t2p_fli_call_p|rows": null,
+ "t2p_flii.T|t2p_fli_impl_e|rows": null,
+ "t2p_flii.T|t2p_fli_impl_p|rows": null,
+ "t2p_flii|t2p_fli_impl_e|rows": null,
+ "t2p_flii|t2p_fli_impl_p|rows": null,
+ "t2p_flit.T|t2p_fli_type_e|rows": null,
+ "t2p_flit.T|t2p_fli_type_p|rows": null,
+ "t2p_flit|t2p_fli_type_e|rows": null,
+ "t2p_flit|t2p_fli_type_p|rows": null,
+ "t2p_helper.T|t2p_helper_field_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `HF` may implement `go`"
+  ]
+ },
+ "t2p_helper.T|t2p_helper_inert_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `HA` may implement `go`"
+  ]
+ },
+ "t2p_helper.T|t2p_helper_inert_q|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `HAQ` may implement `go`"
+  ]
+ },
+ "t2p_helperctl.T|t2p_helper_ctl|rows": null,
+ "t2p_helperctl|t2p_helper_ctl|rows": null,
+ "t2p_helper|t2p_helper_field_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `HF` may implement `go`"
+  ]
+ },
+ "t2p_helper|t2p_helper_inert_p|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `HA` may implement `go`"
+  ]
+ },
+ "t2p_helper|t2p_helper_inert_q|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `HAQ` may implement `go`"
+  ]
+ },
+ "t2p_id_git_file_e.T|t2p_id_git_file_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ },
+ "t2p_id_git_file_e|t2p_id_git_file_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ },
+ "t2p_id_patch_e.T|t2p_id_patch_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ },
+ "t2p_id_patch_e|t2p_id_patch_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ },
+ "t2p_id_path_e.T|t2p_id_path_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ },
+ "t2p_id_path_e|t2p_id_path_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ },
+ "t2p_id_rename_bad_e.T|t2p_id_rename_bad_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_id_rename_bad_e|t2p_id_rename_bad_e|rows": {
+  "inferred": [
+   "Unknown"
+  ]
+ },
+ "t2p_id_vendor_e.T|t2p_id_vendor_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ },
+ "t2p_id_vendor_e|t2p_id_vendor_e|rows": {
+  "direct": [
+   "Unknown"
+  ],
+  "inferred": [
+   "Unknown"
+  ],
+  "unknownWhy": [
+   "macro:a third-party derive on `S` may implement `serialize`"
+  ]
+ }
+}

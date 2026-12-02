@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs2",
+ "lib": false,
+ "note": "T2p 2.7: as t2p_bsc_arm_e with the atom DECLARED by [lints.rust.unexpected_cfgs] check-cfg (rule 6 third bullet)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_bsc_checkcfg_e",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

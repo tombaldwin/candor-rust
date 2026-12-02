@@ -1,0 +1,38 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_helper",
+ "lib": false,
+ "note": "T2p 2.4 helper attributes: `#[pm_helper]` is declared by the derive (attributes(pm_helper)); it is a DeriveHelper, never an attribute macro. Reading is dominated by the derive itself on the hand arm (R2062), the typer classification is the typed-arm point",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_helper_inert_p",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_helper_inert_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_helper_field_p",
+   "req": "P|U",
+   "req_typed": "P|U",
+   "sect": "2.4"
+  }
+ ],
+ "t2p": true
+}

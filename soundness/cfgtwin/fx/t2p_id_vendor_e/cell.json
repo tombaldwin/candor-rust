@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_id_vendor_e",
+ "lib": false,
+ "note": "T2p 2.8 vendor: a tree-vendored `directory` source replaces crates-io; Cargo.lock keeps `source = \"registry+...\"` and a checksum for it, so the lock identity alone IMPERSONATES the curated registry package (the dependency origin is `tree`)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_id_vendor_e",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.8"
+  }
+ ],
+ "t2p": true
+}

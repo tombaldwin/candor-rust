@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_atx",
+ "lib": false,
+ "note": "T2p 2.5: an attribute on an `extern` block adds an impl (one of the R1804 ANNEX positions)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_at_extern_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_at_extern_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  }
+ ],
+ "t2p": true
+}

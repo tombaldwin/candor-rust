@@ -1,0 +1,32 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_t2p_prodi",
+  "kind": "dep"
+ },
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvichain",
+ "lib": false,
+ "note": "T2p 2.3 CHAINED: the consumer calls an inherent derive-made method on a producer type; the producer also holds the pure blanket (a false purity through the join)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvi_chain_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.3"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvi_chain_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.3"
+  }
+ ],
+ "t2p": true
+}

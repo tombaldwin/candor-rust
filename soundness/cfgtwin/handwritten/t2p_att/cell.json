@@ -1,0 +1,65 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_att",
+ "lib": false,
+ "note": "T2p 2.5: an attribute macro on a TYPE adds an impl (or a Drop) OUTSIDE the attached item; a pure implementor of Shout is visible",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_att_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_att_meth_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_att_ufcs_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_att_ufcs_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_att_type_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_att_type_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  }
+ ],
+ "t2p": true
+}

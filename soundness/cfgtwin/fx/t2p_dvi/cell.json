@@ -1,0 +1,47 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvi",
+ "lib": false,
+ "note": "T2p 2.3 (pmfx2): a derive adds an INHERENT method beside a pure blanket impl; ra alone would resolve to the blanket (a wrong definite)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dvi_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.3"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvi_meth_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.3"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvi_ufcs_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.3"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvi_ufcs_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.3"
+  }
+ ],
+ "t2p": true
+}

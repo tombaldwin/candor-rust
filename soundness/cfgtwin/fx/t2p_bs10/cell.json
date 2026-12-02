@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs10",
+ "lib": false,
+ "note": "T2p 2.7: include_str! of OUT_DIR data (a fabrication control: never an effect)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_inc_str_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

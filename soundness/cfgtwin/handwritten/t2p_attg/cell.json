@@ -1,0 +1,56 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_attg",
+ "lib": false,
+ "note": "T2p 2.5 (R1804 attribute half): generic and dyn spellings over an attribute-made implementor, beside a visible pure implementor",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_att_gen_s",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_att_gen_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_att_gen_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_att_dyn_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.5"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_att_dyn_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.5"
+  }
+ ],
+ "t2p": true
+}

@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs7",
+ "lib": false,
+ "note": "T2p 2.7 (rule 6): an OUT_DIR include! in EXPRESSION position inside the probe body",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_inc_body_e",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

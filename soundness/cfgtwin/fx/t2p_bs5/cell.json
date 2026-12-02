@@ -1,0 +1,32 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_t2p_bsprod",
+  "kind": "dep"
+ },
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs5",
+ "lib": false,
+ "note": "T2p 2.7 control: the consumer chains a producer that carries unanalyzed build-script modules; it keeps every hedge it has unchained (R2121 pin)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_bs_chain_ctl",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.7"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_bs_chain_pure_ctl",
+   "req": "P|I",
+   "req_typed": "P|I",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

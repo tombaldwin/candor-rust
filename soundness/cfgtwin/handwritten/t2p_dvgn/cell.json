@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvgn",
+ "lib": false,
+ "note": "T2p 2.1 toggle: as t2p_dvg but with NO visible pure implementor (the I1 pmapp shape, where the R828 hold fires): isolates what the visible pure implementor changes",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_gen_nopl_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_dyn_nopl_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  }
+ ],
+ "t2p": true
+}

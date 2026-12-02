@@ -6,6 +6,7 @@
     python3 soundness/cfgtwin/run.py --exec                           # rebuild every fixture, run every probe, compare/record exec
     python3 soundness/cfgtwin/run.py --selftest                       # the reader's calibration: a `[]` row must not read `-`
     python3 soundness/cfgtwin/run.py <bin> --cells 'd3*' --gates      # a subset, with gate exit codes
+    python3 soundness/cfgtwin/run.py <bin> --typer <candor-rust-typer> --cells 't2p_*' --gates   # T2p: the TYPED column as well
 
 What is held constant across arms (MATRIX.md section 0): the fixture bytes (read-only here), a FRESH CANDOR_CACHE_DIR per
 (arm, cell), default flags, `--out <scratch>/r` so nothing lands in the fixture tree.
@@ -16,13 +17,20 @@ Readings are the probe's row in functions[]: `-` ABSENT or no effect and no Unkn
 Chained cells add probe rows named `<probe>@chained` (kind `twohop`: consumer over the producer's report scanned over the dependency's, and the dependency's) (and, for the cache cell, `@rescan` / `@rescan-incr`); the join is proven LIVE
 by the chained row (or the consumer's coverage) differing from the unchained scan, never assumed.
 
-expect.tsv columns: cell probe exec pub main cand gate_pub gate_main gate_cand. An EMPTY cell means "not recorded". The runner exits
+expect.tsv columns: cell probe exec pub main cand gate_pub gate_main gate_cand typed gate_typed. An EMPTY cell means "not recorded". The runner exits
 1 when a recorded cell differs from the measured one, 0 when every recorded cell matches. It never edits expect.tsv without --record.
+T2p (the proc-macro / build-script matrix, soundness/t2p/): `--typer BIN` runs `BIN run <cell> --out h.json --offline` first (the opt-in typed route:
+`candor-rust-typer` -> `candor-scan --typer-oracle h.json`) and records the typed arm in the `typed` / `gate_typed` columns, beside the default arm in
+`--col`. A probe whose cell.json entry carries `req` / `req_typed` (the matrix's REQUIRED reading, tokens P U E K I joined by `|`) is judged against
+it: a reading that does not satisfy it is printed `XFAIL(req ..)` (known wrong on that arm; it does not fail the run, a fix flips it). `--strict`
+turns every XFAIL into a failure (what a fix lane's acceptance runs), and `--dump FILE` writes the measured rows with their `unknownWhy` reasons.
 Scratch goes under $CFGTWIN_SCRATCH (default: a mkdtemp under $TMPDIR), removed at exit unless --keep.
 """
 import argparse
 import concurrent.futures as cf
 import fnmatch
+import hashlib
+import threading
 import glob
 import json
 import os
@@ -35,13 +43,15 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 FX = os.path.join(HERE, 'fx')
 EXPECT = os.path.join(HERE, 'expect.tsv')
-COLS = ['cell', 'probe', 'exec', 'pub', 'main', 'cand', 'gate_pub', 'gate_main', 'gate_cand']
+COLS = ['cell', 'probe', 'exec', 'pub', 'main', 'cand', 'gate_pub', 'gate_main', 'gate_cand', 'typed', 'gate_typed']
 SIDE = ('.callgraph.json', '.hierarchy.json', '.locs.json')
 
 
 def cells(pattern):
     out = []
     for d in sorted(os.listdir(FX)):
+        if not os.path.isfile(os.path.join(FX, d, 'cell.json')):
+            continue
         if pattern and not any(fnmatch.fnmatch(d, p) for p in pattern.split(',')):
             continue
         out.append(json.load(open(os.path.join(FX, d, 'cell.json'))))
@@ -115,7 +125,36 @@ def rows_of(prefix):
     return rows
 
 
-def scan(binp, target, scratch, tag, env_extra=None, policy=None, flags=()):
+_HLOCK = threading.Lock()
+_HDONE = {}
+_HGEN = set()
+
+
+def handoff(typer, target, scratch):
+    """The typed route's hand-off for ONE tree: `candor-rust-typer run <tree> --out h.json --offline`, once per tree (the scans of one cell's
+    gate probes all read the same file). Returns the path, or None when the typer produced none (the typed arm then reads NOHANDOFF)."""
+    key = os.path.realpath(target)
+    with _HLOCK:
+        lk = _HDONE.setdefault((typer, key, scratch), threading.Lock())
+    with lk:
+        h = os.path.join(scratch, 'h', hashlib.sha1(key.encode()).hexdigest()[:14] + '.json')
+        if (typer, key, scratch) not in _HGEN:     # one hand-off per tree PER PROCESS: a file left by an earlier run (a kept scratch) describes an older tree
+            _HGEN.add((typer, key, scratch))
+            if os.path.exists(h):
+                os.remove(h)
+            os.makedirs(os.path.dirname(h), exist_ok=True)
+            work = h[:-5] + '.work'
+            shutil.rmtree(work, ignore_errors=True)
+            subprocess.run([typer, 'run', target, '--out', h, '--work', work, '--offline'], capture_output=True, text=True)
+        return h if os.path.exists(h) else None
+
+
+def scan(binp, target, scratch, tag, env_extra=None, policy=None, flags=(), typer=None):
+    if typer:
+        h = handoff(typer, target, scratch)
+        if h is None:
+            return 99, None
+        flags = list(flags) + ['--typer-oracle', h]
     out = os.path.join(scratch, tag)
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ, CANDOR_CACHE_DIR=os.path.join(scratch, tag + '.cache'))
@@ -128,12 +167,12 @@ def scan(binp, target, scratch, tag, env_extra=None, policy=None, flags=()):
     return p.returncode, rows_of(os.path.join(out, 'r'))
 
 
-def gate_codes(binp, target, scratch, tag, probe, env_extra=None):
+def gate_codes(binp, target, scratch, tag, probe, env_extra=None, typer=None):
     res = ''
     for letter, eff in (('U', 'Unknown'), ('F', 'Fs')):
         pol = os.path.join(scratch, '%s.%s.pol' % (tag, letter))
         open(pol, 'w').write('deny %s %s\n' % (eff, probe))
-        rc, _ = scan(binp, target, scratch, '%s.g%s' % (tag, letter), env_extra, policy=pol)
+        rc, _ = scan(binp, target, scratch, '%s.g%s' % (tag, letter), env_extra, policy=pol, typer=typer)
         res += '%s%d' % (letter, rc)
     return res
 
@@ -147,36 +186,77 @@ def find(rows, probe):
     return None
 
 
-def measure_cell(binp, c, scratch, want_gates):
+DUMP = {}
+
+
+def rowinfo(row):
+    """what the dump keeps of a probe's row: the effects, the Unknown reasons, the disclosure fields"""
+    if row is None:
+        return None
+    return {k: row[k] for k in ('inferred', 'direct', 'unknownWhy', 'invisible', 'dispatchesOn', 'incomplete') if k in row}
+
+
+def satisfies(rd, req):
+    """does reading `rd` meet the matrix's REQUIRED reading `req` (tokens joined by `|`)?  P pure (`-`); U Unknown or a concrete effect (a
+    gate can see it: `U` is the matrix's floor, a charged row is stronger); E a concrete effect; K `[]` carrying a dispatchesOn key; I `[]`
+    carrying an invisible ledger; N no concrete effect (a pure twin: `-`, a bare Unknown over-hedge or a `[]` disclosure are all fine, `E` is a fabrication)."""
+    if not req:
+        return True
+    base, _, rest = rd.partition('{')
+    for t in req.split('|'):
+        if (t == 'P' and base == '-') or (t == 'N' and base in ('-', 'U', '[]')) or (t == 'U' and base in ('U', 'E', 'E+U')) or (t == 'E' and base in ('E', 'E+U')) \
+                or (t == 'K' and base == '[]' and 'key=' in rest) or (t == 'I' and base == '[]' and 'inv=' in rest):
+            return True
+    return False
+
+
+def stage(c, scratch, tag):
+    """A cell with an `outside` file (an include! that escapes the scanned root) is scanned from a COPY with the file placed beside it."""
+    d = os.path.join(FX, c['id'])
+    if c.get('outside'):
+        d = os.path.join(scratch, tag + '.stage')
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.copytree(os.path.join(FX, c['id']), d, ignore=shutil.ignore_patterns('target'))
+        open(os.path.join(scratch, c['outside']['name']), 'w').write(c['outside']['text'])
+    return d
+
+
+def measure_cell(binp, c, scratch, want_gates, typer=None):
     """-> list of (probe, reading, gate)"""
     cid = c['id']
-    d = os.path.join(FX, cid)
+    ctag = cid + ('.T' if typer else '')
+    d = stage(c, scratch, ctag) if c.get('outside') else os.path.join(FX, c['id'])
     ch = c.get('chain')
     out = []
     detail = bool(c.get('detail'))
+
+    def R(row, name, arm):
+        DUMP[(ctag, name, arm)] = rowinfo(row)
+        return reading(row, detail)
+
     edit_dir = os.path.join(d, 'edit')
     if ch and ch['kind'] == 'cache-edit':
         # `edit/` holds the state-B replacement the runner copies in by hand. Inside the scanned directory it is a file no `mod`
         # places, which the scanner still ANALYSES as an orphan module, so its text would be state A's text (R1853's member
         # evidence is keyed on the owner's leaf). Scan a copy without it; `edit_dir` still names the fixture's own.
-        d = os.path.join(scratch, cid + '.src')
+        d = os.path.join(scratch, ctag + '.src')
         shutil.rmtree(d, ignore_errors=True)
         shutil.copytree(os.path.join(FX, cid), d, ignore=shutil.ignore_patterns('target', 'edit'))
-    rc, rows = scan(binp, d, scratch, cid)
+    rc, rows = scan(binp, d, scratch, ctag, typer=typer)
     if rows is None:
         return [(p['name'], 'NOREPORT(rc=%d)' % rc, '') for p in c['probes']]
     for p in c['probes']:
-        g = gate_codes(binp, d, scratch, cid + '.' + p['name'], p['name']) if want_gates else ''
-        out.append((p['name'], reading(find(rows, p['name']), detail), g))
+        g = gate_codes(binp, d, scratch, ctag + '.' + p['name'], p['name'], typer=typer) if want_gates else ''
+        out.append((p['name'], R(find(rows, p['name']), p['name'], 'rows'), g))
     if ch and ch['kind'] == 'dep':
         dep = os.path.join(d, ch['dep_dir'])
-        rc2, drows = scan(binp, dep, scratch, cid + '.dep')
-        reps = [f for f in glob.glob(os.path.join(scratch, cid + '.dep', 'r.*.scan.json'))]
+        rc2, drows = scan(binp, dep, scratch, ctag + '.dep', typer=typer)
+        reps = [f for f in glob.glob(os.path.join(scratch, ctag + '.dep', 'r.*.scan.json'))]
         env = {'CANDOR_DEPS': os.pathsep.join(reps)}
-        rc3, crows = scan(binp, d, scratch, cid + '.chained', env)
+        rc3, crows = scan(binp, d, scratch, ctag + '.chained', env, typer=typer)
         for p in c['probes']:
-            g = gate_codes(binp, d, scratch, cid + '.' + p['name'] + '.ch', p['name'], env) if want_gates else ''
-            r = reading(find(crows, p['name']), detail) if crows is not None else 'NOREPORT'
+            g = gate_codes(binp, d, scratch, ctag + '.' + p['name'] + '.ch', p['name'], env, typer=typer) if want_gates else ''
+            r = R(find(crows, p['name']), p['name'], 'crows') if crows is not None else 'NOREPORT'
             # whether the join is live is shown by the e13c control (chained != unchained there), not by this cell
             live = '' if crows is None else ('' if json.dumps(crows, sort_keys=True) != json.dumps(rows, sort_keys=True) else ' (chained rows == unchained rows)')
             out.append((p['name'] + '@chained', r + live, g))
@@ -185,48 +265,48 @@ def measure_cell(binp, c, scratch, want_gates):
         # a key the producer minted has to join the consumer's implementor across two hops. The join is proven live per row, as for `dep`.
         dep = os.path.join(d, ch['dep_dir'])
         mid = os.path.join(d, ch['mid_dir'])
-        scan(binp, dep, scratch, cid + '.dep')
-        dreps = glob.glob(os.path.join(scratch, cid + '.dep', 'r.*.scan.json'))
-        scan(binp, mid, scratch, cid + '.mid', {'CANDOR_DEPS': os.pathsep.join(dreps)})
-        mreps = glob.glob(os.path.join(scratch, cid + '.mid', 'r.*.scan.json'))
+        scan(binp, dep, scratch, ctag + '.dep', typer=typer)
+        dreps = glob.glob(os.path.join(scratch, ctag + '.dep', 'r.*.scan.json'))
+        scan(binp, mid, scratch, ctag + '.mid', {'CANDOR_DEPS': os.pathsep.join(dreps)}, typer=typer)
+        mreps = glob.glob(os.path.join(scratch, ctag + '.mid', 'r.*.scan.json'))
         env = {'CANDOR_DEPS': os.pathsep.join(dreps + mreps)}
-        rc3, crows = scan(binp, d, scratch, cid + '.chained', env)
+        rc3, crows = scan(binp, d, scratch, ctag + '.chained', env, typer=typer)
         for p in c['probes']:
-            g = gate_codes(binp, d, scratch, cid + '.' + p['name'] + '.ch', p['name'], env) if want_gates else ''
-            r = reading(find(crows, p['name']), detail) if crows is not None else 'NOREPORT'
+            g = gate_codes(binp, d, scratch, ctag + '.' + p['name'] + '.ch', p['name'], env, typer=typer) if want_gates else ''
+            r = R(find(crows, p['name']), p['name'], 'crows') if crows is not None else 'NOREPORT'
             live = '' if crows is None else ('' if json.dumps(crows, sort_keys=True) != json.dumps(rows, sort_keys=True) else ' (chained rows == unchained rows)')
             out.append((p['name'] + '@chained', r + live, g))
     elif ch and ch['kind'] == 'consumer':
-        reps = glob.glob(os.path.join(scratch, cid, 'r.*.scan.json'))
+        reps = glob.glob(os.path.join(scratch, ctag, 'r.*.scan.json'))
         cons = os.path.join(d, 'cons')
         env = {'CANDOR_DEPS': os.pathsep.join(reps)}
-        rcu, urows = scan(binp, cons, scratch, cid + '.consU')           # consumer, UNCHAINED
-        rcc, crows = scan(binp, cons, scratch, cid + '.consC', env)      # consumer, chained against this arm's producer report
+        rcu, urows = scan(binp, cons, scratch, ctag + '.consU', typer=typer)           # consumer, UNCHAINED
+        rcc, crows = scan(binp, cons, scratch, ctag + '.consC', env, typer=typer)      # consumer, chained against this arm's producer report
         cp = ch['consumer_probe']
-        r = reading(find(crows, cp), detail) if crows is not None else 'NOREPORT'
-        ru = reading(find(urows, cp), detail) if urows is not None else 'NOREPORT'
-        g = gate_codes(binp, cons, scratch, cid + '.' + cp, cp, env) if want_gates else ''
+        r = R(find(crows, cp), cp, 'crows') if crows is not None else 'NOREPORT'
+        ru = R(find(urows, cp), cp, 'urows') if urows is not None else 'NOREPORT'
+        g = gate_codes(binp, cons, scratch, ctag + '.' + cp, cp, env, typer=typer) if want_gates else ''
         live = '' if (crows is not None and json.dumps(crows, sort_keys=True) != json.dumps(urows, sort_keys=True)) else ' (chained rows == unchained rows)'
         out.append((cp + '@chained', r + live + (' [unchained %s]' % ru), g))
     elif ch and ch['kind'] == 'cache-edit':
         # state A scan above used the cache dir <scratch>/<cid>.cache; swap in the edit and rescan with the SAME cache dir
-        w = os.path.join(scratch, cid + '.work')
+        w = os.path.join(scratch, ctag + '.work')
         shutil.copytree(d, w, ignore=shutil.ignore_patterns('target', 'edit'))
         for tag, flags in (('rescan', ()), ('rescan-incr', ('--incremental',))):
             w2 = w + '.' + tag
             shutil.copytree(w, w2)
-            cache = os.path.join(scratch, cid + '.' + tag + '.cache')
+            cache = os.path.join(scratch, ctag + '.' + tag + '.cache')
             env = dict(os.environ, CANDOR_CACHE_DIR=cache)
-            o1 = os.path.join(scratch, cid + '.' + tag + '.A')
+            o1 = os.path.join(scratch, ctag + '.' + tag + '.A')
             subprocess.run([binp, w2, '--out', os.path.join(o1, 'r')] + list(flags), capture_output=True, text=True, env=env)
             shutil.copy(os.path.join(edit_dir, ch['edit_file']), os.path.join(w2, 'src', ch['edit_file']))
-            o2 = os.path.join(scratch, cid + '.' + tag + '.B')
+            o2 = os.path.join(scratch, ctag + '.' + tag + '.B')
             subprocess.run([binp, w2, '--out', os.path.join(o2, 'r')] + list(flags), capture_output=True, text=True, env=env)
             rows2 = rows_of(os.path.join(o2, 'r'))
             rowsA = rows_of(os.path.join(o1, 'r'))
-            out.append((c['probes'][0]['name'] + '@' + tag, reading(find(rows2, c['probes'][0]['name']), detail) if rows2 is not None else 'NOREPORT',
+            out.append((c['probes'][0]['name'] + '@' + tag, R(find(rows2, c['probes'][0]['name']), c['probes'][0]['name'], 'rows2') if rows2 is not None else 'NOREPORT',
                         '' if not want_gates else ''))
-            out.append((c['probes'][0]['name'] + '@' + tag + '.stateA', reading(find(rowsA, c['probes'][0]['name']), detail) if rowsA is not None else 'NOREPORT', ''))
+            out.append((c['probes'][0]['name'] + '@' + tag + '.stateA', R(find(rowsA, c['probes'][0]['name']), c['probes'][0]['name'], 'rowsA') if rowsA is not None else 'NOREPORT', ''))
     return out
 
 
@@ -234,15 +314,25 @@ def measure_cell(binp, c, scratch, want_gates):
 def exec_truth(cs, scratch):
     """Build every fixture (stable toolchain, ONE shared target dir, distinct package names) and run each probe with MARK set."""
     tgt = os.path.join(scratch, 'target')
-    env = dict(os.environ, CARGO_TARGET_DIR=tgt, RUSTFLAGS='')
-    env['RUSTUP_TOOLCHAIN'] = os.environ.get('CANDOR_GEN_TOOLCHAIN', 'stable')
+    env0 = dict(os.environ, CARGO_TARGET_DIR=tgt, RUSTFLAGS='')
+    env0['RUSTUP_TOOLCHAIN'] = os.environ.get('CANDOR_GEN_TOOLCHAIN', 'stable')
     res = {}
     shutil.rmtree(os.path.join(scratch, 'work'), ignore_errors=True)
     shutil.rmtree(os.path.join(scratch, 'marks'), ignore_errors=True)
     for c in cs:
         cid = c['id']
         w = os.path.join(scratch, 'work', cid)
+        if c.get('no_exec'):
+            for p_ in c['probes']:
+                res[(cid, p_['name'])] = 'n/a'
+            continue
         shutil.copytree(os.path.join(FX, cid), w)
+        if c.get('outside'):
+            open(os.path.join(os.path.dirname(w), c['outside']['name']), 'w').write(c['outside']['text'])
+        env = dict(env0)
+        for k_, v_ in (c.get('exec_env') or {}).items():
+            m_ = re.match(r'\{mark:(.+)\}$', v_)
+            env[k_] = os.path.join(scratch, 'marks', '%s.%s' % (cid, m_.group(1))) if m_ else v_
 
         def build(dirp, name, extra=()):
             p = subprocess.run(['cargo', 'build', '--offline', '-q'] + list(extra), cwd=dirp, capture_output=True, text=True, env=env)
@@ -353,6 +443,9 @@ def main():
     ap.add_argument('--keep', action='store_true')
     ap.add_argument('--selftest', action='store_true', help="the reader's calibration (no binary needed)")
     ap.add_argument('--jobs', type=int, default=3)
+    ap.add_argument('--typer', default='', help='candor-rust-typer binary: also measure the TYPED arm (candor-scan --typer-oracle), recorded in the typed / gate_typed columns')
+    ap.add_argument('--strict', action='store_true', help='an XFAIL (a reading below the probe\'s required one) fails the run')
+    ap.add_argument('--dump', default='', help='write the measured rows (effects, unknownWhy, invisible, dispatchesOn) to this JSON file')
     a = ap.parse_args()
     if a.selftest:
         return selftest()
@@ -381,30 +474,65 @@ def main():
             ap.error('a candor-scan binary is required (or --exec)')
         binp = os.path.abspath(a.binary)
         assert os.access(binp, os.X_OK), binp
+        typer = os.path.abspath(a.typer) if a.typer else None
+        if typer:
+            assert os.access(typer, os.X_OK), typer
+        arms = [(a.col, None)] + ([('typed', typer)] if typer else [])
+        meas = {}
         with cf.ThreadPoolExecutor(a.jobs) as ex:
-            futs = {c['id']: ex.submit(measure_cell, binp, c, scratch, a.gates) for c in cs}
-            meas = {cid: f.result() for cid, f in futs.items()}
-        unrec = 0
+            futs = {(col, c['id']): ex.submit(measure_cell, binp, c, scratch, a.gates, ty) for col, ty in arms for c in cs}
+            for (col, cid), f in futs.items():
+                meas.setdefault(cid, {})[col] = f.result()
+        unrec = xf = 0
+        meta = {c['id']: {p['name']: p for p in c['probes']} for c in cs}
         for cid in sorted(meas):
-            for pn, rd_full, g in meas[cid]:
-                rd, _, note = rd_full.partition(' ')    # the reading is the first token; the rest is an annotation, never recorded
+            names = []
+            for col, _ in arms:
+                for pn, _, _ in meas[cid][col]:
+                    if pn not in names:
+                        names.append(pn)
+            for pn in names:
                 r = exp.setdefault((cid, pn), {'cell': cid, 'probe': pn})
                 order.append((cid, pn))
                 ex_ = r.get('exec', '')
-                if a.record:
-                    r[a.col] = rd
-                    if a.gates:
-                        r['gate_' + a.col] = g
-                rec = r.get(a.col, '')
-                state = 'OK' if rec == rd else ('UNRECORDED' if rec == '' else 'DIFF(expect %s)' % rec)
-                if state.startswith('DIFF'):
-                    bad += 1
-                if state == 'UNRECORDED':
-                    unrec += 1
-                print('%-10s %-22s exec=%-4s %-4s %s %s' % (cid, pn, ex_ or '?', a.col + '=' + rd, ('gate=' + g) if g else '', state + (' ' + note if note else '')))
+                line = '%-12s %-26s exec=%-4s' % (cid, pn, ex_ or '?')
+                states = []
+                pm = meta[cid].get(pn.split('@')[0], {})
+                chained_cell = any(x.endswith('@chained') for x in names)
+                for col, _ in arms:
+                    hit = [(rd_full, g) for n_, rd_full, g in meas[cid][col] if n_ == pn]
+                    if not hit:
+                        continue
+                    rd_full, g = hit[0]
+                    rd, _, note = rd_full.partition(' ')    # the reading is the first token; the rest is an annotation, never recorded
+                    if a.record:
+                        r[col] = rd
+                        if a.gates:
+                            r['gate_' + col] = g
+                    rec = r.get(col, '')
+                    state = 'OK' if rec == rd else ('UNRECORDED' if rec == '' else 'DIFF(expect %s)' % rec)
+                    grec = r.get('gate_' + col, '')
+                    if g and grec and g != grec and not state.startswith('DIFF'):
+                        state = 'DIFF(gate expect %s)' % grec
+                    if state.startswith('DIFF'):
+                        bad += 1
+                    if state == 'UNRECORDED':
+                        unrec += 1
+                    req = pm.get('req_typed' if col == 'typed' else 'req', '')
+                    binds = pm.get('binds', 'both')
+                    judged = req and (binds == 'both' or (binds == 'H') == (col != 'typed')) and (pn.endswith('@chained') or not chained_cell)
+                    if judged and not satisfies(rd, req):
+                        state += ' XFAIL(req %s)' % req
+                        xf += 1
+                        if a.strict:
+                            bad += 1
+                    line += ' | %s=%s %s %s%s' % (col, rd, ('gate=' + g) if g else '', state, (' ' + note if note else ''))
+                print(line)
+        if a.dump:
+            json.dump({'%s|%s|%s' % k: v for k, v in sorted(DUMP.items())}, open(a.dump, 'w'), indent=1, sort_keys=True)
         if a.record:
             save_expect(exp, order)
-        print('cfgtwin: %d probe rows, %d differ from expect.tsv[%s], %d unrecorded' % (sum(len(v) for v in meas.values()), bad, a.col, unrec))
+        print('cfgtwin: %d probe rows, %d differ from expect.tsv[%s%s], %d unrecorded, %d XFAIL (below the required reading)' % (sum(len(v) for m in meas.values() for v in m.values()), bad, a.col, '+typed' if typer else '', unrec, xf))
         return 1 if bad else 0
     finally:
         if not a.keep and not os.environ.get('CFGTWIN_SCRATCH'):

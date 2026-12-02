@@ -1,0 +1,74 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvc",
+ "lib": false,
+ "note": "T2p 2.4: cfg_attr-wrapped derive / attribute (feature `off` is not default, so the wrapped macro IS applied); the feature-OFF arm with a written impl is a control",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvc_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvc_meth_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvc_attr_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvc_attr_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_dvc_off_p",
+   "req": "P|U",
+   "req_typed": "P|U",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_atc_fn_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.4"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_atc_fn_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.4"
+  }
+ ],
+ "t2p": true
+}

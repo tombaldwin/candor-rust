@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_flic",
+ "lib": false,
+ "note": "T2p 2.6 (R1805 in-crate): a module-level proc-macro invocation defines the fn the probe calls",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_fli_call_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_fli_call_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.6"
+  }
+ ],
+ "t2p": true
+}

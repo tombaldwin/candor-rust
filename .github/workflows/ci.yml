@@ -242,6 +242,11 @@ jobs:
       - name: Attack-matrix fixtures reproduce from their generators (macropath)
         run: python3 soundness/macropath/gen.py --check
 
+      # T2p (proc macros and build-script output): `soundness/t2p/author.py` writes the hand-written `t2p_*` cells, which `gen.py` then copies into `fx/`.
+      # `run.py --selftest` is the reader's calibration. The cells' readings are measured by the `typer` job below (it has the typer binary).
+      - name: T2p attack matrix fixtures reproduce from author.py
+        run: python3 soundness/t2p/author.py --check && python3 soundness/cfgtwin/run.py --selftest
+
       # SPEC §3.1 ⟨0.24⟩'s ACCEPTANCE TEST for `gate --report`, and it is BYTE-LEVEL: the verdict the
       # verb writes over a report MUST be byte-equal to the one `candor-scan --policy` wrote while
       # producing it. It needs BOTH binaries, so it cannot live in `cargo test` (`CARGO_BIN_EXE_*` is
@@ -573,6 +578,16 @@ jobs:
       # bare cargo run it). Network: it fetches from github.com anonymously and expects the fetch to be refused.
       - name: Typer acceptance (fetch-path exec audit under strace, network)
         run: CANDOR_TYPER_TEST_TOOLCHAIN=1.99.1 python3 -I crates/candor-rust-typer/acceptance.py --typer crates/candor-rust-typer/target/release/candor-rust-typer --scratch "$RUNNER_TEMP/typer-acc-online" --strace --only online
+      # T2p attack matrix (ATTACK-MATRIX.md, soundness/t2p/): the EXECUTED ground truth (each fixture program is built and run by cargo, offline, as a
+      # SEPARATE step from any scan: candor never executes the scanned tree), then the default and typed readings of every cell and the gate exit codes
+      # against the recorded expect.tsv. A reading BELOW the matrix's required one prints XFAIL and does not fail this step (a fix lane flips it);
+      # a reading that moves from what is recorded does fail it.
+      - name: T2p attack matrix, executed ground truth (fixtures build and run offline)
+        run: CANDOR_GEN_TOOLCHAIN=1.99.1 python3 soundness/cfgtwin/run.py --exec --cells 't2p_*'
+      - name: T2p attack matrix, default and typed columns (candor-scan --typer-oracle)
+        run: |
+          RUSTFLAGS= cargo +1.99.1 build --release -p candor-scan
+          python3 soundness/cfgtwin/run.py target/release/candor-scan --col main --typer crates/candor-rust-typer/target/release/candor-rust-typer --cells 't2p_*' --gates
 
   # The stable crates on macOS — cheap cross-OS coverage for the surface adopters `cargo install`
   # (scan/query/report/classify only; the dylint lint + soundness lanes stay Linux-only — the pinned

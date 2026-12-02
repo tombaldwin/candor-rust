@@ -1,0 +1,9 @@
+[package]
+name = "cf_t2p_id_git_file_e"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_derive = { git = "file:///nonexistent/t2p/fxdep_t2p_ident.git" }
+
+[workspace]

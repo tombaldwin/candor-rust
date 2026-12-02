@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_id_path_e",
+ "lib": false,
+ "note": "T2p 2.8: a PATH dependency with the same NAME as the curated package serde_derive; its Serialize derive WRITES (DECLINE: must read as an uncurated derive)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_id_path_e",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.8"
+  }
+ ],
+ "t2p": true
+}

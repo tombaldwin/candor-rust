@@ -1,0 +1,33 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs3",
+ "lib": false,
+ "note": "T2p 2.7: include! of a file OUTSIDE the scanned root (rule 7). The runner places the outside file beside the cell (cell.json `outside`)",
+ "outside": {
+  "name": "outside_t2p_inc_esc.rs",
+  "text": "::std::fs::write(::std::env::var(\"MARK\").unwrap(), b\"x\").unwrap()\n"
+ },
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_inc_esc_e",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.7"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_inc_esc_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

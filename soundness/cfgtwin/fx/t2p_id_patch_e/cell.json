@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_id_patch_e",
+ "lib": false,
+ "note": "T2p 2.8: `[patch.crates-io] serde_derive = { path = .. }` with `serde_derive = \"1\"` in dependencies; the lock source for serde_derive is a path (DECLINE)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_id_patch_e",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.8"
+  }
+ ],
+ "t2p": true
+}

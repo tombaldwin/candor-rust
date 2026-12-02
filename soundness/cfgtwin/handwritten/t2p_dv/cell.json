@@ -1,0 +1,119 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dv",
+ "lib": false,
+ "note": "T2p 2.1: a derive that implements the SAME-named trait; method / UFCS / path / drop-glue (type position) spellings, one pure twin each",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_meth_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dv_ufcs_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_ufcs_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dv_path_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_path_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dv_type_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_type_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dv_type_let_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_type_let_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dv_type_vec_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_type_vec_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  }
+ ],
+ "t2p": true
+}

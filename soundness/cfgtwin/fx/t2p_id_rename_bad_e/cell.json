@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_id_rename_bad_e",
+ "lib": false,
+ "note": "T2p 2.8: `async_trait = { package = \"async-trait\", path = .. }`: the SPELLING is curated, the lock identity is a path package (DECLINE). The stand-in is named async-trait because cargo requires the package key to match; identity differs by source (path, not registry)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_id_rename_bad_e",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.8"
+  }
+ ],
+ "t2p": true
+}

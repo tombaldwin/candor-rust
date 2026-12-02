@@ -1,0 +1,68 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "exec_env": {
+  "T2P_BSE_MARK": "{mark:t2p_bse_env_e}"
+ },
+ "id": "t2p_bs1",
+ "lib": false,
+ "note": "T2p 2.7: build-script cfg atoms (undeclared, key=value, cfg! macro) and a rustc-env path. No include! here, so the gate exit codes are not polluted by an unreadable include",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_bsc_arm_e",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.7"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_bsc_arm_p",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "2.7"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_bsc_val_e",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.7"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_bsc_cfgmacro_e",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.7"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_bse_env_e",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.7"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_bse_env_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

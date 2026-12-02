@@ -1,0 +1,12 @@
+[package]
+name = "cf_t2p_bs2"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[dependencies]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(has_loud)'] }
+
+[workspace]

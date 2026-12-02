@@ -1,0 +1,9 @@
+[package]
+name = "cf_t2p_id_path_e"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_derive = { path = "fxdep_t2p_ident" }
+
+[workspace]

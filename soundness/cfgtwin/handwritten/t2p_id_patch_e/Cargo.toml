@@ -1,0 +1,12 @@
+[package]
+name = "cf_t2p_id_patch_e"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_derive = "1"
+
+[patch.crates-io]
+serde_derive = { path = "fxdep_t2p_ident" }
+
+[workspace]

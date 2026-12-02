@@ -1,0 +1,21 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_id_git_file_e",
+ "lib": false,
+ "no_exec": true,
+ "note": "T2p 2.8: a git dependency of the curated name with a non-https local source: the plan reports DepMissing, the macro is unresolved (DECLINE). Scan-only: the git source cannot be fetched offline",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_id_git_file_e",
+   "req": "U|E",
+   "req_typed": "U|E",
+   "sect": "2.8"
+  }
+ ],
+ "t2p": true
+}

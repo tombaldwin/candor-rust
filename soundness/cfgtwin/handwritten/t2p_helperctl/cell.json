@@ -1,0 +1,21 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_helperctl",
+ "lib": false,
+ "nocompile_ok": true,
+ "note": "T2p 2.4 control: `#[pm_helper]` on an item with NO derive does not compile (no such attribute): the cell records NOCOMPILE and the scan reading (the safe direction is an unresolved attribute macro)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_helper_ctl",
+   "req": "",
+   "req_typed": "",
+   "sect": "2.4"
+  }
+ ],
+ "t2p": true
+}

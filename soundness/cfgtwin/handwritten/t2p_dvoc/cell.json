@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvoc",
+ "lib": false,
+ "note": "T2p 2.2 vacuity control: the same shape as t2p_dvo_gen_e with only #[derive(Debug)] and PS the only implementor; must NOT read Unknown",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_dvo_closed_s",
+   "req": "P|K",
+   "req_typed": "P|K",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_dvo_closed_ctl",
+   "req": "P|K",
+   "req_typed": "P|K",
+   "sect": "2.2"
+  }
+ ],
+ "t2p": true
+}

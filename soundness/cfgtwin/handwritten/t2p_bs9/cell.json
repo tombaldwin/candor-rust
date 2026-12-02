@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_bs9",
+ "lib": false,
+ "note": "T2p 2.7: a READABLE in-tree relative include! in EXPRESSION position inside the probe body",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_inc_body_rel_e",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.7"
+  }
+ ],
+ "t2p": true
+}

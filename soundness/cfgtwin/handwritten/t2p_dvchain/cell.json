@@ -1,0 +1,194 @@
+{
+ "chain": {
+  "dep_dir": "fxdep_t2p_prod",
+  "kind": "dep"
+ },
+ "deps": [],
+ "detail": true,
+ "id": "t2p_dvchain",
+ "lib": false,
+ "note": "T2p 2.1/2.2/2.6/2.10 CHAINED: a producer lib (fxdep_t2p_prod) holding the proc-macro made implementors, a consumer holding the probes. The reading that binds is the @chained one; t2p_ch_live_ctl proves the join is live",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_ch_live_ctl",
+   "req": "E",
+   "req_typed": "E",
+   "sect": "2.10"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_chain_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_chain_meth_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_dv_chain_ufcs_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_chain_ufcs_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dv_chain_gen_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_chain_gen_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dv_chain_type_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dv_chain_type_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.1"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_chain_gen_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_chain_gen_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_chain_dyn_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_chain_dyn_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_chain_libgen_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_chain_libgen_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_dvo_chain_allmacro_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_dvo_chain_allmacro_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_dvo_chain_allmacro_ctl",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "2.2"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_fli_chain_e",
+   "req": "U|I",
+   "req_typed": "U|I",
+   "sect": "2.6"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_fli_chain_p",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "2.6"
+  }
+ ],
+ "t2p": true
+}
