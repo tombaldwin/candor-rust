@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwid_patch_e",
+ "lib": false,
+ "note": "T2p narrowing identity seed WITH TEETH: `async-trait = \"=0.1.89\"` with `[patch.crates-io]` pointing at the stand-in",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwid_patch_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

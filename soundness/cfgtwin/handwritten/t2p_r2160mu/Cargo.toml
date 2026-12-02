@@ -1,0 +1,9 @@
+[package]
+name = "cf_t2p_r2160mu"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+fxdep_t2p_npm = { path = "fxdep_t2p_npm" }
+
+[workspace]

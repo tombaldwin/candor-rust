@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwid_path_e",
+ "lib": false,
+ "note": "T2p narrowing identity seed WITH TEETH: a PATH package named async-trait 0.1.89 (the curated name and an in-range version); its attribute writes `impl Shout for B` for an unrelated type. DECLINE: the crate stays open and `b.shout()` reads U",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwid_path_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

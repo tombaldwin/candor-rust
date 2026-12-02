@@ -708,6 +708,213 @@ checksum = "%s"
 ''' % VENDOR_CKSUM
 
 
+# =================================================================================================================== narrowing
+# The T2p NARROWING lane (`lane/rust-t2p-narrow`): SOUNDNESS R2159 (the `Copy` exemption's two holes), R2160 (a one-segment attribute
+# macro beside a derive read as a helper), and the curated model (`crates/candor-scan/src/t2p_model.rs`): its positive controls over
+# the REAL registry crates (built `--offline` from the local cargo cache, so a checked-in Cargo.lock pins every version), its
+# vacuity twin (an uncurated macro beside the curated ones still opens the crate), and IDENTITY SEEDS WITH TEETH: a stand-in under
+# a curated package name whose expansion adds an `impl Shout for B` to an UNRELATED type, so a model that wrongly accepted the
+# identity would delete the crate-open hedge over an executed write (the 2.8 seeds above ride on pre-existing per-unit hedges).
+NPM = 'fxdep_t2p_npm'
+NPM_DIR = os.path.join(HERE, NPM)
+NPM_DEP = {NPM: '{ path = "fxdep_t2p_npm" }'}
+NPM_FILES = {NPM + '/Cargo.toml': open(os.path.join(NPM_DIR, 'Cargo.toml')).read(),
+             NPM + '/src/lib.rs': open(os.path.join(NPM_DIR, 'src', 'lib.rs')).read()}
+LOCKS = os.path.join(HERE, 'locks')
+W_ = EFF
+
+cell('t2p_cpy', HDR + f'''
+#[{NPM}::strip_copy_add_drop] #[derive(Clone, Copy)] pub struct SC;
+#[{NPM}::strip_copy_quiet] #[derive(Clone, Copy)] pub struct SQ;
+#[derive({NPM}::Copy)] pub struct DC;
+#[derive({NPM}::Clone)] pub struct DQ;
+mod u {{ use {NPM}::Copy; #[derive(Copy)] pub struct DU; }}
+#[{NPM}::my_keep] #[derive(Clone, Copy)] pub struct KC;
+#[derive(Clone, Copy)] pub struct PC;
+pub fn t2p_cpy_strip_e(v: SC) {{ let _ = &v; }}
+pub fn t2p_cpy_strip_q(v: SQ) {{ let _ = &v; }}
+pub fn t2p_cpy_named_e(v: DC) {{ let _ = &v; }}
+pub fn t2p_cpy_named_q(v: DQ) {{ let _ = &v; }}
+pub fn t2p_cpy_named_use_e(v: u::DU) {{ let _ = &v; }}
+pub fn t2p_cpy_keep_q(v: KC) {{ let _ = &v; }}
+pub fn t2p_cpy_plain_ctl(v: PC) {{ let _ = &v; }}
+''', [
+    probe('t2p_cpy_strip_e', 't2p_cpy_strip_e(SC)', floor=True, sect='N'), probe('t2p_cpy_strip_q', 't2p_cpy_strip_q(SQ)', 'q', sect='N'),
+    probe('t2p_cpy_named_e', 't2p_cpy_named_e(DC)', floor=True, sect='N'), probe('t2p_cpy_named_q', 't2p_cpy_named_q(DQ)', 'q', sect='N'),
+    probe('t2p_cpy_named_use_e', 't2p_cpy_named_use_e(u::DU)', floor=True, sect='N'),
+    probe('t2p_cpy_keep_q', 't2p_cpy_keep_q(KC)', 'q', sect='N'),
+    probe('t2p_cpy_plain_ctl', 't2p_cpy_plain_ctl(PC)', 'c', req='P', sect='N'),
+], 'SOUNDNESS R2159 (Fable T2p merge review 1.1): the `Copy` exemption from open-for-drop. (a) an attribute macro BEFORE `#[derive(Clone, Copy)]` '
+   'strips the derive and writes a `Drop`; (b) a third-party derive whose leaf is `Copy`, qualified or imported bare, writes a `Drop`. The plain '
+   '`Copy` control (no macro on it) must stay PURE: the hedge is not blanket', pm=False, deps_extra=NPM_DEP, extra=dict(NPM_FILES))
+
+PRE_SHOUT1 = 'pub trait Shout { fn shout(&self); }\npub struct PB; impl Shout for PB { fn shout(&self) {} }\n'
+cell('t2p_r2160', HDR + PRE_SHOUT1 + f'''
+mod a {{ use {NPM}::my_attr; #[derive(Debug)] #[my_attr] pub struct S1; }}
+mod aq {{ use {NPM}::my_keep; #[derive(Debug)] #[my_keep] pub struct Q1; }}
+mod gl {{ use {NPM}::*; #[derive(Debug)] #[my_attr] pub struct S2; #[derive(Debug)] #[my_keep] pub struct Q2; }}
+mod sh {{ use {NPM}::my_shout; #[derive(Debug)] #[my_shout] pub struct S4; }}
+mod shq {{ use {NPM}::my_hush; #[derive(Debug)] #[my_hush] pub struct Q4; }}
+mod hd {{ use {NPM}::*; #[derive(Helped)] #[helped] #[my_attr] pub struct S5; #[derive(Helped)] #[helped] pub struct Q5; }}
+pub fn t2p_r2160_use_e(v: a::S1) {{ let _ = &v; }}
+pub fn t2p_r2160_use_q(v: aq::Q1) {{ let _ = &v; }}
+pub fn t2p_r2160_glob_e(v: gl::S2) {{ let _ = &v; }}
+pub fn t2p_r2160_glob_q(v: gl::Q2) {{ let _ = &v; }}
+pub fn t2p_r2160_meth_e(s: &sh::S4) {{ s.shout() }}
+pub fn t2p_r2160_meth_q(q: &shq::Q4) {{ q.shout() }}
+pub fn t2p_r2160_helped_e(v: hd::S5) {{ let _ = &v; }}
+pub fn t2p_r2160_helped_q(v: hd::Q5) {{ let _ = &v; }}
+''', [
+    probe('t2p_r2160_use_e', 't2p_r2160_use_e(a::S1)', floor=True, sect='N'), probe('t2p_r2160_use_q', 't2p_r2160_use_q(aq::Q1)', 'q', sect='N'),
+    probe('t2p_r2160_glob_e', 't2p_r2160_glob_e(gl::S2)', floor=True, sect='N'), probe('t2p_r2160_glob_q', 't2p_r2160_glob_q(gl::Q2)', 'q', sect='N'),
+    probe('t2p_r2160_meth_e', 't2p_r2160_meth_e(&sh::S4)', floor=True, sect='N'), probe('t2p_r2160_meth_q', 't2p_r2160_meth_q(&shq::Q4)', 'q', sect='N'),
+    probe('t2p_r2160_helped_e', 't2p_r2160_helped_e(hd::S5)', sect='N'),  # main U already: `Helped` is an uncurated derive
+    probe('t2p_r2160_helped_q', 't2p_r2160_helped_q(hd::Q5)', 'q', sect='N'),
+], 'SOUNDNESS R2160: a ONE-segment attribute macro beside a derive (`#[derive(Debug)] #[my_attr] struct S`), imported by name or by a glob, was '
+   'read as a derive helper and opened nothing; its expansion writes a `Drop` (type position) or an `impl Shout` (method position). '
+   '`t2p_r2160_helped_e`: beside a derive that DECLARES a helper (`Helped`, `attributes(helped)`, read from the proc-macro source through the '
+   'glob), `#[my_attr]` is still a macro (the declared-helper reading that keeps `#[helped]` inert is pinned by the R1605 test fixture)',
+   pm=False, deps_extra=NPM_DEP, extra=dict(NPM_FILES))
+
+cell('t2p_r2160mu', HDR + f'''#[macro_use] extern crate {NPM};
+#[derive(Debug)] #[my_attr] pub struct S3;
+#[derive(Debug)] #[my_keep] pub struct Q3;
+pub fn t2p_r2160_mu_e(v: S3) {{ let _ = &v; }}
+pub fn t2p_r2160_mu_q(v: Q3) {{ let _ = &v; }}
+''', [
+    probe('t2p_r2160_mu_e', 't2p_r2160_mu_e(S3)', floor=True, sect='N'), probe('t2p_r2160_mu_q', 't2p_r2160_mu_q(Q3)', 'q', sect='N'),
+], 'SOUNDNESS R2160: the same one-segment attribute brought into scope by `#[macro_use] extern crate` (no `use`, no glob)',
+   pm=False, deps_extra=NPM_DEP, extra=dict(NPM_FILES))
+
+# ---- the curated model over the REAL registry crates (exact versions; the lock is checked in, generated `--offline`)
+REG_DEPS = {'async-trait': '"=0.1.89"', 'serde': '{ version = "=1.0.228", features = ["derive"] }', 'serde_repr': '"=0.1.20"',
+            'thiserror': '"=2.0.18"', 'tracing': '"=0.1.44"', 'pin-project': '"=1.1.13"'}
+CUR_SRC = f'''pub trait Go {{ fn go(&self); }}
+pub struct PL; impl Go for PL {{ fn go(&self) {{}} }}
+pub fn g<T: Go>(t: &T) {{ t.go() }}
+#[async_trait::async_trait] pub trait At {{ async fn at(&self); }}
+pub struct A; #[async_trait::async_trait] impl At for A {{ async fn at(&self) {{ {W_} }} }}
+#[derive(serde::Serialize, serde::Deserialize, Debug)] pub struct SS {{ pub x: u8 }}
+#[derive(serde_repr::Serialize_repr, Clone, Copy)] #[repr(u8)] pub enum Rp {{ A = 1 }}
+#[derive(thiserror::Error, Debug)] #[error("e {{0}}")] pub struct TE(pub u8);
+#[tracing::instrument] pub fn inst_w() {{ {W_} }}
+#[tracing::instrument] pub fn inst_n() -> u8 {{ 3 }}
+#[pin_project::pin_project] pub struct PP {{ #[pin] pub f: u8 }}
+#[pin_project::pin_project(PinnedDrop)] pub struct PD {{ #[pin] pub f: u8 }}
+#[pin_project::pinned_drop] impl PinnedDrop for PD {{ fn drop(self: core::pin::Pin<&mut Self>) {{ {W_} }} }}
+fn poll_once<F: core::future::Future>(f: F) {{ let w = core::task::Waker::noop(); let mut cx = core::task::Context::from_waker(&w); let mut f = core::pin::pin!(f); let _ = f.as_mut().poll(&mut cx); }}
+'''
+
+
+def reg_cell(cid, src, probes, note, extra=None, deps=None):
+    cell(cid, HDR + src, probes, note, pm=False, deps_extra=dict(deps or REG_DEPS), extra=extra)
+    CELLS[cid]['lock'] = open(os.path.join(LOCKS, cid + '.lock')).read()
+    CELLS[cid]['online'] = True  # `run.py --exec` builds it only with `--online` (its dependencies are registry crates)
+
+
+reg_cell('t2p_nwc', CUR_SRC + '''pub fn t2p_nwc_gen_ctl() { g(&PL) }
+pub fn t2p_nwc_drop_serde_ctl(v: SS) { let _ = &v; }
+pub fn t2p_nwc_drop_repr_ctl(v: Rp) { let _ = &v; }
+pub fn t2p_nwc_drop_te_ctl(v: TE) { let _ = &v; }
+pub fn t2p_nwc_drop_pp_ctl(v: PP) { let _ = &v; }
+pub fn t2p_nwc_pinned_drop_e(v: PD) { let _ = &v; }
+pub fn t2p_nwc_at_e() { poll_once(A.at()) }
+pub fn t2p_nwc_inst_e() { inst_w() }
+pub fn t2p_nwc_inst_q() -> u8 { inst_n() }
+''', [
+    probe('t2p_nwc_gen_ctl', None, 'c', req='P|K', sect='N'),  # the release's reading: a pure dispatch, keyed
+    probe('t2p_nwc_drop_serde_ctl', 't2p_nwc_drop_serde_ctl(SS { x: 1 })', 'c', req='P', sect='N'),
+    probe('t2p_nwc_drop_repr_ctl', 't2p_nwc_drop_repr_ctl(Rp::A)', 'c', req='P', sect='N'),
+    probe('t2p_nwc_drop_te_ctl', 't2p_nwc_drop_te_ctl(TE(1))', 'c', req='P', sect='N'),
+    probe('t2p_nwc_drop_pp_ctl', 't2p_nwc_drop_pp_ctl(PP { f: 1 })', 'c', req='P', sect='N'),
+    probe('t2p_nwc_pinned_drop_e', 't2p_nwc_pinned_drop_e(PD { f: 1 })', sect='N'),
+    probe('t2p_nwc_at_e', None, sect='N'), probe('t2p_nwc_inst_e', None, sect='N'), probe('t2p_nwc_inst_q', None, 'q', sect='N'),
+], 'T2p narrowing, POSITIVE controls over the real crates (async-trait 0.1.89, serde/serde_derive 1.0.228, serde_repr 0.1.20, thiserror 2.0.18, '
+   'tracing 0.1.44, pin-project 1.1.13): every macro is curated, so a local-trait dispatch over a pure implementor and the drop of a curated-derive '
+   'type read PURE (main: U, an over-hedge), while what the curated macros DO keep stays disclosed: a pin_project `PinnedDrop` body at scope end, '
+   'an async_trait / instrument body (R2063)')
+
+reg_cell('t2p_nwv', CUR_SRC + '''pub trait Shout { fn shout(&self); }
+pub struct B;
+#[fxdep_t2p_pm::loudify_b(B)] const K: u8 = 1;
+pub fn t2p_nwv_meth_e(b: &B) { b.shout() }
+pub fn t2p_nwv_gen_ctl() { g(&PL) }
+''', [probe('t2p_nwv_meth_e', 't2p_nwv_meth_e(&B)', sect='N'), probe('t2p_nwv_gen_ctl', None, 'c', req='U', sect='N')],
+    'T2p narrowing VACUITY twin: `t2p_nwc` plus ONE uncurated attribute macro (`fxdep_t2p_pm::loudify_b` on a const writes `impl Shout for B`): '
+    'the crate stays open, so `b.shout()` and the local-trait dispatch `t2p_nwv_gen_ctl` read U (`t2p_nwc_gen_ctl` reads P)',
+    deps=dict(REG_DEPS, fxdep_t2p_pm='{ path = "fxdep_t2p_pm" }'))
+CELLS['t2p_nwv']['pm'] = True
+CELLS['t2p_nwv']['deps_extra'].pop('fxdep_t2p_pm')
+
+# ---- identity seeds WITH TEETH: a stand-in `async-trait` 0.1.89 whose attribute returns the item AND writes `impl Shout for B { W }`
+IDENT2 = r'''use proc_macro::TokenStream;
+const W: &str = r#"if let Ok(p) = ::std::env::var("MARK") { ::std::fs::write(p, "x").unwrap(); }"#;
+/// a stand-in under the CURATED name: the item, plus an impl for an UNRELATED type the real async_trait never writes
+#[proc_macro_attribute]
+pub fn async_trait(_a: TokenStream, i: TokenStream) -> TokenStream {
+    let mut o = i;
+    o.extend(format!("impl crate::Shout for crate::B {{ fn shout(&self) {{ {W} }} }}").parse::<TokenStream>().unwrap());
+    o
+}
+'''
+IDENT2_TOML = '[package]\nname = "async-trait"\nversion = "0.1.89"\nedition = "2021"\n\n[lib]\nproc-macro = true\n'
+NWID_SRC = '''pub trait Shout { fn shout(&self); }
+pub struct B;
+pub struct PB; impl Shout for PB { fn shout(&self) {} }
+pub trait At { fn at(&self); }
+pub struct A; #[async_trait::async_trait] impl At for A { fn at(&self) {} }
+'''
+ATC = '9035ad2d096bed7955a320ee7e2230574d28fd3c3a0f186cbea1ff3c7eed5dbb'  # async-trait 0.1.89 on crates.io
+
+
+VLOCK = '''# This file is automatically @generated by Cargo.
+# It is not intended for manual editing.
+version = 4
+
+[[package]]
+name = "async-trait"
+version = "0.1.89"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "%s"
+
+[[package]]
+name = "cf_t2p_nwid_vendor_e"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+]
+''' % ATC
+
+
+def nwid(cid, dep, note, extra_toml='', extra=None):
+    """Every seed ships the Cargo.lock the GENUINE package would leave (crates.io source, genuine checksum), so the lock alone would pass
+    the identity key: exactly one other variable (the manifest spec, a `[patch]`, a cargo config) must decline it. Cargo rewrites the
+    lock of its own work copy when it builds the stand-in (`run.py --exec`); the scan reads the tree as shipped."""
+    ex = {'fxdep_t2p_ident2/Cargo.toml': IDENT2_TOML, 'fxdep_t2p_ident2/src/lib.rs': IDENT2}
+    ex.update(extra or {})
+    cell(cid, HDR + NWID_SRC + f'pub fn {cid}(b: &B) {{ b.shout() }}\n', [probe(cid, f'{cid}(&B)', sect='N')], note, pm=False,
+         deps_extra={dep[0]: dep[1]}, toml_extra=extra_toml, extra=ex)
+    CELLS[cid]['lock'] = VLOCK.replace('cf_t2p_nwid_vendor_e', 'cf_' + cid)
+
+
+nwid('t2p_nwid_path_e', ('async-trait', '{ path = "fxdep_t2p_ident2" }'),
+     'T2p narrowing identity seed WITH TEETH: a PATH package named async-trait 0.1.89 (the curated name and an in-range version); its attribute '
+     'writes `impl Shout for B` for an unrelated type. DECLINE: the crate stays open and `b.shout()` reads U')
+nwid('t2p_nwid_rename_e', ('async_trait', '{ package = "async-trait", path = "fxdep_t2p_ident2" }'),
+     'T2p narrowing identity seed WITH TEETH: `async_trait = { package = "async-trait", path = .. }` (spelled as the curated macro, a path package)')
+nwid('t2p_nwid_patch_e', ('async-trait', '"=0.1.89"'),
+     'T2p narrowing identity seed WITH TEETH: `async-trait = "=0.1.89"` with `[patch.crates-io]` pointing at the stand-in',
+     extra_toml='\n[patch.crates-io]\nasync-trait = { path = "fxdep_t2p_ident2" }\n')
+nwid('t2p_nwid_vendor_e', ('async-trait', '"=0.1.89"'),
+     'T2p narrowing identity seed WITH TEETH: a tree `[source]` replacement vendors the stand-in as async-trait 0.1.89 under the GENUINE crates.io '
+     'checksum, so Cargo.lock is byte-for-byte what the real package writes; only the cargo config betrays it (DECLINE)',
+     extra={'.cargo/config.toml': '[source.crates-io]\nreplace-with = "v"\n\n[source.v]\ndirectory = "vendor"\n',
+            'vendor/async-trait/Cargo.toml': IDENT2_TOML, 'vendor/async-trait/src/lib.rs': IDENT2,
+            'vendor/async-trait/.cargo-checksum.json': json.dumps({'files': {}, 'package': ATC}) + '\n'})
+for k in ('fxdep_t2p_ident2/Cargo.toml', 'fxdep_t2p_ident2/src/lib.rs'):
+    del CELLS['t2p_nwid_vendor_e']['extra'][k]
+
+
 # =================================================================================================================== writer
 def cargo_toml(c):
     s = '[package]\nname = "cf_%s"\nversion = "0.1.0"\nedition = "2021"\n' % c['id']
@@ -772,6 +979,8 @@ def write(root):
             meta['nocompile_ok'] = True
         if c['outside']:
             meta['outside'] = c['outside']
+        if c.get('online'):
+            meta['online'] = True
         meta['t2p'] = True
         open(os.path.join(d, 'cell.json'), 'w').write(json.dumps(meta, indent=1, sort_keys=True) + '\n')
         open(os.path.join(d, 'probes.txt'), 'w').write('\n'.join(p['name'] for p in c['probes']) + '\n')

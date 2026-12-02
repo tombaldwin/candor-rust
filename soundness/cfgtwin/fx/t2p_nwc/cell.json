@@ -1,0 +1,93 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwc",
+ "lib": false,
+ "note": "T2p narrowing, POSITIVE controls over the real crates (async-trait 0.1.89, serde/serde_derive 1.0.228, serde_repr 0.1.20, thiserror 2.0.18, tracing 0.1.44, pin-project 1.1.13): every macro is curated, so a local-trait dispatch over a pure implementor and the drop of a curated-derive type read PURE (main: U, an over-hedge), while what the curated macros DO keep stays disclosed: a pin_project `PinnedDrop` body at scope end, an async_trait / instrument body (R2063)",
+ "online": true,
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_nwc_gen_ctl",
+   "req": "P|K",
+   "req_typed": "P|K",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_nwc_drop_serde_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_nwc_drop_repr_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_nwc_drop_te_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_nwc_drop_pp_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwc_pinned_drop_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwc_at_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwc_inst_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_nwc_inst_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

@@ -1196,6 +1196,13 @@ t2p_bs6	t2p_inc_fn_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
 t2p_bs7	t2p_inc_body_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
 t2p_bs8	t2p_inc_rel_e	Fs	U	U	U	U1F0	U1F0	U1F0	E+U	U1F1
 t2p_bs9	t2p_inc_body_rel_e	Fs	-	-	U	U2F2	U2F2	U1F2	E+U	U1F1
+t2p_cpy	t2p_cpy_keep_q	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_cpy	t2p_cpy_named_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_cpy	t2p_cpy_named_q	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_cpy	t2p_cpy_named_use_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_cpy	t2p_cpy_plain_ctl	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+t2p_cpy	t2p_cpy_strip_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_cpy	t2p_cpy_strip_q	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
 t2p_dv	t2p_dv_meth_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
 t2p_dv	t2p_dv_meth_p	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
 t2p_dv	t2p_dv_path_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
@@ -1312,6 +1319,31 @@ t2p_id_patch_e	t2p_id_patch_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
 t2p_id_path_e	t2p_id_path_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
 t2p_id_rename_bad_e	t2p_id_rename_bad_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
 t2p_id_vendor_e	t2p_id_vendor_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+t2p_nwc	t2p_nwc_at_e	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1	E+U	U1F1
+t2p_nwc	t2p_nwc_drop_pp_ctl	none	-	U	-	U0F0	U1F0	U0F0	-	U0F0
+t2p_nwc	t2p_nwc_drop_repr_ctl	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+t2p_nwc	t2p_nwc_drop_serde_ctl	none	-	U	-	U0F0	U1F0	U0F0	-	U0F0
+t2p_nwc	t2p_nwc_drop_te_ctl	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+t2p_nwc	t2p_nwc_gen_ctl	none	[]{key=cf_t2p_nwc#Go::go}	U{key=cf_t2p_nwc#Go::go}	[]{key=cf_t2p_nwc#Go::go}	U0F0	U1F0	U0F0	[]{key=cf_t2p_nwc#Go::go}	U0F0
+t2p_nwc	t2p_nwc_inst_e	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1	E+U	U1F1
+t2p_nwc	t2p_nwc_inst_q	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+t2p_nwc	t2p_nwc_pinned_drop_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwid_patch_e	t2p_nwid_patch_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwid_path_e	t2p_nwid_path_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwid_rename_e	t2p_nwid_rename_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwid_vendor_e	t2p_nwid_vendor_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwv	t2p_nwv_gen_ctl	none	[]{key=cf_t2p_nwv#Go::go}	U{key=cf_t2p_nwv#Go::go}	U{key=cf_t2p_nwv#Go::go}	U0F0	U1F0	U1F0	U{key=cf_t2p_nwv#Go::go}	U1F0
+t2p_nwv	t2p_nwv_meth_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_glob_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_glob_q	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_helped_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_helped_q	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_meth_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_meth_q	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_use_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_r2160	t2p_r2160_use_q	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_r2160mu	t2p_r2160_mu_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+t2p_r2160mu	t2p_r2160_mu_q	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
 u1d6	u1d6_e	Fs	U	U	U	U1F0	U1F0	U1F0		
 u2d13	u2d13_e	Fs	[]	E	E	U0F0	U0F1	U0F1		
 u2d6	u2d6_e	Fs	U	U	U	U1F0	U1F0	U1F0		

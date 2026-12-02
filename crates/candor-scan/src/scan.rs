@@ -2840,10 +2840,114 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     let (t2p_open_drop, t2p_pm_mods, t2p_attr_mods, t2p_any_open): (HashSet<String>, HashSet<String>, BTreeSet<String>, bool) = {
         let (t2p_deps, t2p_renames) = cargo_deps(dir);
         let sep = '\u{1f}';
+        // T2p NARROWING — the curated model (`t2p_model`): an occurrence of a PUBLISHED macro whose generated shape is stated, keyed by
+        // the package the manifest and lock pin from crates.io, contributes only what its shape says it may still do. Every other
+        // occurrence — an uncurated macro, or a curated name whose identity does not hold (a path, a `[patch]`, a git source, a
+        // vendored `directory`, a rename to another package, a version outside the audited range) — reads exactly as on main.
+        let curator = crate::t2p_model::Curator::new(dir);
+        let instr = candor_report::env::trace("CANDOR_T2P_INSTR");
+        // `src` is `attr=<target>~<flags>` / `derive=<target>~<flags>` (`mbe::walk_open`); `None` = uncurated
+        let shape = |src: &str| -> Option<crate::t2p_model::Shape> {
+            let s = curator.shape(src);
+            if instr {
+                eprintln!("T2PCURATE\t{src}\t{}", s.map(|s| s.entry).unwrap_or("-")); // §E1 REACH COUNTER
+            }
+            s
+        };
+        // SOUNDNESS R2160 — a one-segment attribute beside a derive is a derive HELPER only while no `#[macro_use] extern crate`
+        // brings macros into scope by name; with one, it may be that crate's attribute macro (`ifmu` keys hold its evidence).
+        // A `cond` key holds a one-segment attribute's evidence; it stands unless one of the item's derives DECLARES that name as a
+        // helper (`t2p_model`: a curated derive's helpers are read from its source), and, for one the scope neither imports nor globs,
+        // only under a `#[macro_use] extern crate`.
+        let mu_crates: Vec<String> = merged.impl_members.iter().filter_map(|k| k.strip_prefix(&format!("{sep}macrouse{sep}*{sep}"))).map(str::to_string).collect();
+        let macro_use = !mu_crates.is_empty();
+        let (cfg_active, cfg_declared) = crate::lang::cfg_cell().read().map(|g| g.clone()).unwrap_or_default();
+        let cfg_optional = t2p_optional_deps(dir);
+        let mut cond_opened: HashSet<String> = HashSet::new();
+        {
+            let lifted: Vec<String> = merged
+                .impl_members
+                .iter()
+                .filter_map(|k| k.strip_prefix(&format!("{sep}cond{sep}")))
+                .filter_map(|r| r.split_once(sep))
+                .filter(|(c, _)| {
+                    let mut parts = c.split('\u{1e}');
+                    let (mode, name, globs) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+                    // declared by the curated model's data, or read from the defining proc-macro crate's source (not where a cargo
+                    // config or `[patch]` may build another source than the one read)
+                    let declared = parts.any(|d| {
+                        // a derive under another `cfg_attr` predicate counts only where that predicate holds in the default build
+                        let d = match d.strip_prefix("cfg:").and_then(|r| r.split_once('\u{1d}')) {
+                            Some((pred, src)) => {
+                                let on = syn::parse_str::<syn::Meta>(pred).ok().and_then(|m| t2p_pred(&m, &cfg_active, &cfg_declared, &cfg_optional));
+                                if on != Some(true) {
+                                    return false;
+                                }
+                                src
+                            }
+                            None => d,
+                        };
+                        if curator.declared_helpers(d).contains(&name) {
+                            return true;
+                        }
+                        if curator.overridden().is_some() {
+                            return false;
+                        }
+                        let target = d.strip_prefix("derive=").map(|r| r.split_once('~').map_or(r, |(t, _)| t)).unwrap_or("");
+                        let leaf = target.rsplit("::").next().unwrap_or(target);
+                        // where rustc may find the derive: the path as bound; for a bare name, through the scope's globs; and, for a
+                        // bare name or a crate path that names no re-export (a local item, never a derive), the `#[macro_use]` crates
+                        let cands: Vec<String> = if target.contains("::") {
+                            vec![target.to_string()]
+                        } else {
+                            globs.split('|').filter(|g| !g.is_empty()).map(|g| format!("{g}::{target}")).collect()
+                        };
+                        let falls_through = !target.contains("::")
+                            || target.strip_prefix("crate::").is_some_and(|r| !r1578_sigs.borrow_mut().local_may_reexport(dir, r));
+                        // rustc's order: a binding (or a glob) that supplies the derive wins over the `#[macro_use]` prelude, so the
+                        // macro_use crates are read only when no earlier reading found a derive of that name
+                        let mu_cands: Vec<String> = if falls_through { mu_crates.iter().map(|c| format!("{c}::{leaf}")).collect() } else { Vec::new() };
+                        let read = |c: &String| -> Option<Vec<String>> {
+                            let (root, rest) = c.split_once("::")?;
+                            if root == "crate" {
+                                // a derive this crate re-exports (`crate::convert::FromColorUnclamped`): read the crate's own source
+                                r1578_sigs.borrow_mut().derive_helpers_local(dir, rest)
+                            } else if matches!(root, "self" | "super" | "std" | "core" | "alloc") || !t2p_deps.contains(root) {
+                                None
+                            } else {
+                                let real = t2p_renames.get(root).map(String::as_str).unwrap_or(root);
+                                r1578_sigs.borrow_mut().derive_helpers(dir, root, real, rest)
+                            }
+                        };
+                        let first: Vec<Vec<String>> = cands.iter().filter_map(read).collect();
+                        let found = if first.is_empty() { mu_cands.iter().filter_map(read).collect() } else { first };
+                        found.iter().any(|h| h.iter().any(|x| x == name))
+                    });
+                    // under a `#[macro_use] extern crate`, a name no such crate exports at its root is no macro of theirs
+                    let mu_may = mode == "m" && macro_use && mu_crates.iter().any(|c| {
+                        let real = t2p_renames.get(c.as_str()).map(String::as_str).unwrap_or(c.as_str());
+                        r1578_sigs.borrow_mut().macro_use_attr_names(dir, c, real).is_none_or(|ns| ns.contains(name))
+                    });
+                    if instr {
+                        eprintln!("T2PHELPER\t{mode}\t{name}\tdeclared={declared}\tmacro_use={macro_use}"); // §E1 REACH COUNTER
+                    }
+                    (mode == "a" || mu_may) && !declared
+                })
+                .map(|(_, inner)| inner.to_string())
+                .collect();
+            // the ADTs a lifted key opens (`tattr`): a `copyh` exemption no longer holds for them
+            for k in &lifted {
+                if let Some(t) = k.strip_prefix(&format!("{sep}tattr{sep}")).and_then(|r| r.split_once(sep)).map(|(_, t)| t) {
+                    cond_opened.insert(t.to_string());
+                }
+            }
+            merged.impl_members.extend(lifted);
+        }
         // SOUNDNESS R2153 — a non-std derive under `#[cfg_attr(pred, ..)]` counts as one written bare unless `pred` is KNOWN-FALSE
         // in the default build (`t2p_pred`): the default-build clause the rest of this engine follows for features, and ⟨0.38⟩'s
         // union for everything it cannot decide (a platform, a build-script atom). `#[cfg_attr(not(feature = "off"),
         // derive(pm::Loud))] struct CA; ca.loud()` read ABSENT over an executed write (`t2p_dvc_meth_e`).
+        let mut cfg_on: Vec<(String, String, String)> = Vec::new(); // (tag, src, value) of the derives the default build may have
         {
             let (active, declared) = crate::lang::cfg_cell().read().map(|g| g.clone()).unwrap_or_default();
             let optional = t2p_optional_deps(dir);
@@ -2853,19 +2957,23 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 let Some(rest) = k.strip_prefix(sep) else { continue };
                 let mut it = rest.splitn(3, sep);
                 let (Some(tag), Some(pred), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
-                if tag != "cfgderive" && tag != "cfgderivemod" {
-                    continue;
-                }
+                let (pred, src) = match tag {
+                    "cfgderive" => (pred, None),
+                    "cfgdpath" | "cfgdmod" => match pred.split_once('\u{1e}') {
+                        Some((p, s)) => (p, Some(s)),
+                        None => continue,
+                    },
+                    _ => continue,
+                };
                 let off = syn::parse_str::<syn::Meta>(pred).ok().and_then(|m| t2p_pred(&m, &active, &declared, &optional)) == Some(false);
                 if off {
                     continue;
                 }
                 on_preds.insert(pred.to_string());
-                add.push(if tag == "cfgderive" {
-                    crate::model::foreign_derive_key(v)
-                } else {
-                    format!("{sep}pmmod{sep}derive{sep}{v}")
-                });
+                match src {
+                    None => add.push(crate::model::foreign_derive_key(v)), // R2062's member key, as for a bare derive
+                    Some(s) => cfg_on.push((tag.to_string(), s.to_string(), v.to_string())),
+                }
             }
             merged.impl_members.extend(add);
             decl_index_hash.push_str(&format!("#t2pcfg:{}", on_preds.into_iter().collect::<Vec<_>>().join("|")));
@@ -2873,25 +2981,61 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         let mut attr_srcs: BTreeSet<String> = BTreeSet::new();
         let mut bang_cands: BTreeSet<String> = BTreeSet::new();
         let mut adts: HashSet<String> = HashSet::new();
-        let mut typed_open: BTreeSet<String> = BTreeSet::new();
+        // `impl_open`: types a proc macro may give ANY impl (an uncurated derive or attribute macro on it) — these open the type for
+        // drop AND feed `any_open`; `drop_only`: types a curated macro may give a `Drop` and nothing else (pin_project's `PinnedDrop`)
+        let mut impl_open: BTreeSet<String> = BTreeSet::new();
+        let mut drop_only: BTreeSet<String> = BTreeSet::new();
+        let mut keyed: BTreeSet<String> = BTreeSet::new(); // R2062/R2152 member keys (`derive/*/T`, `attr/*/T`)
+        let mut explained: HashSet<String> = HashSet::new(); // types whose opening macros are named (`dpath`/`tattr`/`cfgdpath`)
+        let mut member_keys: Vec<String> = Vec::new(); // R2062's key for an uncurated derive whose leaf only is std's (R2159(b))
+        let mut judge_open = |src: &str, ty: &str, impl_open: &mut BTreeSet<String>, drop_only: &mut BTreeSet<String>| {
+            explained.insert(ty.to_string());
+            match shape(src) {
+                None => {
+                    impl_open.insert(ty.to_string());
+                    if src.starts_with("derive=") {
+                        member_keys.push(crate::model::foreign_derive_key(ty));
+                    }
+                }
+                Some(s) if s.drop => {
+                    drop_only.insert(ty.to_string());
+                }
+                Some(_) => {}
+            }
+        };
         for k in &merged.impl_members {
             let Some(rest) = k.strip_prefix(sep) else { continue };
             let mut it = rest.splitn(3, sep);
             let (Some(tag), Some(src), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
             match (tag, src) {
-                ("open", "attr") => {
-                    attr_srcs.insert(v.to_string());
-                }
                 ("open", "bang") => {
                     bang_cands.insert(v.to_string());
+                }
+                ("open", s) if s.starts_with("attr=") => {
+                    if shape(s).is_none() {
+                        attr_srcs.insert(v.to_string());
+                    }
                 }
                 ("adt", _) => {
                     adts.insert(v.to_string());
                 }
                 ("derive", "*") | ("attr", "*") => {
-                    typed_open.insert(v.to_string());
+                    keyed.insert(v.to_string());
                 }
+                ("dpath" | "tattr", s) => judge_open(s, v, &mut impl_open, &mut drop_only),
                 _ => {}
+            }
+        }
+        for (tag, s, v) in &cfg_on {
+            if tag == "cfgdpath" {
+                judge_open(s, v, &mut impl_open, &mut drop_only);
+            }
+        }
+        merged.impl_members.extend(member_keys);
+        // a member key whose opening macro this walk did not name (a key minted elsewhere): open, as before the narrowing
+        for t in &keyed {
+            if !explained.contains(t) {
+                impl_open.insert(t.clone());
             }
         }
         let mut proc_bangs: BTreeSet<String> = BTreeSet::new();
@@ -2906,19 +3050,25 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             }
         }
         let open_src = attr_srcs.iter().next().cloned().or_else(|| proc_bangs.iter().next().map(|p| format!("{p}!")));
-        let mut open_drop: HashSet<String> = typed_open.iter().cloned().collect();
+        let mut open_drop: HashSet<String> = impl_open.iter().chain(drop_only.iter()).cloned().collect();
         let mut pm_mods: HashSet<String> = HashSet::new();
         let mut attr_mods: BTreeSet<String> = BTreeSet::new();
+        // does an occurrence count for the MODULE namespace (`pmmod`) / for the types its tokens name (`opendrop`)?
+        let counted_mod = |s: &str| match shape(s) {
+            _ if s.strip_prefix("bang:").is_some_and(|b| proc_bangs.contains(b)) || proc_bangs.contains(s) => true,
+            None => s.starts_with("attr=") || s.starts_with("derive="),
+            Some(sh) => sh.names,
+        };
+        let counted_drop = |s: &str| (s.starts_with("attr=") && shape(s).is_none()) || proc_bangs.contains(s);
         for k in &merged.impl_members {
             let Some(rest) = k.strip_prefix(sep) else { continue };
             let mut it = rest.splitn(3, sep);
             let (Some(tag), Some(src), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
-            let counted = |s: &str| s == "attr" || s == "derive" || s.strip_prefix("bang:").is_some_and(|b| proc_bangs.contains(b)) || proc_bangs.contains(s);
             match tag {
-                "opendrop" if counted(src) && adts.contains(v) => {
+                "opendrop" if adts.contains(v) && counted_drop(src) => {
                     open_drop.insert(v.to_string());
                 }
-                "pmmod" if counted(src) => {
+                "pmmod" if counted_mod(src) => {
                     pm_mods.insert(v.to_string());
                 }
                 "attrmod" => {
@@ -2927,8 +3077,14 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 _ => {}
             }
         }
+        for (tag, s, v) in &cfg_on {
+            if tag == "cfgdmod" && counted_mod(s) {
+                pm_mods.insert(v.clone());
+            }
+        }
         // a `Copy` type has no destructor (E0184), whatever a macro writes
-        // (leaf-keyed, so only for a leaf the crate declares ONCE: a twin may be the non-`Copy` one)
+        // (leaf-keyed, so only for a leaf the crate declares ONCE: a twin may be the non-`Copy` one); `copyh` — `Copy` beside a
+        // one-segment derive helper, which is a helper only while no `#[macro_use] extern crate` may make it a macro (R2160)
         let mut decl_count: HashMap<String, usize> = HashMap::new();
         for k in &merged.impl_members {
             if let Some(rest) = k.strip_prefix(&format!("{sep}adtq{sep}")) {
@@ -2937,13 +3093,17 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 }
             }
         }
-        open_drop.retain(|t| decl_count.get(t).copied().unwrap_or(0) != 1 || !merged.impl_members.contains(&format!("{sep}copy{sep}*{sep}{t}")));
-        let any_open = open_src.is_some() || !typed_open.is_empty();
-        if candor_report::env::trace("CANDOR_T2P_INSTR") {
+        let is_copy = |t: &str| {
+            merged.impl_members.contains(&format!("{sep}copy{sep}*{sep}{t}"))
+                || (!cond_opened.contains(t) && merged.impl_members.contains(&format!("{sep}copyh{sep}*{sep}{t}")))
+        };
+        open_drop.retain(|t| decl_count.get(t).copied().unwrap_or(0) != 1 || !is_copy(t));
+        let any_open = open_src.is_some() || !impl_open.is_empty();
+        if instr {
             let mut v: Vec<&String> = open_drop.iter().collect();
             v.sort();
-            eprintln!("T2POPEN\tsrc={open_src:?}\ttyped={}\tdrop={}", typed_open.len(), v.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")); // §E1
-            for t in &typed_open {
+            eprintln!("T2POPEN\tsrc={open_src:?}\ttyped={}\tdrop={}\tblocked={:?}", impl_open.len(), v.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(","), curator.blocked()); // §E1
+            for t in &impl_open {
                 eprintln!("T2PTYPED\t{t}"); // §E1
             }
         }
@@ -2961,6 +3121,9 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         let mut pb: Vec<&String> = proc_bangs.iter().collect();
         pb.sort();
         digest.push(format!("bang={}", pb.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")));
+        let mut pmv: Vec<&String> = pm_mods.iter().collect();
+        pmv.sort();
+        digest.push(format!("pm={}", pmv.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")));
         decl_index_hash.push_str(&format!("#t2p:{}", digest.join(";")));
         (open_drop, pm_mods, attr_mods, any_open)
     };
@@ -14909,11 +15072,16 @@ fn t2p_optional_deps(dir: &str) -> HashSet<String> {
     out
 }
 
-/// T2p — is `w` one of the reasons this lane's disclosures write (and main never does)? Read by the union row's duplicate test
-/// only, so that a T2p reason on a real row never suppresses a union row main publishes.
+/// T2p — is `w` one of the reasons this lane's disclosures write? Read by the union row's duplicate test only, so that a T2p
+/// reason on a real row never suppresses a union row main publishes. T2p REUSES two of the hand arm's own strings — R2062's `a
+/// third-party derive on ..` (now also minted under `cfg_attr`, on a `union`, on a fn-body ADT, and for a derive whose leaf only
+/// is std's) and R2064's `proc-macro `..!` expansion not read` (now also for a facade re-export) — so both are recognised too
+/// (Fable T2p merge review §1): a reason indistinguishable from a T2p one can only keep a union row, never drop one.
 pub(crate) fn t2p_reason(w: &str) -> bool {
     let Some(r) = w.strip_prefix("macro:") else { return false };
-    r.starts_with("an attribute macro on `")
+    r.starts_with("a third-party derive on `")
+        || (r.starts_with("proc-macro `") && r.ends_with("!` expansion not read"))
+        || r.starts_with("an attribute macro on `")
         || r.starts_with("a proc macro may give `")
         || r.starts_with("the text an `include!` in this body names is not read")
         || (r.starts_with("attribute macro `") && r.contains("` on module `"))

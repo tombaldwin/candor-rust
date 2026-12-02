@@ -52,6 +52,7 @@ mod std_bounds;
 #[cfg(test)]
 mod std_bounds_gen;
 mod mbe;
+mod t2p_model;
 mod rroot;
 mod baretc;
 mod deps;

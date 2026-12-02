@@ -2139,6 +2139,9 @@ fn cand_allows(c: &Cand<'_>, pos: usize) -> Result<Option<BTreeSet<String>>, ()>
 /// SOUNDNESS R1186 — `(kind, target leaf)` pairs a callee can convert a value into; `None` = any.
 pub(crate) type ConvTargets = Option<BTreeSet<(String, String)>>;
 
+/// SOUNDNESS R2160 — a proc-macro crate's derives and the helper attributes each declares (`derive_helper_decls`).
+type HelperDecls = HashMap<String, Vec<String>>;
+
 /// T2p — a dependency's proc-macro evidence (`DepSigs::t2p_dep_facts`).
 #[derive(Default)]
 pub(crate) struct T2pDepFacts {
@@ -2183,6 +2186,8 @@ pub(crate) struct DepSigs {
     facades_at: HashMap<std::path::PathBuf, Option<std::rc::Rc<Facade>>>,
     /// T2p — `t2p_dep_facts` answers per SOURCE DIRECTORY
     t2p: HashMap<std::path::PathBuf, Option<std::rc::Rc<T2pDepFacts>>>,
+    /// SOUNDNESS R2160 — a proc-macro crate's declared derive helpers (`derive_helpers`), per SOURCE DIRECTORY
+    t2p_helpers: HashMap<std::path::PathBuf, Option<std::rc::Rc<HelperDecls>>>,
     /// Bound-dispatch L2 — `declaring_trait_locked` answers, per (alias, trait path, member)
     l2decl: HashMap<(String, String, String), Option<KeyDecl>>,
 }
@@ -2236,6 +2241,68 @@ fn facade_at(src_dir: &Path) -> Option<std::rc::Rc<Facade>> {
         f.walk_in(&file.items, "", &deps, 0, root_dir.as_deref(), &mut 0);
     }
     Some(std::rc::Rc::new(f))
+}
+
+/// SOUNDNESS R2160 — every `#[proc_macro_derive(Name, attributes(..))]` in the proc-macro crate at `src_dir` (its `src/`, bounded), and
+/// every synstructure `decl_derive!([Name, attributes(..)] => f)` (whose expansion is exactly that attribute; not where the crate
+/// defines a `decl_derive!` of its own),
+/// as `Name` → declared helpers. `None` if a file does not parse or the crate is too large: an undecidable declaration.
+fn derive_helper_decls(src_dir: &Path) -> Option<HashMap<String, Vec<String>>> {
+    let mut out: HashMap<String, Vec<String>> = HashMap::new();
+    let mut n = 0usize;
+    for e in crate::deps::ordered_walk(src_dir.join("src")).into_iter().filter_map(Result::ok) {
+        if !(e.file_type().is_file() && e.path().extension().is_some_and(|x| x == "rs")) {
+            continue;
+        }
+        n += 1;
+        if n > 512 {
+            return None;
+        }
+        let file = syn::parse_file(&std::fs::read_to_string(e.path()).ok()?).ok()?;
+        // a crate that defines its own `decl_derive!` is not read through synstructure's meaning of it
+        let own_decl = file.items.iter().any(|it| matches!(it, syn::Item::Macro(m) if m.mac.path.is_ident("macro_rules") && m.ident.as_ref().is_some_and(|i| i == "decl_derive")));
+        // the argument list of `#[proc_macro_derive(Name, attributes(a, b))]` (or synstructure's `decl_derive!([Name, attributes(..)] => f)`)
+        fn record(ts: proc_macro2::TokenStream, out: &mut HashMap<String, Vec<String>>) {
+            use syn::parse::Parser;
+            let Ok(ms) = syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated.parse2(ts) else { return };
+            let Some(name) = ms.first().and_then(|m| m.path().get_ident()).map(|i| i.to_string()) else { return };
+            let mut hs = Vec::new();
+            for m in ms.iter().skip(1) {
+                if let syn::Meta::List(l) = m {
+                    if l.path.is_ident("attributes") {
+                        if let Ok(ps) = l.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated) {
+                            hs.extend(ps.iter().filter_map(|p| p.get_ident()).map(|i| i.to_string()));
+                        }
+                    }
+                }
+            }
+            out.entry(name).or_default().extend(hs);
+        }
+        struct V<'a>(&'a mut HashMap<String, Vec<String>>, bool);
+        impl<'ast> syn::visit::Visit<'ast> for V<'_> {
+            fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+                for a in f.attrs.iter().filter(|a| a.path().is_ident("proc_macro_derive")) {
+                    if let syn::Meta::List(l) = &a.meta {
+                        record(l.tokens.clone(), self.0);
+                    }
+                }
+                syn::visit::visit_item_fn(self, f);
+            }
+            fn visit_item_macro(&mut self, m: &'ast syn::ItemMacro) {
+                let segs: Vec<String> = m.mac.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                let synstructure = segs == ["synstructure", "decl_derive"] || (segs == ["decl_derive"] && !self.1);
+                if synstructure {
+                    if let Some(proc_macro2::TokenTree::Group(g)) = m.mac.tokens.clone().into_iter().next() {
+                        if g.delimiter() == proc_macro2::Delimiter::Bracket {
+                            record(g.stream(), self.0);
+                        }
+                    }
+                }
+            }
+        }
+        syn::visit::Visit::visit_file(&mut V(&mut out, own_decl), &file);
+    }
+    Some(out)
 }
 
 /// SOUNDNESS R1715 — what a dependency's ROOT FILE re-exports from ITS OWN dependencies, read from the lock-pinned source:
@@ -3505,24 +3572,51 @@ impl DepSigs {
         let mut decl: HashMap<String, usize> = HashMap::new();
         let mut copy: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut drop_impl: std::collections::HashSet<String> = std::collections::HashSet::new();
+        // SOUNDNESS R2160 — a one-segment attribute beside a derive the dependency imports or globs, or any such attribute under a
+        // `#[macro_use] extern crate`, may be a macro (`cond` keys hold its evidence; a dependency's derives are not judged here), and
+        // a `Copy` beside such a helper (`copyh`) is no longer proven under the latter
+        let macro_use = keys.iter().any(|k| k.starts_with(&format!("{sep}macrouse{sep}")));
+        let mut cond_opened: std::collections::HashSet<String> = std::collections::HashSet::new();
+        {
+            let lifted: Vec<String> = keys
+                .iter()
+                .filter_map(|k| k.strip_prefix(&format!("{sep}cond{sep}")))
+                .filter_map(|r| r.split_once(sep))
+                .filter(|(c, _)| c.starts_with('a') || macro_use)
+                .map(|(_, i)| i.to_string())
+                .collect();
+            for k in &lifted {
+                if let Some(t) = k.strip_prefix(&format!("{sep}tattr{sep}")).and_then(|r| r.split_once(sep)).map(|(_, t)| t) {
+                    cond_opened.insert(t.to_string());
+                }
+            }
+            keys.extend(lifted);
+        }
         for k in &keys {
             let Some(rest) = k.strip_prefix(sep) else { continue };
             let mut it = rest.splitn(3, sep);
             let (Some(tag), Some(src_), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
-            let counted = |s: &str| s == "attr" || s == "derive" || s.strip_prefix("bang:").and_then(|b| b.split("::").next()).is_some_and(|r| pm_roots.contains(r));
+            // the dependency's macros are not curated here (its own manifest and lock are not this scan's identity evidence)
+            let counted = |s: &str| {
+                s.starts_with("attr=") || s.starts_with("derive=") || s.strip_prefix("bang:").and_then(|b| b.split("::").next()).is_some_and(|r| pm_roots.contains(r))
+            };
             match tag {
                 // a derive under `cfg_attr` counts here whatever its predicate: the dependency's features are not this scan's to decide
                 "derive" | "attr" if src_ == "*" => {
                     out.open_types.insert(v.to_string());
                 }
-                "cfgderive" => {
+                // a derive whose leaf only is std's (`pm::Copy`): uncurated here, so open (SOUNDNESS R2159(b))
+                "cfgderive" | "dpath" => {
                     out.open_types.insert(v.to_string());
                 }
-                "cfgderivemod" => {
+                "cfgdmod" => {
                     out.pm_mods.insert(v.to_string());
                 }
                 "adtq" => *decl.entry(v.to_string()).or_default() += 1,
                 "copy" => {
+                    copy.insert(v.to_string());
+                }
+                "copyh" if !cond_opened.contains(v) => {
                     copy.insert(v.to_string());
                 }
                 "dropimpl" => {
@@ -3537,6 +3631,227 @@ impl DepSigs {
         out.open_types.retain(|t| !drop_impl.contains(t) && !(decl.get(t) == Some(&1) && copy.contains(t)));
         out.fn_names = fns;
         Some(out)
+    }
+
+    /// SOUNDNESS R2160 — the derive HELPER attributes the derive `rest` of dependency `alias`/`real` DECLARES
+    /// (`#[proc_macro_derive(Name, attributes(a, b))]`), read as DATA from the source of the proc-macro crate that defines it: the
+    /// dependency itself when it is a proc-macro crate (`rest` = `Name`), or, through a facade's re-export (`Facade::names`, the
+    /// facade's tree source: `sea_orm::entity::prelude::DeriveEntityModel` → `sea_orm_macros::DeriveEntityModel`), the crate that
+    /// re-export names. Several re-export readings (cfg arms) answer only the helpers EVERY one declares. `None` with no readable
+    /// source, an unparsable file, or a path this cannot follow: the one-segment attribute then reads as a macro.
+    pub(crate) fn derive_helpers(&mut self, dir: &str, alias: &str, real: &str, rest: &str) -> Option<Vec<String>> {
+        let src = self.tree_source(dir, alias, real)?;
+        self.helpers_via(dir, src, rest)
+    }
+
+    /// `derive_helpers` for a derive the SCANNED crate itself re-exports (`crate::convert::FromColorUnclamped` over palette's
+    /// `pub use palette_derive::*`-style re-export, read by the same `facade_at` walk over the crate's own source).
+    pub(crate) fn derive_helpers_local(&mut self, dir: &str, rest: &str) -> Option<Vec<String>> {
+        let src = DepSource { package: String::new(), version: String::new(), origin: "tree", dir: Path::new(dir).to_path_buf(), typed: 0 };
+        self.helpers_via(dir, src, rest)
+    }
+
+    /// SOUNDNESS R2160 — may the SCANNED crate's module `m` bind `name` to a dependency's item (a `pub use dep::..::name`, or any glob
+    /// re-export in `m`)? `false` means the path names a LOCAL item or nothing, and a local item is never a derive macro (a proc
+    /// macro cannot be used in the crate that defines it), so the derive is the macro-namespace one from elsewhere. `true` on doubt.
+    pub(crate) fn local_may_reexport(&mut self, dir: &str, rest: &str) -> bool {
+        let d = Path::new(dir).to_path_buf();
+        let f = match self.facades_at.get(&d) {
+            Some(v) => v.clone(),
+            None => {
+                let v = facade_at(&d);
+                self.facades_at.insert(d.clone(), v.clone());
+                v
+            }
+        };
+        let Some(f) = f else { return true };
+        let m = rest.rsplit_once("::").map_or("", |(m, _)| m);
+        f.names.contains_key(rest) || f.globs.get(m).is_some_and(|g| !g.is_empty()) || f.pnames.contains_key(rest) || f.pglobs.get(m).is_some_and(|g| !g.is_empty())
+    }
+
+    /// SOUNDNESS R2160 — the attribute-macro NAMES a `#[macro_use] extern crate <alias>` may put in scope: a proc-macro crate's
+    /// `#[proc_macro_attribute]` fns, or a library's root re-exports (`pub use pm::my_attr;` — EXECUTED: `#[macro_use]` imports a
+    /// re-exported attribute macro). `None` (anything may be) with no readable source, a root GLOB re-export, or a parse failure.
+    pub(crate) fn macro_use_attr_names(&mut self, dir: &str, alias: &str, real: &str) -> Option<std::collections::HashSet<String>> {
+        let src = self.tree_source(dir, alias, real)?;
+        let pm = std::fs::read_to_string(src.dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()).is_some_and(|doc| {
+            doc.get("lib").and_then(|l| l.get("proc-macro").or_else(|| l.get("proc_macro"))).and_then(|v| v.as_bool()) == Some(true)
+        });
+        let out = if pm {
+            let mut names = std::collections::HashSet::new();
+            let mut n = 0usize;
+            for e in crate::deps::ordered_walk(src.dir.join("src")).into_iter().filter_map(Result::ok) {
+                if !(e.file_type().is_file() && e.path().extension().is_some_and(|x| x == "rs")) {
+                    continue;
+                }
+                n += 1;
+                if n > 512 {
+                    return None;
+                }
+                let file = syn::parse_file(&std::fs::read_to_string(e.path()).ok()?).ok()?;
+                struct V<'a>(&'a mut std::collections::HashSet<String>);
+                impl<'ast> syn::visit::Visit<'ast> for V<'_> {
+                    fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+                        if f.attrs.iter().any(|a| a.path().is_ident("proc_macro_attribute")) {
+                            self.0.insert(f.sig.ident.to_string());
+                        }
+                        syn::visit::visit_item_fn(self, f);
+                    }
+                }
+                syn::visit::Visit::visit_file(&mut V(&mut names), &file);
+            }
+            names
+        } else {
+            // a library's ROOT bindings in the macro namespace are its root `pub use`s (a library defines no attribute macro): every
+            // name one binds, whatever it names (over-approximate); a root glob re-export or an unexpanded root item macro (which may
+            // write one) is undecidable
+            let manifest = std::fs::read_to_string(src.dir.join("Cargo.toml")).ok()?.parse::<toml::Table>().ok()?;
+            let lib = manifest.get("lib").and_then(|l| l.get("path")).and_then(|p| p.as_str()).unwrap_or("src/lib.rs");
+            let file = syn::parse_file(&std::fs::read_to_string(src.dir.join(lib)).ok()?).ok()?;
+            fn bound(t: &syn::UseTree, out: &mut std::collections::HashSet<String>) -> bool {
+                match t {
+                    syn::UseTree::Path(p) => bound(&p.tree, out),
+                    syn::UseTree::Name(n) => {
+                        out.insert(n.ident.to_string());
+                        true
+                    }
+                    syn::UseTree::Rename(r) => {
+                        out.insert(r.rename.to_string());
+                        true
+                    }
+                    syn::UseTree::Glob(_) => false,
+                    syn::UseTree::Group(g) => g.items.iter().all(|i| bound(i, out)),
+                }
+            }
+            let mut names = std::collections::HashSet::new();
+            for it in &file.items {
+                match it {
+                    syn::Item::Use(u) if !matches!(u.vis, syn::Visibility::Inherited) => {
+                        if !bound(&u.tree, &mut names) {
+                            return None;
+                        }
+                    }
+                    syn::Item::Macro(m) if !m.mac.path.is_ident("macro_rules") => return None,
+                    _ => {}
+                }
+            }
+            names
+        };
+        self.note_consulted(&src);
+        Some(out)
+    }
+
+    fn helpers_via(&mut self, dir: &str, src: DepSource, rest: &str) -> Option<Vec<String>> {
+        let is_pm = |d: &Path| {
+            std::fs::read_to_string(d.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()).is_some_and(|doc| {
+                doc.get("lib").and_then(|l| l.get("proc-macro").or_else(|| l.get("proc_macro"))).and_then(|v| v.as_bool()) == Some(true)
+            })
+        };
+        // (proc-macro crate source, derive name) for each reading
+        let mut glob_read = false;
+        let targets: Vec<(DepSource, String)> = if is_pm(&src.dir) {
+            if rest.contains("::") {
+                return None; // a proc-macro crate exports its macros at the root only
+            }
+            vec![(src.clone(), rest.to_string())]
+        } else {
+            let f = match self.facades_at.get(&src.dir) {
+                Some(v) => v.clone(),
+                None => {
+                    let v = facade_at(&src.dir);
+                    self.facades_at.insert(src.dir.clone(), v.clone());
+                    v
+                }
+            }?;
+            // a name the module re-exports by name, else through a GLOB re-export of a proc-macro crate that defines it
+            // (`pub use asn1_rs_derive::*;` for `asn1_rs::DerSequence`): every such crate that defines the derive is a reading
+            let ts = match f.names.get(rest) {
+                Some(t) => t.clone(),
+                None => {
+                    // not re-exported by name at that path (a LOCAL glob chain, `pub use derive::*;` over `pub use
+                    // asn1_rs_derive::*;`, is not recorded per path): take EVERY reading the facade's whole surface offers for that
+                    // leaf — each by-name re-export of it in any module, and each glob of a dependency CRATE (whether it defines
+                    // the derive is read below). A derive cannot be defined in the facade itself, so these are all its sources; a
+                    // glob of a dependency's MODULE path is not followed (undecidable).
+                    let leaf = rest.rsplit("::").next().unwrap_or(rest);
+                    glob_read = true;
+                    let mut v: Vec<String> = Vec::new();
+                    for (k, t) in f.names.iter().chain(f.pnames.iter()) {
+                        if k.rsplit("::").next() == Some(leaf) {
+                            v.extend(t.iter().cloned());
+                        }
+                    }
+                    for g in f.globs.values().chain(f.pglobs.values()).flatten() {
+                        if g.contains("::") {
+                            return None;
+                        }
+                        v.push(format!("{g}::{leaf}"));
+                    }
+                    v.sort();
+                    v.dedup();
+                    v
+                }
+            };
+            // the facade's own dependency: its manifest's PATH dependency of that name, else the consumer's lock-pinned source
+            let manifest = std::fs::read_to_string(src.dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok());
+            let norm = |s: &str| s.replace('-', "_");
+            let mut v = Vec::new();
+            for t in ts {
+                let (root, name) = t.split_once("::")?;
+                if name.contains("::") {
+                    return None;
+                }
+                let path_dep = manifest.as_ref().and_then(|m| {
+                    crate::deps::manifest_dependency_tables(m).into_iter().flat_map(|tb| tb.iter()).find_map(|(k, v)| {
+                        let pkg = v.as_table().and_then(|x| x.get("package")).and_then(|p| p.as_str()).unwrap_or(k);
+                        (norm(pkg) == root).then(|| v.as_table().and_then(|x| x.get("path")).and_then(|p| p.as_str()).map(|p| src.dir.join(p)))?
+                    })
+                });
+                let pm_src = match path_dep {
+                    Some(d) => {
+                        let version = std::fs::read_to_string(d.join("Cargo.toml"))
+                            .ok()
+                            .and_then(|t| t.parse::<toml::Table>().ok())
+                            .and_then(|t| t.get("package")?.get("version")?.as_str().map(str::to_string))
+                            .unwrap_or_default();
+                        DepSource { package: root.to_string(), version, origin: "path", dir: d, typed: 0 }
+                    }
+                    None => self.tree_source(dir, root, root)?,
+                };
+                v.push((pm_src, name.to_string()));
+            }
+            v
+        };
+        let mut out: Option<std::collections::BTreeSet<String>> = None;
+        for (pm_src, name) in targets {
+            if !is_pm(&pm_src.dir) {
+                return None;
+            }
+            let decl = match self.t2p_helpers.get(&pm_src.dir) {
+                Some(v) => v.clone(),
+                None => {
+                    let v = derive_helper_decls(&pm_src.dir).map(std::rc::Rc::new);
+                    self.t2p_helpers.insert(pm_src.dir.clone(), v.clone());
+                    v
+                }
+            }?;
+            let Some(hs) = decl.get(&name) else {
+                if glob_read {
+                    continue; // that glob supplies no derive of this name
+                }
+                return None;
+            };
+            let hs: std::collections::BTreeSet<String> = hs.iter().cloned().collect();
+            self.note_consulted(&pm_src);
+            out = Some(match out {
+                None => hs,
+                Some(prev) => prev.intersection(&hs).cloned().collect(),
+            });
+        }
+        if src.origin != "tree" {
+            self.note_consulted(&src);
+        }
+        out.map(|s| s.into_iter().collect())
     }
 
     pub(crate) fn note_consulted(&mut self, src: &DepSource) {

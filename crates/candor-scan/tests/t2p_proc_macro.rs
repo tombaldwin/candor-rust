@@ -266,3 +266,62 @@ fn the_destructor_disclosure_spares_copy_types_and_default_off_features_only() {
         assert!(!has_unknown(&r, p), "{p}: {r:?}");
     }
 }
+
+/// SOUNDNESS R2159 — the `Copy` exemption's two holes (Fable T2p merge review 1.1), EXECUTED in `t2p_cpy`, silent on 0.44.3 and
+/// main: (a) an attribute macro placed BEFORE `#[derive(Clone, Copy)]` strips the derive and writes a `Drop`; (b) a third-party
+/// derive whose leaf is `Copy` (qualified, or imported bare by `use pm::Copy;`) writes one. The plain std `Copy` control, with no
+/// macro on it, stays pure: the exemption still spares what E0184 really proves.
+#[test]
+fn r2159_the_copy_exemption_needs_std_copy_and_no_attribute_macro() {
+    let r = scan("t2p_cpy");
+    for (p, ty) in [("t2p_cpy_strip_e", "SC"), ("t2p_cpy_named_e", "DC"), ("t2p_cpy_named_use_e", "DU")] {
+        assert!(hedged(&r, p, &format!("give `{ty}` a `Drop`")), "{p}: {r:?}");
+        assert!(!charged(&r, p), "{p} is disclosed, never charged from an expansion: {r:?}");
+    }
+    assert!(!has_unknown(&r, "t2p_cpy_plain_ctl"), "a std `Copy` type no macro touches has no destructor: {r:?}");
+}
+
+/// SOUNDNESS R2160 — a ONE-segment attribute macro beside a derive (`#[derive(Debug)] #[my_attr] struct S`) was read as a derive
+/// helper. A helper is in scope only through its derive, never by import: one the scope imports, globs, or gets from a
+/// `#[macro_use] extern crate` is a macro (EXECUTED in `t2p_r2160` / `t2p_r2160mu`: a `Drop` at the scope end and an `impl Shout`
+/// at a method call, silent on 0.44.3 and main).
+#[test]
+fn r2160_a_one_segment_attribute_beside_a_derive_is_a_macro_unless_a_helper() {
+    let r = scan("t2p_r2160");
+    assert!(hedged(&r, "t2p_r2160_use_e", "give `S1` a `Drop`"), "{r:?}");
+    assert!(hedged(&r, "t2p_r2160_glob_e", "give `S2` a `Drop`"), "{r:?}");
+    assert!(hedged(&r, "t2p_r2160_meth_e", "may implement `shout`"), "{r:?}");
+    let m = scan("t2p_r2160mu");
+    assert!(hedged(&m, "t2p_r2160_mu_e", "give `S3` a `Drop`"), "{m:?}");
+}
+
+/// The T2p NARROWING — the curated model (`t2p_model`) over the REAL registry crates (`t2p_nwc`, the lock checked in): every macro
+/// there is a published one whose generated shape is stated, so a local-trait dispatch over a pure implementor and the drop of a
+/// curated-derive type read pure (EXECUTED: nothing written), while what the macros DO keep stays disclosed — pin_project's
+/// `PinnedDrop` body at the scope end (EXECUTED write), the async_trait / instrument bodies (R2063). Its vacuity twin (`t2p_nwv`,
+/// one uncurated attribute macro beside the same curated ones) keeps the crate open. Needs no network: the scan reads manifests
+/// and the lock as data; a cargo config with a `[source]` replacement on the machine running this would (correctly) decline all.
+#[test]
+fn t2p_narrowing_curated_macros_withdraw_only_what_their_shape_excludes() {
+    let r = scan("t2p_nwc");
+    for p in ["t2p_nwc_gen_ctl", "t2p_nwc_drop_serde_ctl", "t2p_nwc_drop_pp_ctl", "t2p_nwc_drop_te_ctl", "t2p_nwc_drop_repr_ctl"] {
+        assert!(!has_unknown(&r, p), "{p} is withdrawn: {r:?}");
+    }
+    assert!(hedged(&r, "t2p_nwc_pinned_drop_e", "give `PD` a `Drop`"), "`PinnedDrop` keeps the destructor hedge: {r:?}");
+    assert!(has_unknown(&r, "t2p_nwc_at_e") && has_unknown(&r, "t2p_nwc_inst_e"), "R2063 stays on the attached bodies: {r:?}");
+    let v = scan("t2p_nwv");
+    assert!(has_unknown(&v, "t2p_nwv_gen_ctl"), "an uncurated macro beside curated ones still opens the crate: {v:?}");
+    assert!(hedged(&v, "t2p_nwv_meth_e", "may implement `shout` for `B`"), "{v:?}");
+}
+
+/// The identity key's TEETH: a stand-in under the curated package name `async-trait` 0.1.89, shipped beside the Cargo.lock the
+/// GENUINE package leaves, whose attribute also writes `impl Shout for B` for an unrelated type (EXECUTED). A path dependency, a
+/// `package =` rename onto a path, a `[patch]`, and a tree `[source]` replacement each DECLINE, so the crate stays open and
+/// `b.shout()` stays disclosed; a model keyed on the spelling or the lock alone would read it pure.
+#[test]
+fn t2p_narrowing_identity_declines_a_stand_in_under_the_curated_name() {
+    for c in ["t2p_nwid_path_e", "t2p_nwid_rename_e", "t2p_nwid_patch_e", "t2p_nwid_vendor_e"] {
+        let r = scan(c);
+        assert!(hedged(&r, c, "may implement `shout` for `B`"), "{c}: {r:?}");
+    }
+}

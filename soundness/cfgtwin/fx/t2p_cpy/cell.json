@@ -1,0 +1,74 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_cpy",
+ "lib": false,
+ "note": "SOUNDNESS R2159 (Fable T2p merge review 1.1): the `Copy` exemption from open-for-drop. (a) an attribute macro BEFORE `#[derive(Clone, Copy)]` strips the derive and writes a `Drop`; (b) a third-party derive whose leaf is `Copy`, qualified or imported bare, writes a `Drop`. The plain `Copy` control (no macro on it) must stay PURE: the hedge is not blanket",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_cpy_strip_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_cpy_strip_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_cpy_named_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_cpy_named_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_cpy_named_use_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_cpy_keep_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_cpy_plain_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

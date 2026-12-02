@@ -1,0 +1,29 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_r2160mu",
+ "lib": false,
+ "note": "SOUNDNESS R2160: the same one-segment attribute brought into scope by `#[macro_use] extern crate` (no `use`, no glob)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_r2160_mu_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_r2160_mu_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

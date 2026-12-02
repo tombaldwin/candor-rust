@@ -1,0 +1,30 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwv",
+ "lib": false,
+ "note": "T2p narrowing VACUITY twin: `t2p_nwc` plus ONE uncurated attribute macro (`fxdep_t2p_pm::loudify_b` on a const writes `impl Shout for B`): the crate stays open, so `b.shout()` and the local-trait dispatch `t2p_nwv_gen_ctl` read U (`t2p_nwc_gen_ctl` reads P)",
+ "online": true,
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwv_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_nwv_gen_ctl",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

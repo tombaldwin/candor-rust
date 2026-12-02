@@ -37,7 +37,19 @@ fn write(p: &Path, s: &str) {
 /// with their terminals, and the sea_query builder `Condition` re-exported at the root. `extra` is appended to `lib.rs`.
 fn dep(root: &Path, extra: &str) {
     let d = root.join("sea-orm");
-    write(&d.join("Cargo.toml"), "[package]\nname = \"sea-orm\"\nversion = \"2.0.4\"\nedition = \"2021\"\n");
+    // the derive and its DECLARED helper (`#[sea_orm(..)]`), as sea-orm-macros declares them and sea-orm's prelude re-exports the
+    // derive: a one-segment attribute beside a derive the scope globs is a helper only where the derive declares it (SOUNDNESS
+    // R2160), so the fixture states the declaration its consumer relies on
+    let m = root.join("sea-orm-macros");
+    write(&m.join("Cargo.toml"), "[package]\nname = \"sea-orm-macros\"\nversion = \"2.0.4\"\nedition = \"2021\"\n[lib]\nproc-macro = true\n");
+    write(
+        &m.join("src/lib.rs"),
+        "use proc_macro::TokenStream;\n#[proc_macro_derive(DeriveEntityModel, attributes(sea_orm))]\npub fn d(_i: TokenStream) -> TokenStream { TokenStream::new() }\n",
+    );
+    write(
+        &d.join("Cargo.toml"),
+        "[package]\nname = \"sea-orm\"\nversion = \"2.0.4\"\nedition = \"2021\"\n[dependencies]\nsea-orm-macros = { path = \"../sea-orm-macros\" }\n",
+    );
     write(
         &d.join("src/lib.rs"),
         &format!("pub mod entity;\npub mod query;\npub use entity::*;\npub use query::*;\npub struct DatabaseConnection;\n{extra}"),
@@ -54,7 +66,10 @@ fn dep(root: &Path, extra: &str) {
          \x20   fn me() -> Self;\n\
          }\n",
     );
-    write(&d.join("src/entity/prelude.rs"), "pub use crate::{DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, Select};\n");
+    write(
+        &d.join("src/entity/prelude.rs"),
+        "pub use crate::{DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, Select};\npub use sea_orm_macros::DeriveEntityModel;\n",
+    );
     write(&d.join("src/query/mod.rs"), "pub mod select;\npub mod helper;\npub use select::*;\npub use helper::*;\n");
     write(
         &d.join("src/query/select.rs"),

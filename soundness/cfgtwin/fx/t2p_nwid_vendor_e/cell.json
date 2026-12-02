@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwid_vendor_e",
+ "lib": false,
+ "note": "T2p narrowing identity seed WITH TEETH: a tree `[source]` replacement vendors the stand-in as async-trait 0.1.89 under the GENUINE crates.io checksum, so Cargo.lock is byte-for-byte what the real package writes; only the cargo config betrays it (DECLINE)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwid_vendor_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

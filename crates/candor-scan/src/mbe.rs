@@ -4766,7 +4766,8 @@ fn t2p_attr_macro(attrs: &[syn::Attribute]) -> Option<String> {
             return None;
         }
         let p = attr_macro_path(std::slice::from_ref(a))?;
-        (!p.starts_with("rustc_")).then_some(p)
+        // candor's own include marks (`lang::splice_includes`) are no macros either
+        (!p.starts_with("rustc_") && p != crate::lang::OPAQUE_INCLUDE_ATTR && p != crate::lang::INCLUDED_ATTR).then_some(p)
     })
 }
 
@@ -4780,26 +4781,92 @@ pub(crate) fn has_foreign_derive(attrs: &[syn::Attribute]) -> bool {
     })
 }
 
-/// SOUNDNESS R2153 — the PREDICATES of every `#[cfg_attr(pred, ..)]` on `attrs` whose attribute list (at any depth) holds a
-/// non-std derive, as token text. Recorded rather than decided here: whether `pred` holds in the default build is a fact about
-/// the manifest, which a cached Pass A fact may not depend on (`scan.rs` decides it after the merge).
-fn cfg_attr_foreign_derive_preds(attrs: &[syn::Attribute]) -> Vec<String> {
-    fn holds(m: &syn::Meta) -> bool {
+/// rustc's BUILTIN derive macros: the only derive names the std prelude supplies.
+const T2P_STD_DERIVES: &[&str] = &["Clone", "Copy", "Debug", "Default", "Eq", "Hash", "Ord", "PartialEq", "PartialOrd"];
+
+/// T2p narrowing — is there a GLOB import in this scope (`ALLGLOB_KEY`)? A glob may bring an attribute or derive macro of any name
+/// into scope, so a bare name is not proven to be what the prelude or a derive helper supplies. Over-approximate for an inline
+/// module (its map is its parent's, flattened), which only widens a hedge.
+fn t2p_glob_in_scope(uses: &HashMap<String, String>) -> bool {
+    uses.get(crate::lang::ALLGLOB_KEY).is_some_and(|g| !g.is_empty())
+}
+
+/// T2p narrowing — a macro path as written (`a::b`, `b`), absolutised through this scope's `use` map where its FIRST segment is a
+/// binding there (`use tracing::instrument;` + `#[instrument]` → `tracing::instrument`), otherwise as written. The identity key
+/// (`t2p_model`) is asked only of a two-segment result whose root is a dependency, so a reading this cannot make is a DECLINE.
+fn t2p_macro_target(written: &str, uses: &HashMap<String, String>) -> String {
+    let w = written.trim_start_matches("::");
+    let first = w.split("::").next().unwrap_or("");
+    if uses.contains_key(first) {
+        crate::lang::expand(w, uses)
+    } else {
+        w.to_string()
+    }
+}
+
+/// T2p narrowing — a derive path's TARGET and whether it is one of rustc's builtin std derives (SOUNDNESS R2159(b): the leaf alone is
+/// no evidence — `#[derive(pm::Copy)]` is a third-party derive whose leaf is `Copy`). Std when: a bare builtin name that this scope
+/// does not rebind (the prelude's), or a path rooted at `std`/`core`/`alloc` naming one. THE RESIDUAL, stated: a bare builtin name
+/// may be shadowed by a GLOB-imported derive of that name (glob imports shadow the prelude); only `Copy` (`t2p_copy_derive`) asks
+/// that question for an `impl Copy`; for a derive, a glob-imported `Copy` is E0659 against the builtin (EXECUTED), so it cannot compile.
+fn t2p_derive_target(d: &syn::Path, uses: &HashMap<String, String>) -> (String, bool) {
+    let written = d.segments.iter().map(|s| s.ident.to_string()).collect::<Vec<_>>().join("::");
+    if d.leading_colon.is_none() && d.segments.len() == 1 && !uses.contains_key(&written) {
+        let std = T2P_STD_DERIVES.contains(&written.as_str());
+        return (written, std);
+    }
+    let target = if d.leading_colon.is_some() { written } else { t2p_macro_target(&written, uses) };
+    let root = target.split("::").next().unwrap_or("");
+    let leaf = target.rsplit("::").next().unwrap_or("");
+    let std = matches!(root, "std" | "core" | "alloc") && T2P_STD_DERIVES.contains(&leaf);
+    (target, std)
+}
+
+/// The derive paths of every DIRECT `#[derive(..)]` in `attrs` (not under `cfg_attr`), with `t2p_derive_target`'s reading.
+fn t2p_direct_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>) -> Vec<(String, bool, bool)> {
+    let mut out = Vec::new();
+    for a in attrs.iter().filter(|a| a.path().is_ident("derive")) {
+        let Ok(l) = a.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated) else {
+            out.push(("?".to_string(), false, false)); // an unparsable derive list: a foreign derive, uncurated
+            continue;
+        };
+        for d in l.iter() {
+            let (t, std) = t2p_derive_target(d, uses);
+            let bare_copy = d.leading_colon.is_none() && d.segments.len() == 1 && t == "Copy";
+            out.push((t, std, bare_copy));
+        }
+    }
+    out
+}
+
+/// SOUNDNESS R2153 — the `(predicate, derive target)` of every non-std derive under `#[cfg_attr(pred, ..)]` on `attrs` (at any
+/// depth), the predicate as token text. Recorded rather than decided here: whether `pred` holds in the default build is a fact about
+/// the manifest, which a cached Pass A fact may not depend on (`scan.rs` decides it after the merge). Std-ness is `t2p_derive_target`'s.
+fn cfg_attr_foreign_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>) -> Vec<(String, String)> {
+    fn collect(m: &syn::Meta, uses: &HashMap<String, String>, acc: &mut Vec<String>) {
         if m.path().is_ident("derive") {
-            let syn::Meta::List(l) = m else { return false };
-            return l
-                .parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated)
-                .map(|l| l.iter().any(|d| !crate::std_bounds::is_std_trait_leaf(&d.segments.last().map(|s| s.ident.to_string()).unwrap_or_default())))
-                .unwrap_or(true);
+            let syn::Meta::List(l) = m else { return };
+            match l.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated) {
+                Ok(ds) => {
+                    for d in ds.iter() {
+                        let (t, std) = t2p_derive_target(d, uses);
+                        if !std {
+                            acc.push(t);
+                        }
+                    }
+                }
+                Err(_) => acc.push("?".to_string()),
+            }
+            return;
         }
         if m.path().is_ident("cfg_attr") {
-            let syn::Meta::List(l) = m else { return false };
-            return l
-                .parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated)
-                .map(|ms| ms.iter().skip(1).any(holds))
-                .unwrap_or(false);
+            let syn::Meta::List(l) = m else { return };
+            if let Ok(ms) = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated) {
+                for x in ms.iter().skip(1) {
+                    collect(x, uses, acc);
+                }
+            }
         }
-        false
     }
     let mut out = Vec::new();
     for a in attrs {
@@ -4808,14 +4875,30 @@ fn cfg_attr_foreign_derive_preds(attrs: &[syn::Attribute]) -> Vec<String> {
             continue;
         }
         let Ok(ms) = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated) else { continue };
-        if ms.iter().skip(1).any(holds) {
-            if let Some(p) = ms.first() {
-                use quote::ToTokens;
-                out.push(p.to_token_stream().to_string());
+        let mut acc = Vec::new();
+        for x in ms.iter().skip(1) {
+            collect(x, uses, &mut acc);
+        }
+        if let (Some(p), false) = (ms.first(), acc.is_empty()) {
+            use quote::ToTokens;
+            let pred = p.to_token_stream().to_string();
+            for t in acc {
+                out.push((pred.clone(), t));
             }
         }
     }
     out
+}
+
+/// The predicate text of a `#[cfg_attr(pred, ..)]` attribute (`None` for any other attribute), as `cfg_attr_foreign_derives` writes it.
+fn t2p_cfg_attr_pred(a: &syn::Attribute) -> Option<String> {
+    let syn::Meta::List(l) = &a.meta else { return None };
+    if !l.path.is_ident("cfg_attr") {
+        return None;
+    }
+    let ms = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated).ok()?;
+    use quote::ToTokens;
+    ms.first().map(|p| p.to_token_stream().to_string())
 }
 
 /// T2p — `true` when `attrs` holds a `derive` of anything (std or not), directly or under `cfg_attr`: an item carrying one may
@@ -4837,26 +4920,80 @@ fn has_any_derive(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|a| meta(&a.meta))
 }
 
-/// T2p — the attribute macro on an ADT, read like `attr_macro_path`, except that on an item which also carries a `derive` a
-/// ONE-segment attribute is taken for that derive's HELPER (`#[serde(rename_all = "..")]`, `#[error("..")]`): a helper is no
-/// macro and expands to nothing. THE RESIDUAL, stated: a one-segment attribute macro beside a derive (`#[derive(Debug)]
-/// #[my_attr] struct S`) is not read as one; a multi-segment one always is.
-fn adt_attr_macro(attrs: &[syn::Attribute]) -> Option<String> {
-    let p = t2p_attr_macro(attrs)?;
-    if has_any_derive(attrs) {
-        // look past helpers for a multi-segment one
-        let mut multi = None;
-        for a in attrs {
-            if let Some(q) = t2p_attr_macro(std::slice::from_ref(a)) {
-                if q.contains("::") {
-                    multi = Some(q);
-                    break;
-                }
-            }
+/// How a one-attribute candidate on an item is read (`t2p_attr_occurrences`).
+enum T2pAttrRead {
+    /// an attribute macro, at `target` (`t2p_macro_target`)
+    Macro(String),
+    /// a one-segment attribute beside a derive: a derive HELPER when one of the item's derives DECLARES it (a declared helper written
+    /// after its derive wins over an imported attribute macro of the same name, and one written before it is E0659 — EXECUTED,
+    /// rustc 1.99, `fxdep_t2p_pm::Quiet`'s `pm_helper` beside `use fxdep_t2p_pm::loudify as pm_helper;`). Otherwise a macro when
+    /// this scope IMPORTS the name or GLOBS (`always` = true), or when the crate has a `#[macro_use] extern crate` (`always` =
+    /// false). Decided after the merge, where the derives' identities are known (`cond` keys).
+    MaybeHelper(String, bool),
+}
+
+/// T2p — every attribute-macro candidate among `attrs`, in order (the old reading stopped at the FIRST, so `#[pin_project]
+/// #[my_attr] struct S` read only the first). SOUNDNESS R2160: on an item with a derive, a ONE-segment attribute was always taken
+/// for a derive HELPER — but a helper is in scope only through its derive, never by import, so a one-segment attribute this scope
+/// IMPORTS (`use pm::my_attr;`) is an attribute macro, and one a GLOB may supply is read as one (the conservative reading; a glob
+/// cannot be shown not to bind it). Only a one-segment name neither imported nor globbed is a helper, and that only while no
+/// `#[macro_use] extern crate` brings macros into the crate's scope by name.
+fn t2p_attr_occurrences<'a>(attrs: &'a [syn::Attribute], uses: &HashMap<String, String>) -> Vec<(T2pAttrRead, &'a syn::Attribute)> {
+    let derive = has_any_derive(attrs);
+    let glob = t2p_glob_in_scope(uses);
+    let mut out = Vec::new();
+    for a in attrs {
+        let Some(p) = t2p_attr_macro(std::slice::from_ref(a)) else { continue };
+        if derive && !p.contains("::") {
+            let always = uses.contains_key(&p) || glob;
+            out.push((T2pAttrRead::MaybeHelper(p, always), a));
+            continue;
         }
-        return multi;
+        out.push((T2pAttrRead::Macro(t2p_macro_target(&p, uses)), a));
     }
-    Some(p)
+    out
+}
+
+/// T2p narrowing — the occurrence FLAGS the curated model (`t2p_model`) reads, from one attribute's arguments and the item's other
+/// attributes: `d` the arguments name `PinnedDrop` (pin_project then writes a `Drop`), `n` they name a projection type
+/// (`project`/`project_ref`/`project_replace = Name`, a module-level type), `c` an attribute on the item sets `crate = ..`
+/// (serde re-paths its impl: the impl's trait is no longer the published crate's), `S`/`T` this scope may rebind the root `serde`/`std`
+/// that a curated expansion spells relatively (serde_repr writes `serde::Serialize`, thiserror 1.x `std::error::Error`), so the
+/// generated impl may name a LOCAL trait.
+fn t2p_flags(args: Option<&TokenStream>, item_attrs: &[syn::Attribute], scope: &[syn::Item], uses: &HashMap<String, String>) -> String {
+    fn has_ident(ts: &TokenStream, names: &[&str]) -> bool {
+        ts.clone().into_iter().any(|t| match t {
+            TokenTree::Ident(i) => names.iter().any(|n| i == n),
+            TokenTree::Group(g) => has_ident(&g.stream(), names),
+            _ => false,
+        })
+    }
+    let mut f = String::new();
+    if let Some(ts) = args {
+        if has_ident(ts, &["PinnedDrop"]) {
+            f.push('d');
+        }
+        if has_ident(ts, &["project", "project_ref", "project_replace"]) {
+            f.push('n');
+        }
+    }
+    if item_attrs.iter().any(|a| match &a.meta {
+        syn::Meta::List(l) if !l.path.is_ident("derive") => has_ident(&l.tokens, &["crate"]),
+        _ => false,
+    }) {
+        f.push('c');
+    }
+    let rebinds = |root: &str| {
+        uses.get(root).is_some_and(|v| v != root)
+            || scope.iter().any(|it| crate::decls::declared_item_name(it, true).as_deref() == Some(root))
+    };
+    if rebinds("serde") {
+        f.push('S');
+    }
+    if rebinds("std") {
+        f.push('T');
+    }
+    f
 }
 
 /// The capitalised identifiers in `ts` (at any depth): the types an invocation's tokens can name.
@@ -4877,21 +5014,34 @@ fn type_idents(ts: &TokenStream, out: &mut std::collections::BTreeSet<String>) {
 
 /// T2p (SOUNDNESS R2151/R2152/R2153/R1804/R1805/R2146/R2150) — WHAT THIS FILE'S PROC MACROS MAY ADD THAT NO SOURCE SHOWS. candor never
 /// runs a proc macro, so each such item is evidence, recorded as `impl_members` keys (four `\u{1f}` segments, the first empty, so no
-/// reader of the three-segment impl keys can mistake one):
-///   * `model::foreign_derive_key(T)` — a non-std derive on ADT `T`, now also under `cfg_attr`, on a `union`, and on an ADT inside a
-///     fn body (the item walk in `lang` reads module-level structs and enums only);
+/// reader of the three-segment impl keys can mistake one). A `<src>` below is `attr=<target>~<flags>` or `derive=<target>~<flags>`
+/// (`t2p_macro_target`, `t2p_flags`): the macro's IDENTITY as far as source text can say, which the curated model (`t2p_model`)
+/// judges after the merge, where the manifest and lock are known; an item-position invocation's is `bang:<path>`.
+///   * `model::foreign_derive_key(T)` — a non-std derive on ADT `T` (R2062's member key; also under `cfg_attr`, on a `union`, on an ADT
+///     inside a fn body; for an uncurated derive whose LEAF only is std's, R2159(b), it is added after the merge from `dpath`);
 ///   * `model::attr_open_key(T)` — an attribute macro on ADT `T` (`#[pm::loudify] struct B;` adds `impl Shout for B`);
-///   * `\u{1f}open\u{1f}attr\u{1f}<path>` — an attribute macro on ANY item, at any depth (a fn, an `impl`, a `trait`, a `mod`, a
-///     `const`, an `extern` block, an item in a fn body, the ADT itself): its expansion may add an `impl` for any type;
+///   * `\u{1f}dpath\u{1f}<src>\u{1f}<T>` / `\u{1f}tattr\u{1f}<src>\u{1f}<T>` — WHICH derive / attribute macro opens `T`, one key each;
+///   * `\u{1f}open\u{1f}<src>\u{1f}<written path>` — an attribute macro on ANY item, at any depth (a fn, an `impl`, a `trait`, a `mod`,
+///     a `const`, an `extern` block, an item in a fn body, the ADT itself): its expansion may add an `impl` for any type;
 ///   * `\u{1f}open\u{1f}bang\u{1f}<path>` — an item-position macro invocation (not a `macro_rules!` definition), its path expanded
 ///     through the file's `use` map. Judged after the merge: only a PROC-MACRO dependency's counts (`scan.rs`);
-///   * `\u{1f}opendrop\u{1f}<src>\u{1f}<Ident>` — a capitalised identifier the invocation's tokens name (`src` is `attr` or the bang's
-///     path), the types whose `Drop` it may write;
-///   * `\u{1f}attrmod\u{1f}<path>\u{1f}<module>` — an attribute macro on a `mod` (inline or out of line): every body in it is
-///     the macro's output, disclosed per unit as R2063 discloses an attributed fn;
-///   * `\u{1f}cfgderive\u{1f}<pred>\u{1f}<T>` / `\u{1f}cfgderivemod\u{1f}<pred>\u{1f}<module>` — a non-std derive under
-///     `#[cfg_attr(pred, ..)]` (SOUNDNESS R2153), its predicate kept as text and decided after the merge;
-///   * `\u{1f}copy\u{1f}*\u{1f}<T>` — `T` is `Copy` (an unconditional derive or ungated impl), so it has no destructor to hide;
+///   * `\u{1f}opendrop\u{1f}<src>\u{1f}<Ident>` — a capitalised identifier the invocation's tokens name, the types whose `Drop` it may
+///     write;
+///   * `\u{1f}attrmod\u{1f}<path>\u{1f}<module>` — an attribute macro on a `mod` (inline or out of line): every body in it is the
+///     macro's output, disclosed per unit as R2063 discloses an attributed fn;
+///   * `\u{1f}cfgderive\u{1f}<pred>\u{1f}<T>`, `\u{1f}cfgdpath\u{1f}<pred>\u{1e}<src>\u{1f}<T>`, `\u{1f}cfgdmod\u{1f}<pred>\u{1e}<src>\u{1f}
+///     <module>` — a non-std derive under `#[cfg_attr(pred, ..)]` (SOUNDNESS R2153), its predicate kept as text and decided after the
+///     merge;
+///   * `\u{1f}copy\u{1f}*\u{1f}<T>` — `T` is `Copy`, so it has no destructor to hide (E0184). SOUNDNESS R2159: only for an unconditional
+///     derive whose `Copy` is PROVABLY std's (not `pm::Copy`, not a bare `Copy` a `use` or glob may rebind) on an ADT that carries NO
+///     attribute macro (one may strip the derive and write a `Drop`), or an ungated, unattributed `impl Copy for T` naming std's
+///     trait. `\u{1f}copyh\u{1f}*\u{1f}<T>` is the same where the ADT carries a one-segment attribute beside its derive, which holds
+///     only while no `cond` key for it is lifted (the attribute is then a macro, `tattr`);
+///   * `\u{1f}cond\u{1f}<a|m>\u{1e}<name>\u{1e}<globs>\u{1e}<derive src>..\u{1f}<key>` — SOUNDNESS R2160, a one-segment attribute
+///     `<name>` beside a derive: `<key>` holds unless one of the listed derives DECLARES `<name>` as its helper (read from the
+///     defining proc-macro crate's source, a bare derive name resolved through the scope's `<globs>`), and, for
+///     `m`, only if the crate has a `#[macro_use] extern crate` (`\u{1f}macrouse\u{1f}*\u{1f}<crate>` records one); `a` = the scope
+///     imports the name or globs;
 ///   * `\u{1f}adt\u{1f}*\u{1f}<T>` — every ADT leaf, so an `opendrop` name is taken only for a type this crate declares;
 ///   * `\u{1f}pmmod\u{1f}<src>\u{1f}<module>` — a module whose NAMESPACE such an item may extend (a derive or attribute macro on one of
 ///     its items, an attribute on the `mod` itself — both the module and its parent — or an item-position invocation).
@@ -4901,6 +5051,7 @@ pub(crate) fn t2p_open_facts(items: &[syn::Item], modpath: &str, uses: &HashMap<
     out
 }
 
+#[allow(clippy::too_many_lines)] // T2p: one walk over every item kind, each kind's evidence beside the others'
 fn walk_open(
     items: &[syn::Item],
     modpath: &str,
@@ -4913,9 +5064,20 @@ fn walk_open(
     let pmmod = |out: &mut std::collections::BTreeSet<String>, src: &str, m: &str| {
         out.insert(format!("{sep}pmmod{sep}{src}{sep}{m}"));
     };
+    // `Copy` named by an `impl` is std's only where nothing in this scope rebinds the name (a local `trait Copy`, a `use`, a glob: a
+    // glob-imported TRAIT shadows the prelude's)
+    let copy_rebound = uses.contains_key("Copy")
+        || t2p_glob_in_scope(uses)
+        || items.iter().any(|it| crate::decls::declared_item_name(it, true).as_deref() == Some("Copy"));
     for it in items {
         let attrs = crate::lang::item_attrs(it);
         if !include_tests && crate::lang::is_cfg_test(attrs) {
+            continue;
+        }
+        if let syn::Item::ExternCrate(e) = it {
+            if attrs.iter().any(|a| a.path().is_ident("macro_use")) && !matches!(e.ident.to_string().as_str(), "std" | "core" | "alloc") {
+                out.insert(format!("{sep}macrouse{sep}*{sep}{}", e.ident)); // R2160 — see `cond`
+            }
             continue;
         }
         let adt = match it {
@@ -4924,51 +5086,125 @@ fn walk_open(
             syn::Item::Union(u) => Some(u.ident.to_string()),
             _ => None,
         };
-        let attr_args = |out: &mut std::collections::BTreeSet<String>| {
-            let mut ids = std::collections::BTreeSet::new();
-            for a in attrs {
-                if let syn::Meta::List(l) = &a.meta {
-                    if t2p_attr_macro(std::slice::from_ref(a)).is_some() {
-                        type_idents(&l.tokens, &mut ids);
+        // the attribute macros on this item, each with its identity `src` (`attr=<target>~<flags>`), and the derive helpers that are
+        // macros only under a `#[macro_use] extern crate`
+        // (not on an item-position macro invocation, whose attributes are inert or candor's own marks: read below)
+        let occ = if matches!(it, syn::Item::Macro(_)) { Vec::new() } else { t2p_attr_occurrences(attrs, uses) };
+        let src_of = |target: &str, a: &syn::Attribute| {
+            let args = match &a.meta {
+                syn::Meta::List(l) => Some(&l.tokens),
+                _ => None,
+            };
+            format!("attr={target}~{}", t2p_flags(args, attrs, items, uses))
+        };
+        // one attribute macro's keys (inserted as they are, or under a `cond` key)
+        let attr_keys = |src: &str, written: &str, a: &syn::Attribute, adt: Option<&String>| -> Vec<String> {
+            let mut v = Vec::new();
+            v.push(format!("{sep}open{sep}{src}{sep}{written}"));
+            if let syn::Meta::List(l) = &a.meta {
+                let mut ids = std::collections::BTreeSet::new();
+                type_idents(&l.tokens, &mut ids);
+                for i in ids {
+                    v.push(format!("{sep}opendrop{sep}{src}{sep}{i}"));
+                }
+            }
+            if let Some(ty) = adt {
+                v.push(crate::model::attr_open_key(ty));
+                v.push(format!("{sep}tattr{sep}{src}{sep}{ty}"));
+            }
+            if !in_body {
+                v.push(format!("{sep}pmmod{sep}{src}{sep}{modpath}"));
+                if let syn::Item::Mod(md) = it {
+                    let sub = crate::decls::qualify(modpath, &md.ident.to_string());
+                    v.push(format!("{sep}pmmod{sep}{src}{sep}{sub}"));
+                    // the module's every body is the macro's output (SOUNDNESS R2063's reading, one item kind further)
+                    v.push(format!("{sep}attrmod{sep}{}{sep}{sub}", written.replace("::", "_")));
+                }
+            }
+            v
+        };
+        let mut helpers = false;
+        let mut any_attr_macro = false;
+        // the identities of the item's derives, for a `cond` key: a helper one of them declares is no macro. A derive under
+        // `#[cfg_attr(p, ..)]` counts as unconditional for a helper written under the SAME predicate `p` (the two come and go
+        // together); under another predicate it is listed as `cfg:<p>\u{1d}<src>`, counted only where `p` holds in the default build
+        let direct_srcs: Vec<String> = t2p_direct_derives(attrs, uses)
+            .into_iter()
+            .filter(|(_, std, _)| !std)
+            .map(|(t, _, _)| format!("derive={t}~{}", t2p_flags(None, attrs, items, uses)))
+            .collect();
+        let cfg_srcs: Vec<(String, String)> = cfg_attr_foreign_derives(attrs, uses)
+            .into_iter()
+            .map(|(p, t)| (p, format!("derive={t}~{}", t2p_flags(None, attrs, items, uses))))
+            .collect();
+        let derive_srcs_for = |a: &syn::Attribute| -> Vec<String> {
+            let own = t2p_cfg_attr_pred(a);
+            direct_srcs
+                .iter()
+                .cloned()
+                .chain(cfg_srcs.iter().map(|(p, d)| if own.as_deref() == Some(p.as_str()) { d.clone() } else { format!("cfg:{p}\u{1d}{d}") }))
+                .collect()
+        };
+        for (r, a) in &occ {
+            match r {
+                T2pAttrRead::Macro(target) => {
+                    any_attr_macro = true;
+                    let written = t2p_attr_macro(std::slice::from_ref(a)).unwrap_or_default();
+                    out.extend(attr_keys(&src_of(target.as_str(), a), &written, a, adt.as_ref()));
+                }
+                T2pAttrRead::MaybeHelper(name, always) => {
+                    // whether it is a macro is decided after the merge (`cond`); so is the `Copy` exemption beside it (`copyh`)
+                    let _ = always;
+                    helpers = true;
+                    let target = t2p_macro_target(name, uses);
+                    // the scope's glob prefixes, through which a bare derive name may be resolved to its defining crate
+                    let globs = uses.get(crate::lang::ALLGLOB_KEY).map(|g| g.replace('\u{1}', "|")).unwrap_or_default();
+                    let cond = [format!("{}", if *always { 'a' } else { 'm' }), name.clone(), globs]
+                        .into_iter()
+                        .chain(derive_srcs_for(a))
+                        .collect::<Vec<_>>()
+                        .join("\u{1e}");
+                    for k in attr_keys(&src_of(target.as_str(), a), name.as_str(), a, adt.as_ref()) {
+                        out.insert(format!("{sep}cond{sep}{cond}{sep}{k}"));
                     }
                 }
             }
-            for i in ids {
-                out.insert(format!("{sep}opendrop{sep}attr{sep}{i}"));
-            }
-        };
+        }
         if let Some(ty) = &adt {
             out.insert(format!("{sep}adt{sep}*{sep}{ty}")); // the local ADT leaves an `opendrop` name is checked against
             // …and WHERE, so a leaf declared twice (two `Guard`s) is known to be: the `Copy` exclusion below is leaf-keyed
             out.insert(format!("{sep}adtq{sep}{}{}{sep}{ty}", if in_body { "{body}" } else { "" }, modpath));
-            // A `Copy` type has no destructor (E0184 rejects `Drop` beside any `Copy` impl), so no macro can give it one. Only an
-            // UNCONDITIONAL `#[derive(.., Copy, ..)]` (one under `cfg_attr` may be off) and an ungated `impl Copy for T` (below).
-            let copy = attrs.iter().filter(|a| a.path().is_ident("derive")).any(|a| {
-                a.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated)
-                    .is_ok_and(|l| l.iter().any(|d| d.segments.last().is_some_and(|s| s.ident == "Copy")))
-            });
-            if copy && !crate::lang::has_cfg(attrs) {
-                out.insert(format!("{sep}copy{sep}*{sep}{ty}"));
+            let derives = t2p_direct_derives(attrs, uses);
+            // A `Copy` type has no destructor (E0184 rejects `Drop` beside any `Copy` impl), so no macro can give it one. SOUNDNESS
+            // R2159: the derive must be STD's `Copy` (a bare `Copy` this scope cannot have rebound, or `core::marker::Copy`), it must
+            // be unconditional (one under `cfg_attr` may be off), and the ADT must carry no attribute macro: one placed before the
+            // derive receives it as tokens and may drop it and write a `Drop` (`seed_attr_strip_e`, EXECUTED, silent on 0.44.3).
+            // (a bare `Copy` a GLOB imports is no rebinding: a glob-imported derive named `Copy` is E0659 against the builtin one —
+            // EXECUTED, rustc 1.99 — so an unbound bare `Copy` that compiles is std's; a `use` that binds it is read by `t2p_derive_target`)
+            let copy = derives.iter().any(|(t, std, _)| *std && t.rsplit("::").next() == Some("Copy"));
+            if copy && !crate::lang::has_cfg(attrs) && !any_attr_macro {
+                out.insert(format!("{sep}{}{sep}*{sep}{ty}", if helpers { "copyh" } else { "copy" }));
             }
+            let foreign: Vec<&(String, bool, bool)> = derives.iter().filter(|(_, std, _)| !std).collect();
+            // R2062's member key, minted as main mints it; a derive whose LEAF only is std's (`pm::Copy`, `thiserror::Error`) gets it
+            // after the merge, where the curated model can say whether its members are known (`scan.rs`, `dpath`)
             if has_foreign_derive(attrs) {
                 out.insert(crate::model::foreign_derive_key(ty));
+            }
+            for (t, _, _) in foreign {
+                let src = format!("derive={t}~{}", t2p_flags(None, attrs, items, uses));
+                out.insert(format!("{sep}dpath{sep}{src}{sep}{ty}"));
                 if !in_body {
-                    pmmod(out, "derive", modpath);
+                    pmmod(out, &src, modpath);
                 }
             }
-            for pred in cfg_attr_foreign_derive_preds(attrs) {
+            for (pred, t) in cfg_attr_foreign_derives(attrs, uses) {
                 // decided after the merge (`scan.rs`): the predicate, the type, and the module a derive there would extend
+                let src = format!("derive={t}~{}", t2p_flags(None, attrs, items, uses));
                 out.insert(format!("{sep}cfgderive{sep}{pred}{sep}{ty}"));
+                out.insert(format!("{sep}cfgdpath{sep}{pred}\u{1e}{src}{sep}{ty}"));
                 if !in_body {
-                    out.insert(format!("{sep}cfgderivemod{sep}{pred}{sep}{modpath}"));
-                }
-            }
-            if let Some(p) = adt_attr_macro(attrs) {
-                out.insert(crate::model::attr_open_key(ty));
-                out.insert(format!("{sep}open{sep}attr{sep}{p}"));
-                attr_args(out);
-                if !in_body {
-                    pmmod(out, "attr", modpath);
+                    out.insert(format!("{sep}cfgdmod{sep}{pred}\u{1e}{src}{sep}{modpath}"));
                 }
             }
             continue;
@@ -4994,32 +5230,35 @@ fn walk_open(
             }
             continue;
         }
-        if let Some(p) = t2p_attr_macro(attrs) {
-            out.insert(format!("{sep}open{sep}attr{sep}{p}"));
-            attr_args(out);
-            if !in_body {
-                pmmod(out, "attr", modpath);
-                if let syn::Item::Mod(md) = it {
-                    let sub = crate::decls::qualify(modpath, &md.ident.to_string());
-                    pmmod(out, "attr", &sub);
-                    // the module's every body is the macro's output (SOUNDNESS R2063's reading, one item kind further)
-                    out.insert(format!("{sep}attrmod{sep}{}{sep}{sub}", p.replace("::", "_")));
-                }
-            }
-        }
-        // member attributes: an `impl`'s / a `trait`'s items, an `extern` block's foreign items
+        // member attributes: an `impl`'s / a `trait`'s items, an `extern` block's foreign items — every attribute macro on each
         let member_attr = |out: &mut std::collections::BTreeSet<String>, a: &[syn::Attribute]| {
-            if let Some(p) = t2p_attr_macro(a) {
-                out.insert(format!("{sep}open{sep}attr{sep}{p}"));
+            for (r, at) in t2p_attr_occurrences(a, uses) {
+                let (T2pAttrRead::Macro(target) | T2pAttrRead::MaybeHelper(target, _)) = r;
+                let args = match &at.meta {
+                    syn::Meta::List(l) => Some(&l.tokens),
+                    _ => None,
+                };
+                let src = format!("attr={target}~{}", t2p_flags(args, a, items, uses));
+                let written = t2p_attr_macro(std::slice::from_ref(at)).unwrap_or_default();
+                out.insert(format!("{sep}open{sep}{src}{sep}{written}"));
                 if !in_body {
-                    pmmod(out, "attr", modpath);
+                    pmmod(out, &src, modpath);
                 }
             }
         };
         match it {
             syn::Item::Impl(im) => {
                 if let (Some((None, tr, _)), syn::Type::Path(tp)) = (&im.trait_, &*im.self_ty) {
-                    if tr.segments.last().is_some_and(|s| s.ident == "Copy") && !crate::lang::has_cfg(&im.attrs) && tp.qself.is_none() {
+                    // SOUNDNESS R2159 — std's `Copy` only: a bare `Copy` nothing here rebinds, or a path rooted at `core`/`std`; an
+                    // impl no attribute macro rewrites
+                    let std_copy = match tr.segments.len() {
+                        1 => tr.leading_colon.is_none() && tr.segments[0].ident == "Copy" && !copy_rebound,
+                        _ => {
+                            let root = tr.segments.first().map(|s| s.ident.to_string()).unwrap_or_default();
+                            tr.segments.last().is_some_and(|s| s.ident == "Copy") && matches!(root.as_str(), "core" | "std")
+                        }
+                    };
+                    if std_copy && !crate::lang::has_cfg(&im.attrs) && tp.qself.is_none() && t2p_attr_macro(&im.attrs).is_none() {
                         if let Some(l) = tp.path.segments.last() {
                             out.insert(format!("{sep}copy{sep}*{sep}{}", l.ident)); // see the derive above
                         }
@@ -5084,6 +5323,26 @@ fn walk_open(
 /// The items written inside a block (a fn body, at any depth): an item there is in the block's scope, not the module's, so it
 /// marks no module namespace, but what it may add to the crate's impls is the same.
 fn walk_block(b: &syn::Block, modpath: &str, uses: &HashMap<String, String>, include_tests: bool, out: &mut std::collections::BTreeSet<String>) {
+    // SOUNDNESS R2160 — a `use` written in the body binds an attribute macro for the items beside it (`use pm::my_attr;` then
+    // `#[derive(Debug)] #[my_attr] struct S;`): every body `use` joins the scope, over-approximating where each one reaches
+    // (a binding read where it is not in scope can only make a helper read as a macro).
+    struct U(Vec<syn::Item>);
+    impl<'ast> syn::visit::Visit<'ast> for U {
+        fn visit_item_use(&mut self, u: &'ast syn::ItemUse) {
+            self.0.push(syn::Item::Use(u.clone()));
+        }
+    }
+    let mut bu = U(Vec::new());
+    syn::visit::Visit::visit_block(&mut bu, b);
+    let scoped;
+    let uses = if bu.0.is_empty() {
+        uses
+    } else {
+        let mut m = uses.clone();
+        crate::lang::collect_item_uses(&bu.0, include_tests, &mut m, &mut HashMap::new());
+        scoped = m;
+        &scoped
+    };
     struct V<'a> {
         modpath: &'a str,
         uses: &'a HashMap<String, String>,

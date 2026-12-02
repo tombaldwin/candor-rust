@@ -1,0 +1,15 @@
+[package]
+name = "cf_t2p_nwv"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+fxdep_t2p_pm = { path = "fxdep_t2p_pm" }
+async-trait = "=0.1.89"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_repr = "=0.1.20"
+thiserror = "=2.0.18"
+tracing = "=0.1.44"
+pin-project = "=1.1.13"
+
+[workspace]

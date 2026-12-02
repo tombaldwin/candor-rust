@@ -1,0 +1,12 @@
+[package]
+name = "cf_t2p_nwid_patch_e"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+async-trait = "=0.1.89"
+
+[patch.crates-io]
+async-trait = { path = "fxdep_t2p_ident2" }
+
+[workspace]

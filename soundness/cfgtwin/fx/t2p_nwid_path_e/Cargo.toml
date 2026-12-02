@@ -1,0 +1,9 @@
+[package]
+name = "cf_t2p_nwid_path_e"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+async-trait = { path = "fxdep_t2p_ident2" }
+
+[workspace]

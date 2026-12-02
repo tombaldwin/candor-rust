@@ -1,0 +1,7 @@
+t2p_cpy_strip_e
+t2p_cpy_strip_q
+t2p_cpy_named_e
+t2p_cpy_named_q
+t2p_cpy_named_use_e
+t2p_cpy_keep_q
+t2p_cpy_plain_ctl

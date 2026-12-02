@@ -44,6 +44,10 @@ thread_local! {
 /// that feeds it changes; the embedded scanner version + include-tests flag make a binary upgrade or a
 /// scope change invalidate every entry automatically. A mismatch on read = full re-derivation.
 pub(crate) fn cache_schema(include_tests: bool) -> String {
+    // rev252 (rustagent-t2pnarrow): the T2p evidence keys carry each macro's IDENTITY (`attr=<target>~<flags>`, `dpath`/`tattr`/
+    // `cfgdpath`/`cfgdmod`, `copyh`/`ifmu`/`macrouse`) for the curated model (`t2p_model`), and `copy` is minted only for std's `Copy`
+    // on an ADT no attribute macro rewrites (SOUNDNESS R2159). A rev251 entry would read every macro uncurated and keep the old
+    // `copy` keys, which is the R2159 silence. Mandatory.
     // rev251 (rustagent-t2p): T2p — `FileDecls::impl_members` gains the proc-macro evidence keys (`mbe::t2p_open_facts`: a
     // `cfg_attr`/union/fn-body derive, an attribute macro on an ADT or any item, an item-position invocation, the modules they may
     // extend). A rev250 entry lacks them, which is the silence they close. Mandatory.
@@ -850,7 +854,7 @@ pub(crate) fn cache_schema(include_tests: bool) -> String {
     // stop. Discard those wholesale rather than trust the default.
     // rev7: FnInfo gained `ret_bound_type` (⟨typeSurface.returns⟩). A rev6 entry deserializes it as
     // None, which would silently publish an EMPTY type surface off a warm cache.
-    format!("scan-{}/rev251/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
+    format!("scan-{}/rev252/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
 }
 
 /// A stable 64-bit FNV-1a content hash, hex — no extra dependency, deterministic across runs and hosts

@@ -1,0 +1,20 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwid_rename_e",
+ "lib": false,
+ "note": "T2p narrowing identity seed WITH TEETH: `async_trait = { package = \"async-trait\", path = .. }` (spelled as the curated macro, a path package)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwid_rename_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

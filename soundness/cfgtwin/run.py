@@ -344,6 +344,9 @@ def measure_cell(binp, c, scratch, want_gates, typer=None):
 
 
 # ------------------------------------------------------------------------------------------------ exec ground truth
+EXEC_ONLINE = False  # `--online`: also execute the cells whose dependencies are registry crates (cell.json `online`)
+
+
 def exec_truth(cs, scratch):
     """Build every fixture (stable toolchain, ONE shared target dir, distinct package names) and run each probe with MARK set."""
     tgt = os.path.join(scratch, 'target')
@@ -358,6 +361,11 @@ def exec_truth(cs, scratch):
         if c.get('no_exec'):
             for p_ in c['probes']:
                 res[(cid, p_['name'])] = 'n/a'
+            continue
+        if c.get('online') and not EXEC_ONLINE:
+            # its dependencies are REGISTRY crates (the curated model's positive controls): built `--offline` only where the cargo
+            # cache holds them. Not executed here; the recorded `exec` stands (re-measure with `--exec --online`)
+            sys.stderr.write('ONLINE-ONLY %s: not executed (registry crates; pass --online)\n' % cid)
             continue
         shutil.copytree(os.path.join(FX, cid), w)
         if c.get('outside'):
@@ -474,6 +482,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=3)
     ap.add_argument('--typer', default='', help='candor-rust-typer binary: also measure the TYPED arm (candor-scan --typer-oracle), recorded in the typed / gate_typed columns')
     ap.add_argument('--strict', action='store_true', help='an XFAIL (a reading below the probe\'s required one) fails the run')
+    ap.add_argument('--online', action='store_true', help='with --exec: also build and run the cells whose dependencies are registry crates (cell.json "online"), offline from the local cargo cache')
     ap.add_argument('--dump', default='', help='write the measured rows (effects, unknownWhy, invisible, dispatchesOn) to this JSON file')
     a = ap.parse_args()
     if a.selftest:
@@ -485,6 +494,8 @@ def main():
     bad = 0
     try:
         if a.exec:
+            global EXEC_ONLINE
+            EXEC_ONLINE = a.online
             truth = exec_truth(cs, scratch)
             for (cid, pn), v in sorted(truth.items()):
                 r = exp.setdefault((cid, pn), {'cell': cid, 'probe': pn})

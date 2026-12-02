@@ -1,0 +1,83 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_r2160",
+ "lib": false,
+ "note": "SOUNDNESS R2160: a ONE-segment attribute macro beside a derive (`#[derive(Debug)] #[my_attr] struct S`), imported by name or by a glob, was read as a derive helper and opened nothing; its expansion writes a `Drop` (type position) or an `impl Shout` (method position). `t2p_r2160_helped_e`: beside a derive that DECLARES a helper (`Helped`, `attributes(helped)`, read from the proc-macro source through the glob), `#[my_attr]` is still a macro (the declared-helper reading that keeps `#[helped]` inert is pinned by the R1605 test fixture)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_r2160_use_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_r2160_use_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_r2160_glob_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_r2160_glob_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_r2160_meth_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_r2160_meth_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_r2160_helped_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_r2160_helped_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}
