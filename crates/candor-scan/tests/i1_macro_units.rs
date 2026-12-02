@@ -448,7 +448,7 @@ fn i1_step6_hidden_impl_surface_keeps_the_r828_hedge() {
 /// Since T2p a dispatch over a local trait in a crate holding a proc-macro item carries its OWN `macro:` disclosure (independent
 /// of R828's retirement), so the OFF arm's vacuity check reads R828's hedge alone: `d` keeps nothing but that reason.
 fn only_t2p(rows: &Rows, f: &str) -> bool {
-    rows.get(f).is_none_or(|(_, w)| w.iter().all(|x| x.starts_with("macro:a proc macro in this crate may implement")))
+    rows.get(f).is_none_or(|(_, w)| w.iter().all(|x| x.starts_with("macro:a proc macro in `") && x.contains("` may implement `")))
 }
 
 /// Step 6b (Fable merge review §4) — the hidden-impl surface is read at EVERY position an attribute or derive can add an

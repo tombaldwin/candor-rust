@@ -2829,7 +2829,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     //     or path call on a local type that resolves to no visible member is disclosed at the site (SOUNDNESS R2151/R2152,
     //     `collector::r2062_derived_member_hedge` / `t2p_path_member_hedge`);
     //   * `t2p_any_open` — the crate holds ANY proc-macro item (a third-party derive included): every dispatch over a LOCAL trait,
-    //     and the trait's published union row, carry `macro:` `T2P_TRAIT_WHY` (SOUNDNESS R1804/R2154 — a derive or attribute can
+    //     and the trait's published union row, carry `macro:` `t2p_trait_why` (SOUNDNESS R1804/R2154 — a derive or attribute can
     //     implement a trait it does not name, beside a visible pure implementor). A `macro:` reason of its own rather than R828's
     //     `{trait}::*`: the union row's duplicate test compares reason CLASSES, and a `dispatch` reason on the real row would
     //     suppress a union row main publishes (measured: rkyv `ser::Serializer::pad`, first A/B);
@@ -10433,7 +10433,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     eprintln!("T2PDISPATCH\t{}\t{tr}::{meth}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
                 }
                 direct.entry(f.qual.clone()).or_default().insert("Unknown");
-                unknown_why.entry(f.qual.clone()).or_default().insert(t2p_trait_why(tr));
+                unknown_why.entry(f.qual.clone()).or_default().insert(t2p_trait_why(&crate_name, tr));
             }
             if merged.nested_impl_members.contains(&format!("{tr}::{meth}"))
                 || merged.nested_impl_members.contains(&format!("{tr}::*")) // R828 — derive / `fn $m`
@@ -12477,7 +12477,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         eprintln!("T2PUNION\t{trait_leaf}::{method}"); // §E1 REACH COUNTER, on the ADDED branch only
                     }
                     inf_u.insert("Unknown");
-                    why_u.insert(t2p_trait_why(trait_leaf));
+                    why_u.insert(t2p_trait_why(&crate_name, trait_leaf));
                 }
                 if merged.nested_impl_members.contains(&format!("{trait_leaf}::{method}"))
                     || merged.nested_impl_members.contains(&format!("{trait_leaf}::*")) // R828
@@ -14915,7 +14915,6 @@ pub(crate) fn t2p_reason(w: &str) -> bool {
     let Some(r) = w.strip_prefix("macro:") else { return false };
     r.starts_with("an attribute macro on `")
         || r.starts_with("a proc macro may give `")
-        || r.starts_with("a proc macro in this crate may implement `")
         || r.starts_with("the text an `include!` in this body names is not read")
         || (r.starts_with("attribute macro `") && r.contains("` on module `"))
         || r.starts_with("a proc macro in `")
@@ -14923,10 +14922,11 @@ pub(crate) fn t2p_reason(w: &str) -> bool {
         || (r.starts_with('`') && (r.ends_with("` may be an item a proc macro adds to this module") || r.ends_with("which its report cannot hold")))
 }
 
-/// T2p (SOUNDNESS R1804/R2154) — the reason a dispatch over the LOCAL trait `tr` carries where a proc macro in the crate may
-/// implement it for a type no source shows.
-fn t2p_trait_why(tr: &str) -> String {
-    format!("macro:a proc macro in this crate may implement `{tr}` for a type no source shows")
+/// T2p (SOUNDNESS R1804/R2154) — the reason a dispatch over the LOCAL trait `tr` carries where a proc macro in package `krate`
+/// may implement it for a type no source shows.
+fn t2p_trait_why(krate: &str, tr: &str) -> String {
+    // the package is NAMED: a chained consumer joining the published union row reads this reason on its own row
+    format!("macro:a proc macro in `{krate}` may implement `{tr}` for a type no source shows")
 }
 
 fn opaque_scope_names(

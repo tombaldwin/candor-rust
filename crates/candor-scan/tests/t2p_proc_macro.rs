@@ -147,7 +147,7 @@ fn r2153_a_cfg_attr_wrapped_third_party_derive_is_disclosed() {
 
 #[test]
 fn r1804_r2154_a_dispatch_beside_a_visible_pure_implementor_is_disclosed() {
-    let why = "a proc macro in this crate may implement `Sneak`";
+    let why = "may implement `Sneak` for a type no source shows";
     let r = scan("t2p_dvo");
     // the dispatch SITES carry the reason; their callers carry the `Unknown`
     for p in ["t2p_dvo_gen_s", "t2p_dvo_dyn_e", "t2p_dvo_impltrait_s"] {
