@@ -4757,6 +4757,19 @@ pub(crate) fn attr_macro_path(attrs: &[syn::Attribute]) -> Option<String> {
     attrs.iter().find_map(|a| of(&a.meta))
 }
 
+/// T2p — `attr_macro_path` for the proc-macro evidence (`t2p_open_facts`), less two attribute shapes rustc never hands an attribute
+/// macro: a KEY-VALUE attribute (`#[project = EnumProj]`, rejected for a proc macro as "key-value macro attributes are not
+/// supported") and a compiler-internal `rustc_*` one. R2063's own reading is unchanged.
+fn t2p_attr_macro(attrs: &[syn::Attribute]) -> Option<String> {
+    attrs.iter().find_map(|a| {
+        if matches!(a.meta, syn::Meta::NameValue(_)) {
+            return None;
+        }
+        let p = attr_macro_path(std::slice::from_ref(a))?;
+        (!p.starts_with("rustc_")).then_some(p)
+    })
+}
+
 /// SOUNDNESS R2062 — does `attrs` carry a `derive` of a trait outside std's derivable set (`#[derive(pm::Loud)]`)? Its impl
 /// has no source the scan can read.
 pub(crate) fn has_foreign_derive(attrs: &[syn::Attribute]) -> bool {
@@ -4765,6 +4778,324 @@ pub(crate) fn has_foreign_derive(attrs: &[syn::Attribute]) -> bool {
             .map(|l| l.iter().any(|d| !crate::std_bounds::is_std_trait_leaf(&d.segments.last().map(|s| s.ident.to_string()).unwrap_or_default())))
             .unwrap_or(true)
     })
+}
+
+/// SOUNDNESS R2153 — the PREDICATES of every `#[cfg_attr(pred, ..)]` on `attrs` whose attribute list (at any depth) holds a
+/// non-std derive, as token text. Recorded rather than decided here: whether `pred` holds in the default build is a fact about
+/// the manifest, which a cached Pass A fact may not depend on (`scan.rs` decides it after the merge).
+fn cfg_attr_foreign_derive_preds(attrs: &[syn::Attribute]) -> Vec<String> {
+    fn holds(m: &syn::Meta) -> bool {
+        if m.path().is_ident("derive") {
+            let syn::Meta::List(l) = m else { return false };
+            return l
+                .parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated)
+                .map(|l| l.iter().any(|d| !crate::std_bounds::is_std_trait_leaf(&d.segments.last().map(|s| s.ident.to_string()).unwrap_or_default())))
+                .unwrap_or(true);
+        }
+        if m.path().is_ident("cfg_attr") {
+            let syn::Meta::List(l) = m else { return false };
+            return l
+                .parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated)
+                .map(|ms| ms.iter().skip(1).any(holds))
+                .unwrap_or(false);
+        }
+        false
+    }
+    let mut out = Vec::new();
+    for a in attrs {
+        let syn::Meta::List(l) = &a.meta else { continue };
+        if !l.path.is_ident("cfg_attr") {
+            continue;
+        }
+        let Ok(ms) = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated) else { continue };
+        if ms.iter().skip(1).any(holds) {
+            if let Some(p) = ms.first() {
+                use quote::ToTokens;
+                out.push(p.to_token_stream().to_string());
+            }
+        }
+    }
+    out
+}
+
+/// T2p — `true` when `attrs` holds a `derive` of anything (std or not), directly or under `cfg_attr`: an item carrying one may
+/// carry derive HELPER attributes (`#[serde(..)]`, `#[error(..)]`), which are not macros.
+fn has_any_derive(attrs: &[syn::Attribute]) -> bool {
+    fn meta(m: &syn::Meta) -> bool {
+        if m.path().is_ident("derive") {
+            return true;
+        }
+        if m.path().is_ident("cfg_attr") {
+            let syn::Meta::List(l) = m else { return false };
+            return l
+                .parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated)
+                .map(|ms| ms.iter().skip(1).any(meta))
+                .unwrap_or(false);
+        }
+        false
+    }
+    attrs.iter().any(|a| meta(&a.meta))
+}
+
+/// T2p — the attribute macro on an ADT, read like `attr_macro_path`, except that on an item which also carries a `derive` a
+/// ONE-segment attribute is taken for that derive's HELPER (`#[serde(rename_all = "..")]`, `#[error("..")]`): a helper is no
+/// macro and expands to nothing. THE RESIDUAL, stated: a one-segment attribute macro beside a derive (`#[derive(Debug)]
+/// #[my_attr] struct S`) is not read as one; a multi-segment one always is.
+fn adt_attr_macro(attrs: &[syn::Attribute]) -> Option<String> {
+    let p = t2p_attr_macro(attrs)?;
+    if has_any_derive(attrs) {
+        // look past helpers for a multi-segment one
+        let mut multi = None;
+        for a in attrs {
+            if let Some(q) = t2p_attr_macro(std::slice::from_ref(a)) {
+                if q.contains("::") {
+                    multi = Some(q);
+                    break;
+                }
+            }
+        }
+        return multi;
+    }
+    Some(p)
+}
+
+/// The capitalised identifiers in `ts` (at any depth): the types an invocation's tokens can name.
+fn type_idents(ts: &TokenStream, out: &mut std::collections::BTreeSet<String>) {
+    for t in ts.clone() {
+        match t {
+            TokenTree::Ident(i) => {
+                let s = i.to_string();
+                if s.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && s != "Self" {
+                    out.insert(s);
+                }
+            }
+            TokenTree::Group(g) => type_idents(&g.stream(), out),
+            _ => {}
+        }
+    }
+}
+
+/// T2p (SOUNDNESS R2151/R2152/R2153/R1804/R1805/R2146/R2150) — WHAT THIS FILE'S PROC MACROS MAY ADD THAT NO SOURCE SHOWS. candor never
+/// runs a proc macro, so each such item is evidence, recorded as `impl_members` keys (four `\u{1f}` segments, the first empty, so no
+/// reader of the three-segment impl keys can mistake one):
+///   * `model::foreign_derive_key(T)` — a non-std derive on ADT `T`, now also under `cfg_attr`, on a `union`, and on an ADT inside a
+///     fn body (the item walk in `lang` reads module-level structs and enums only);
+///   * `model::attr_open_key(T)` — an attribute macro on ADT `T` (`#[pm::loudify] struct B;` adds `impl Shout for B`);
+///   * `\u{1f}open\u{1f}attr\u{1f}<path>` — an attribute macro on ANY item, at any depth (a fn, an `impl`, a `trait`, a `mod`, a
+///     `const`, an `extern` block, an item in a fn body, the ADT itself): its expansion may add an `impl` for any type;
+///   * `\u{1f}open\u{1f}bang\u{1f}<path>` — an item-position macro invocation (not a `macro_rules!` definition), its path expanded
+///     through the file's `use` map. Judged after the merge: only a PROC-MACRO dependency's counts (`scan.rs`);
+///   * `\u{1f}opendrop\u{1f}<src>\u{1f}<Ident>` — a capitalised identifier the invocation's tokens name (`src` is `attr` or the bang's
+///     path), the types whose `Drop` it may write;
+///   * `\u{1f}attrmod\u{1f}<path>\u{1f}<module>` — an attribute macro on a `mod` (inline or out of line): every body in it is
+///     the macro's output, disclosed per unit as R2063 discloses an attributed fn;
+///   * `\u{1f}cfgderive\u{1f}<pred>\u{1f}<T>` / `\u{1f}cfgderivemod\u{1f}<pred>\u{1f}<module>` — a non-std derive under
+///     `#[cfg_attr(pred, ..)]` (SOUNDNESS R2153), its predicate kept as text and decided after the merge;
+///   * `\u{1f}copy\u{1f}*\u{1f}<T>` — `T` is `Copy` (an unconditional derive or ungated impl), so it has no destructor to hide;
+///   * `\u{1f}adt\u{1f}*\u{1f}<T>` — every ADT leaf, so an `opendrop` name is taken only for a type this crate declares;
+///   * `\u{1f}pmmod\u{1f}<src>\u{1f}<module>` — a module whose NAMESPACE such an item may extend (a derive or attribute macro on one of
+///     its items, an attribute on the `mod` itself — both the module and its parent — or an item-position invocation).
+pub(crate) fn t2p_open_facts(items: &[syn::Item], modpath: &str, uses: &HashMap<String, String>, include_tests: bool) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    walk_open(items, modpath, false, uses, include_tests, &mut out);
+    out
+}
+
+fn walk_open(
+    items: &[syn::Item],
+    modpath: &str,
+    in_body: bool,
+    uses: &HashMap<String, String>,
+    include_tests: bool,
+    out: &mut std::collections::BTreeSet<String>,
+) {
+    let sep = '\u{1f}';
+    let pmmod = |out: &mut std::collections::BTreeSet<String>, src: &str, m: &str| {
+        out.insert(format!("{sep}pmmod{sep}{src}{sep}{m}"));
+    };
+    for it in items {
+        let attrs = crate::lang::item_attrs(it);
+        if !include_tests && crate::lang::is_cfg_test(attrs) {
+            continue;
+        }
+        let adt = match it {
+            syn::Item::Struct(s) => Some(s.ident.to_string()),
+            syn::Item::Enum(e) => Some(e.ident.to_string()),
+            syn::Item::Union(u) => Some(u.ident.to_string()),
+            _ => None,
+        };
+        let attr_args = |out: &mut std::collections::BTreeSet<String>| {
+            let mut ids = std::collections::BTreeSet::new();
+            for a in attrs {
+                if let syn::Meta::List(l) = &a.meta {
+                    if t2p_attr_macro(std::slice::from_ref(a)).is_some() {
+                        type_idents(&l.tokens, &mut ids);
+                    }
+                }
+            }
+            for i in ids {
+                out.insert(format!("{sep}opendrop{sep}attr{sep}{i}"));
+            }
+        };
+        if let Some(ty) = &adt {
+            out.insert(format!("{sep}adt{sep}*{sep}{ty}")); // the local ADT leaves an `opendrop` name is checked against
+            // …and WHERE, so a leaf declared twice (two `Guard`s) is known to be: the `Copy` exclusion below is leaf-keyed
+            out.insert(format!("{sep}adtq{sep}{}{}{sep}{ty}", if in_body { "{body}" } else { "" }, modpath));
+            // A `Copy` type has no destructor (E0184 rejects `Drop` beside any `Copy` impl), so no macro can give it one. Only an
+            // UNCONDITIONAL `#[derive(.., Copy, ..)]` (one under `cfg_attr` may be off) and an ungated `impl Copy for T` (below).
+            let copy = attrs.iter().filter(|a| a.path().is_ident("derive")).any(|a| {
+                a.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated)
+                    .is_ok_and(|l| l.iter().any(|d| d.segments.last().is_some_and(|s| s.ident == "Copy")))
+            });
+            if copy && !crate::lang::has_cfg(attrs) {
+                out.insert(format!("{sep}copy{sep}*{sep}{ty}"));
+            }
+            if has_foreign_derive(attrs) {
+                out.insert(crate::model::foreign_derive_key(ty));
+                if !in_body {
+                    pmmod(out, "derive", modpath);
+                }
+            }
+            for pred in cfg_attr_foreign_derive_preds(attrs) {
+                // decided after the merge (`scan.rs`): the predicate, the type, and the module a derive there would extend
+                out.insert(format!("{sep}cfgderive{sep}{pred}{sep}{ty}"));
+                if !in_body {
+                    out.insert(format!("{sep}cfgderivemod{sep}{pred}{sep}{modpath}"));
+                }
+            }
+            if let Some(p) = adt_attr_macro(attrs) {
+                out.insert(crate::model::attr_open_key(ty));
+                out.insert(format!("{sep}open{sep}attr{sep}{p}"));
+                attr_args(out);
+                if !in_body {
+                    pmmod(out, "attr", modpath);
+                }
+            }
+            continue;
+        }
+        if let syn::Item::Macro(m) = it {
+            if m.mac.path.is_ident("macro_rules") {
+                continue;
+            }
+            let leaf = m.mac.path.segments.last().map(|s| s.ident.to_string()).unwrap_or_default();
+            if STD_ITEM_MACROS.contains(&leaf.as_str()) {
+                continue;
+            }
+            let written = m.mac.path.segments.iter().map(|s| s.ident.to_string()).collect::<Vec<_>>().join("::");
+            let full = crate::lang::expand(&written, uses);
+            out.insert(format!("{sep}open{sep}bang{sep}{full}"));
+            let mut ids = std::collections::BTreeSet::new();
+            type_idents(&m.mac.tokens, &mut ids);
+            for i in ids {
+                out.insert(format!("{sep}opendrop{sep}{full}{sep}{i}"));
+            }
+            if !in_body {
+                pmmod(out, &format!("bang:{full}"), modpath);
+            }
+            continue;
+        }
+        if let Some(p) = t2p_attr_macro(attrs) {
+            out.insert(format!("{sep}open{sep}attr{sep}{p}"));
+            attr_args(out);
+            if !in_body {
+                pmmod(out, "attr", modpath);
+                if let syn::Item::Mod(md) = it {
+                    let sub = crate::decls::qualify(modpath, &md.ident.to_string());
+                    pmmod(out, "attr", &sub);
+                    // the module's every body is the macro's output (SOUNDNESS R2063's reading, one item kind further)
+                    out.insert(format!("{sep}attrmod{sep}{}{sep}{sub}", p.replace("::", "_")));
+                }
+            }
+        }
+        // member attributes: an `impl`'s / a `trait`'s items, an `extern` block's foreign items
+        let member_attr = |out: &mut std::collections::BTreeSet<String>, a: &[syn::Attribute]| {
+            if let Some(p) = t2p_attr_macro(a) {
+                out.insert(format!("{sep}open{sep}attr{sep}{p}"));
+                if !in_body {
+                    pmmod(out, "attr", modpath);
+                }
+            }
+        };
+        match it {
+            syn::Item::Impl(im) => {
+                if let (Some((None, tr, _)), syn::Type::Path(tp)) = (&im.trait_, &*im.self_ty) {
+                    if tr.segments.last().is_some_and(|s| s.ident == "Copy") && !crate::lang::has_cfg(&im.attrs) && tp.qself.is_none() {
+                        if let Some(l) = tp.path.segments.last() {
+                            out.insert(format!("{sep}copy{sep}*{sep}{}", l.ident)); // see the derive above
+                        }
+                    }
+                    // a WRITTEN destructor: read by a chained consumer of this crate's source (`DepSigs::t2p_dep_facts`)
+                    if tr.segments.last().is_some_and(|s| s.ident == "Drop") && tp.qself.is_none() {
+                        if let Some(l) = tp.path.segments.last() {
+                            out.insert(format!("{sep}dropimpl{sep}*{sep}{}", l.ident));
+                        }
+                    }
+                }
+                for ii in &im.items {
+                    match ii {
+                        syn::ImplItem::Fn(f) => {
+                            member_attr(out, &f.attrs);
+                            walk_block(&f.block, modpath, uses, include_tests, out);
+                        }
+                        syn::ImplItem::Const(c) => member_attr(out, &c.attrs),
+                        syn::ImplItem::Type(t) => member_attr(out, &t.attrs),
+                        _ => {}
+                    }
+                }
+            }
+            syn::Item::Trait(tr) => {
+                for ti in &tr.items {
+                    match ti {
+                        syn::TraitItem::Fn(f) => {
+                            member_attr(out, &f.attrs);
+                            if let Some(b) = &f.default {
+                                walk_block(b, modpath, uses, include_tests, out);
+                            }
+                        }
+                        syn::TraitItem::Const(c) => member_attr(out, &c.attrs),
+                        syn::TraitItem::Type(t) => member_attr(out, &t.attrs),
+                        _ => {}
+                    }
+                }
+            }
+            syn::Item::ForeignMod(fm) => {
+                for fi in &fm.items {
+                    match fi {
+                        syn::ForeignItem::Fn(f) => member_attr(out, &f.attrs),
+                        syn::ForeignItem::Static(s) => member_attr(out, &s.attrs),
+                        syn::ForeignItem::Type(t) => member_attr(out, &t.attrs),
+                        _ => {}
+                    }
+                }
+            }
+            syn::Item::Fn(f) => walk_block(&f.block, modpath, uses, include_tests, out),
+            syn::Item::Mod(md) => {
+                if let Some((_, inner)) = &md.content {
+                    let sub = crate::decls::qualify(modpath, &md.ident.to_string());
+                    let sub_uses = crate::lang::inner_module_impl_uses(uses, inner, include_tests);
+                    walk_open(inner, &sub, in_body, &sub_uses, include_tests, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The items written inside a block (a fn body, at any depth): an item there is in the block's scope, not the module's, so it
+/// marks no module namespace, but what it may add to the crate's impls is the same.
+fn walk_block(b: &syn::Block, modpath: &str, uses: &HashMap<String, String>, include_tests: bool, out: &mut std::collections::BTreeSet<String>) {
+    struct V<'a> {
+        modpath: &'a str,
+        uses: &'a HashMap<String, String>,
+        include_tests: bool,
+        out: &'a mut std::collections::BTreeSet<String>,
+    }
+    impl<'ast> syn::visit::Visit<'ast> for V<'_> {
+        fn visit_item(&mut self, it: &'ast syn::Item) {
+            walk_open(std::slice::from_ref(it), self.modpath, true, self.uses, self.include_tests, self.out);
+        }
+    }
+    syn::visit::Visit::visit_block(&mut V { modpath, uses, include_tests, out }, b);
 }
 
 fn attrs_hide(attrs: &[syn::Attribute]) -> bool {

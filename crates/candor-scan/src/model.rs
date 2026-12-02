@@ -1710,6 +1710,18 @@ pub(crate) fn foreign_derive_key(ty: &str) -> String {
     format!("\u{1f}derive\u{1f}*\u{1f}{ty}")
 }
 
+/// T2p (SOUNDNESS R2152) — an ATTRIBUTE MACRO on the local ADT `<ty>` (`#[pm::loudify] struct B;`): its expansion may add an impl
+/// for the type that no source shows, as a third-party derive's does. Same shape as `foreign_derive_key`, its own tag so the
+/// disclosure names the attribute, not a derive.
+pub(crate) fn attr_open_key(ty: &str) -> String {
+    format!("\u{1f}attr\u{1f}*\u{1f}{ty}")
+}
+
+/// T2p (SOUNDNESS R2152/R1805) — the crate holds an item a proc macro rewrites (an attribute macro on any item, or a proc-macro
+/// dependency's item-position invocation), so any local type may have an impl no source shows. Inserted ONCE into the merged
+/// `impl_members` by `scan.rs` after the bang invocations are judged; `<src>` names the first such item, for the reason text.
+pub(crate) const CRATE_OPEN_PREFIX: &str = "\u{1f}open\u{1f}*\u{1f}";
+
 pub(crate) fn derive_key(trait_leaf: &str, ty: &str) -> String {
     format!("\u{1f}derive\u{1f}{trait_leaf}\u{1f}{ty}")
 }

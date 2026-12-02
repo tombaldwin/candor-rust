@@ -587,7 +587,7 @@ jobs:
       - name: T2p attack matrix, default and typed columns (candor-scan --typer-oracle)
         run: |
           RUSTFLAGS= cargo +1.99.1 build --release -p candor-scan
-          python3 soundness/cfgtwin/run.py target/release/candor-scan --col main --typer crates/candor-rust-typer/target/release/candor-rust-typer --cells 't2p_*' --gates
+          python3 soundness/cfgtwin/run.py target/release/candor-scan --col cand --typer crates/candor-rust-typer/target/release/candor-rust-typer --cells 't2p_*' --gates
 
   # The stable crates on macOS — cheap cross-OS coverage for the surface adopters `cargo install`
   # (scan/query/report/classify only; the dylint lint + soundness lanes stay Linux-only — the pinned

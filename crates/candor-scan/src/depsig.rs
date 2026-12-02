@@ -2139,6 +2139,17 @@ fn cand_allows(c: &Cand<'_>, pos: usize) -> Result<Option<BTreeSet<String>>, ()>
 /// SOUNDNESS R1186 — `(kind, target leaf)` pairs a callee can convert a value into; `None` = any.
 pub(crate) type ConvTargets = Option<BTreeSet<(String, String)>>;
 
+/// T2p — a dependency's proc-macro evidence (`DepSigs::t2p_dep_facts`).
+#[derive(Default)]
+pub(crate) struct T2pDepFacts {
+    /// ADT leaves a third-party derive or attribute macro may give a `Drop` (less written destructors and single `Copy` types)
+    pub(crate) open_types: std::collections::HashSet<String>,
+    /// modules (crate-relative) a proc macro may extend
+    pub(crate) pm_mods: std::collections::HashSet<String>,
+    /// every fn name the source declares and every name a `use` binds (`*` for any glob): a name in here is not proven hidden
+    pub(crate) fn_names: std::collections::HashSet<String>,
+}
+
 /// Per-scan cache of parsed dependency sources, keyed by the source directory.
 #[derive(Default)]
 pub(crate) struct DepSigs {
@@ -2170,6 +2181,8 @@ pub(crate) struct DepSigs {
     facades: HashMap<String, Option<std::rc::Rc<Facade>>>,
     /// SOUNDNESS R1739 — `facade_at` answers per SOURCE DIRECTORY, for `distinct_in_tree` (never for a join)
     facades_at: HashMap<std::path::PathBuf, Option<std::rc::Rc<Facade>>>,
+    /// T2p — `t2p_dep_facts` answers per SOURCE DIRECTORY
+    t2p: HashMap<std::path::PathBuf, Option<std::rc::Rc<T2pDepFacts>>>,
     /// Bound-dispatch L2 — `declaring_trait_locked` answers, per (alias, trait path, member)
     l2decl: HashMap<(String, String, String), Option<KeyDecl>>,
 }
@@ -3372,6 +3385,162 @@ impl DepSigs {
         }
         self.pm_dep.insert(real.to_string(), pm);
         pm
+    }
+
+    /// SOUNDNESS R2064's residual (a proc macro re-exported through a non-proc-macro FACADE: `facade::mkw!()` over `pub use
+    /// pm::mkw;`) — the path `name` (a root item of dependency `alias`/`real`) re-exports, when its crate is a `proc-macro` crate:
+    /// a path dependency of the facade whose manifest says `proc-macro = true`, or a lock-pinned one (`is_proc_macro_dep`). The
+    /// facade source read is recorded in `dependencySources` (R1578). `None` for anything else (the κ ledger's `invisible` stands).
+    pub(crate) fn facade_proc_macro_source(&mut self, dir: &str, alias: &str, real: &str, name: &str) -> Option<String> {
+        let src = self.tree_source(dir, alias, real)?;
+        let f = match self.facades_at.get(&src.dir) {
+            Some(v) => v.clone(),
+            None => {
+                let v = facade_at(&src.dir);
+                self.facades_at.insert(src.dir.clone(), v.clone());
+                v
+            }
+        }?;
+        let targets = f.names.get(name)?.clone();
+        let norm = |s: &str| s.replace('-', "_");
+        let manifest = std::fs::read_to_string(src.dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok());
+        for t in targets {
+            let Some(root) = t.split("::").next() else { continue };
+            let path_pm = manifest.as_ref().is_some_and(|m| {
+                crate::deps::manifest_dependency_tables(m).into_iter().flat_map(|tb| tb.iter()).any(|(k, v)| {
+                    norm(k) == root
+                        && v.as_table().and_then(|tb| tb.get("path")).and_then(|p| p.as_str()).is_some_and(|p| {
+                            std::fs::read_to_string(src.dir.join(p).join("Cargo.toml"))
+                                .ok()
+                                .and_then(|x| x.parse::<toml::Table>().ok())
+                                .is_some_and(|doc| {
+                                    doc.get("lib").and_then(|l| l.get("proc-macro").or_else(|| l.get("proc_macro"))).and_then(|v| v.as_bool()) == Some(true)
+                                })
+                        })
+                })
+            });
+            if path_pm || self.is_proc_macro_dep(dir, root, root) {
+                self.consulted.entry(src.package.clone()).or_insert_with(|| src.clone()).typed += 1;
+                return Some(t);
+            }
+        }
+        None
+    }
+
+    /// T2p (SOUNDNESS R1805 chained, and the chained type position) — what a dependency's own proc macros may add that its REPORT
+    /// cannot hold, read from its tree source (`tree_source`: lock-pinned, or a path dependency) with the SAME item walk the scan uses
+    /// on its own files (`mbe::t2p_open_facts`). An item-position invocation counts when its root is a proc-macro dependency OF THE
+    /// DEPENDENCY (its manifest's path dependency, or a lock-pinned one). Bounded (`T2P_DEP_FILE_CAP` files); an unreadable or
+    /// over-cap source is `None` (nothing is added). Recorded in `dependencySources` when it answers a hedge.
+    pub(crate) fn t2p_dep_facts(&mut self, dir: &str, alias: &str, real: &str) -> Option<(std::rc::Rc<T2pDepFacts>, DepSource)> {
+        let src = self.tree_source(dir, alias, real)?;
+        if let Some(v) = self.t2p.get(&src.dir) {
+            return v.clone().map(|f| (f, src));
+        }
+        let v = self.t2p_read(dir, &src).map(std::rc::Rc::new);
+        self.t2p.insert(src.dir.clone(), v.clone());
+        v.map(|f| (f, src))
+    }
+
+    fn t2p_read(&mut self, dir: &str, src: &DepSource) -> Option<T2pDepFacts> {
+        const T2P_DEP_FILE_CAP: usize = 512;
+        let root = src.dir.join("src");
+        let mut files = Vec::new();
+        for e in crate::deps::ordered_walk(&root).into_iter().filter_map(Result::ok) {
+            if e.file_type().is_file() && e.path().extension().is_some_and(|x| x == "rs") {
+                files.push(e.path().to_path_buf());
+                if files.len() > T2P_DEP_FILE_CAP {
+                    return None;
+                }
+            }
+        }
+        let sep = '\u{1f}';
+        let mut keys: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        let mut fns: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for f in &files {
+            let Ok(text) = std::fs::read_to_string(f) else { return None };
+            let Ok(file) = syn::parse_file(&text) else { return None };
+            let rel = f.strip_prefix(&src.dir).unwrap_or(f);
+            let modpath = crate::lang::module_path(rel);
+            let mut uses: HashMap<String, String> = HashMap::new();
+            crate::lang::collect_item_uses(&file.items, false, &mut uses, &mut HashMap::new());
+            keys.extend(crate::mbe::t2p_open_facts(&file.items, &modpath, &uses, false));
+            struct V<'a>(&'a mut std::collections::HashSet<String>);
+            impl<'ast> syn::visit::Visit<'ast> for V<'_> {
+                fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+                    self.0.insert(f.sig.ident.to_string());
+                    syn::visit::visit_item_fn(self, f);
+                }
+                fn visit_use_name(&mut self, n: &'ast syn::UseName) {
+                    self.0.insert(n.ident.to_string());
+                }
+                fn visit_use_rename(&mut self, n: &'ast syn::UseRename) {
+                    self.0.insert(n.rename.to_string());
+                }
+                fn visit_use_glob(&mut self, _: &'ast syn::UseGlob) {
+                    self.0.insert("*".to_string());
+                }
+            }
+            syn::visit::Visit::visit_file(&mut V(&mut fns), &file);
+        }
+        // the dependency's own proc-macro dependencies: its manifest's path dependencies that are `proc-macro` crates, or lock-pinned
+        let manifest = std::fs::read_to_string(src.dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok());
+        let norm = |s: &str| s.replace('-', "_");
+        let mut pm_roots: std::collections::HashSet<String> = std::collections::HashSet::new();
+        if let Some(m) = &manifest {
+            for tb in crate::deps::manifest_dependency_tables(m) {
+                for (k, v) in tb {
+                    let path_pm = v.as_table().and_then(|t| t.get("path")).and_then(|p| p.as_str()).is_some_and(|p| {
+                        std::fs::read_to_string(src.dir.join(p).join("Cargo.toml")).ok().and_then(|x| x.parse::<toml::Table>().ok()).is_some_and(|doc| {
+                            doc.get("lib").and_then(|l| l.get("proc-macro").or_else(|| l.get("proc_macro"))).and_then(|v| v.as_bool()) == Some(true)
+                        })
+                    });
+                    if path_pm || self.is_proc_macro_dep(dir, &norm(k), &norm(k)) {
+                        pm_roots.insert(norm(k));
+                    }
+                }
+            }
+        }
+        let mut out = T2pDepFacts::default();
+        let mut decl: HashMap<String, usize> = HashMap::new();
+        let mut copy: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut drop_impl: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for k in &keys {
+            let Some(rest) = k.strip_prefix(sep) else { continue };
+            let mut it = rest.splitn(3, sep);
+            let (Some(tag), Some(src_), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
+            let counted = |s: &str| s == "attr" || s == "derive" || s.strip_prefix("bang:").and_then(|b| b.split("::").next()).is_some_and(|r| pm_roots.contains(r));
+            match tag {
+                // a derive under `cfg_attr` counts here whatever its predicate: the dependency's features are not this scan's to decide
+                "derive" | "attr" if src_ == "*" => {
+                    out.open_types.insert(v.to_string());
+                }
+                "cfgderive" => {
+                    out.open_types.insert(v.to_string());
+                }
+                "cfgderivemod" => {
+                    out.pm_mods.insert(v.to_string());
+                }
+                "adtq" => *decl.entry(v.to_string()).or_default() += 1,
+                "copy" => {
+                    copy.insert(v.to_string());
+                }
+                "dropimpl" => {
+                    drop_impl.insert(v.to_string());
+                }
+                "pmmod" if counted(src_) => {
+                    out.pm_mods.insert(v.to_string());
+                }
+                _ => {}
+            }
+        }
+        out.open_types.retain(|t| !drop_impl.contains(t) && !(decl.get(t) == Some(&1) && copy.contains(t)));
+        out.fn_names = fns;
+        Some(out)
+    }
+
+    pub(crate) fn note_consulted(&mut self, src: &DepSource) {
+        self.consulted.entry(src.package.clone()).or_insert_with(|| src.clone()).typed += 1;
     }
 
     pub(crate) fn note_typed(&mut self, alias: &str) {

@@ -11,6 +11,17 @@ and routinely does change gate verdicts — read every ⚠ entry before bumping 
 
 ## Unreleased
 
+- ⚠ **Proc macros and build-script output: more code reads `Unknown` instead of pure.** candor still never runs a proc macro or a build script; where one may write code the scanner cannot read, the affected site now carries `Unknown` with a reason naming the macro. Nothing a 0.44.3 report said is removed. The new disclosures:
+  - a call written as `<A as Go>::go(a)` or `A::go(a)` on a type with a third-party derive (the `a.go()` spelling was already disclosed);
+  - an attribute macro on a struct, enum, `const`, `static`, `extern` block, `trait`, `mod` or an item inside a fn body, which may add an `impl` for a local type: a method or path call on that type that no written impl answers; and every body inside an attributed `mod`;
+  - a derive under `#[cfg_attr(pred, derive(..))]`, unless the predicate is a feature the default build leaves off;
+  - a generic or `dyn` dispatch over a local trait (and the trait's published union row) in a crate that holds any third-party derive or proc-macro item, since one may implement the trait beside the visible implementors;
+  - the end of scope of a value whose type such a macro may give a `Drop` (a `Copy` type is exempt: it cannot have one);
+  - a call to a name an item-position proc-macro invocation may define (`pm::make_boom!(boom); boom()`), in the crate and, read from the dependency's source, through a chained dependency report; and the drop of a chained dependency's type a proc macro of that dependency may give a `Drop`;
+  - a module whose items a proc macro may extend no longer counts as proven to lack a name under a glob import;
+  - an `include!` inside a function body (its text is not read), and a proc macro re-exported through a non-proc-macro crate (`facade::mkw!()`).
+  Measured against main on the 173-crate registry corpus: 622 units newly carry `Unknown` (0.48% of 129,889 analysed units, in 18 crates, none of which flips a crate-wide `deny Unknown`); on a 5-crate application sample, 530 of 5,018 units (10.6%), mostly from `#[async_trait]`, `#[pin_project]` and sea-orm's derives. No unit loses an effect, an `Unknown`, an `invisible` entry or a `dispatchesOn` key, against main or 0.44.2. Cache rev 251.
+
 - Tests only (no engine change): the T2p attack matrix for proc macros and build-script output, as 38 checked-in cfgtwin cells (`soundness/cfgtwin/fx/t2p_*`, written by `soundness/t2p/author.py`) with executed ground truth. `soundness/cfgtwin/run.py` gains `--typer BIN` (a typed column through `candor-rust-typer` and `candor-scan --typer-oracle`), per-probe required readings (`XFAIL` marks a cell that is wrong on this binary), `--strict` and `--dump`. Wired into the `typer` CI job.
 
 ## [0.44.3] — 2026-12-01

@@ -10819,6 +10819,43 @@
       ]
     },
     {
+      "fn": "depsig::DepSigs::facade_proc_macro_source",
+      "loc": "crates/candor-scan/src/depsig.rs:3394:5: 3394:120",
+      "inferred": [
+        "Env",
+        "Fs",
+        "Unknown"
+      ],
+      "direct": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Env",
+        "Fs"
+      ],
+      "overdeclared": [],
+      "unresolved": true,
+      "hash": "765994aef29f6e73cc9acc068c10bea3",
+      "fs": [
+        "read"
+      ],
+      "calls": [
+        "depsig::DepSigs::is_proc_macro_dep",
+        "depsig::DepSigs::tree_source",
+        "depsig::facade_at"
+      ],
+      "invisible": [
+        "candor_report",
+        "proc_macro2",
+        "syn",
+        "toml"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
       "fn": "depsig::DepSigs::index",
       "loc": "crates/candor-scan/src/depsig.rs:1924:5: 1924:57",
       "inferred": [
@@ -11260,6 +11297,81 @@
       "hash": "7f07d505992c79d6f8040fa3e4c52430",
       "invisible": [
         "syn"
+      ]
+    },
+    {
+      "fn": "depsig::DepSigs::t2p_dep_facts",
+      "loc": "crates/candor-scan/src/depsig.rs:3435:5: 3435:128",
+      "inferred": [
+        "Env",
+        "Fs",
+        "Unknown"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Env",
+        "Fs"
+      ],
+      "overdeclared": [],
+      "unresolved": true,
+      "hash": "765994aef29f6e73d5380f525cc51036",
+      "fs": [
+        "read"
+      ],
+      "calls": [
+        "depsig::DepSigs::t2p_read",
+        "depsig::DepSigs::tree_source"
+      ],
+      "invisible": [
+        "candor_report",
+        "proc_macro2",
+        "quote",
+        "syn",
+        "toml",
+        "walkdir"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
+      "fn": "depsig::DepSigs::t2p_read",
+      "loc": "crates/candor-scan/src/depsig.rs:3445:5: 3445:78",
+      "inferred": [
+        "Env",
+        "Fs",
+        "Unknown"
+      ],
+      "direct": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Env",
+        "Fs"
+      ],
+      "overdeclared": [],
+      "unresolved": true,
+      "hash": "765994aef29f6e73f573bf8cbd015128",
+      "fs": [
+        "read"
+      ],
+      "calls": [
+        "deps::ordered_walk",
+        "depsig::DepSigs::is_proc_macro_dep",
+        "lang::collect_item_uses",
+        "mbe::t2p_open_facts"
+      ],
+      "invisible": [
+        "candor_report",
+        "proc_macro2",
+        "quote",
+        "syn",
+        "toml",
+        "walkdir"
+      ],
+      "incomplete": [
+        "Fs"
       ]
     },
     {
@@ -18743,6 +18855,31 @@
         "syn",
         "toml",
         "walkdir"
+      ],
+      "incomplete": [
+        "Fs"
+      ]
+    },
+    {
+      "fn": "scan::t2p_optional_deps",
+      "loc": "crates/candor-scan/src/scan.rs:14898:1: 14898:51",
+      "inferred": [
+        "Fs"
+      ],
+      "direct": [
+        "Fs"
+      ],
+      "declared": [],
+      "undeclared": [
+        "Fs"
+      ],
+      "overdeclared": [],
+      "hash": "765994aef29f6e7311cf1792af5ab0f9",
+      "fs": [
+        "read"
+      ],
+      "invisible": [
+        "toml"
       ],
       "incomplete": [
         "Fs"

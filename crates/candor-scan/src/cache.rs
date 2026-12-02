@@ -44,6 +44,9 @@ thread_local! {
 /// that feeds it changes; the embedded scanner version + include-tests flag make a binary upgrade or a
 /// scope change invalidate every entry automatically. A mismatch on read = full re-derivation.
 pub(crate) fn cache_schema(include_tests: bool) -> String {
+    // rev251 (rustagent-t2p): T2p — `FileDecls::impl_members` gains the proc-macro evidence keys (`mbe::t2p_open_facts`: a
+    // `cfg_attr`/union/fn-body derive, an attribute macro on an ADT or any item, an item-position invocation, the modules they may
+    // extend). A rev250 entry lacks them, which is the silence they close. Mandatory.
     // rev250 (rustagent-r2143, round 2): `private_uses` gains `NS_ENUM_PAYLOAD_MARK` (an enum's payload types), `macro_twins` gains
     // `MACRO_USE_DEP_PREFIX`, and `r2139_glob_sites` records `L`/`S` macro claims. A rev249 entry lacks all three: the first two
     // are the silences they close (an enum glob read as running nothing; a std/local template read through a competing binding).
@@ -847,7 +850,7 @@ pub(crate) fn cache_schema(include_tests: bool) -> String {
     // stop. Discard those wholesale rather than trust the default.
     // rev7: FnInfo gained `ret_bound_type` (⟨typeSurface.returns⟩). A rev6 entry deserializes it as
     // None, which would silently publish an EMPTY type surface off a warm cache.
-    format!("scan-{}/rev250/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
+    format!("scan-{}/rev251/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
 }
 
 /// A stable 64-bit FNV-1a content hash, hex — no extra dependency, deterministic across runs and hosts
@@ -1359,6 +1362,7 @@ pub(crate) fn file_decls(items: &[syn::Item], include_tests: bool, rel: &Path) -
     // `impl Ty { fn method }`.
     let mut impl_members: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     crate::lang::collect_local_impl_members(items, include_tests, modpath, &uses, &mut impl_members);
+    impl_members.extend(crate::mbe::t2p_open_facts(items, modpath, &uses, include_tests)); // T2p — see `mbe::t2p_open_facts`
     FileDecls {
         fields,
         qual,

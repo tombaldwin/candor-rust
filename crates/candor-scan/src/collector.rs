@@ -3562,19 +3562,90 @@ impl<'a> CallCollector<'a> {
         if self.is_local_type_leaf(&tl) && !self.is_dependency_type(&t) {
             self.r1764_glob_trait_default(&tl, leaf);
         }
-        if !self.impl_members.contains(&crate::model::foreign_derive_key(&tl)) || self.local_fn_on(&tl, leaf) {
-            return;
+        if let Some(why) = self.t2p_open_member(&t, &tl, leaf) {
+            if candor_report::env::trace("CANDOR_FH3_INSTR") {
+                eprintln!("R2062SITE\t{}\t{tl}.{leaf}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            self.mark_unresolved(why);
+        }
+    }
+
+    /// SOUNDNESS R2062 / T2p (R2152) — the disclosure a member `leaf` of the LOCAL type `tl` (`t` as typed) needs when no visible impl
+    /// gives the type that member and a proc macro may: no inherent or trait-impl member `tl::leaf`, no visible `impl Tr for tl` whose
+    /// local trait declares `leaf` (a default), and the leaf is no std method (unless a local trait declares it). Three sources of
+    /// the hidden impl, each its own reason:
+    ///   * a third-party derive on the type (`model::foreign_derive_key`, R2062; under `cfg_attr` too, R2153);
+    ///   * an attribute macro on the type (`model::attr_open_key`: `#[pm::loudify] struct B;` adds `impl Shout for B`, R2152);
+    ///   * an attribute macro on ANY item of the crate, or a proc-macro dependency's item-position invocation (`model::
+    ///     CRATE_OPEN_PREFIX`: `#[pm::loudify_b(B)] const K: u8 = 1;`, `pm::make_impl!(A);`, `#[pm::loud_trait] trait Tr {}` whose
+    ///     generated provided method `A2.go()` calls): its expansion may implement anything for any local type (R2152).
+    ///
+    /// `None` when none applies or a visible member answers.
+    fn t2p_open_member(&self, t: &str, tl: &str, leaf: &str) -> Option<String> {
+        let derive = self.impl_members.contains(&crate::model::foreign_derive_key(tl));
+        let attr = self.impl_members.contains(&crate::model::attr_open_key(tl));
+        let crate_open = if derive || attr {
+            None
+        } else if (self.is_local_type_leaf(tl) || self.impl_members.contains(&format!("\u{1f}adt\u{1f}*\u{1f}{tl}"))) && !self.is_dependency_type(t) {
+            self.impl_members.iter().find_map(|k| k.strip_prefix(crate::model::CRATE_OPEN_PREFIX)).map(str::to_string)
+        } else {
+            None
+        };
+        if !(derive || attr || crate_open.is_some()) || self.local_fn_on(tl, leaf) {
+            return None;
         }
         let visible_default = self.trait_impls.iter().any(|(tr, tys)| {
-            tys.iter().any(|x| x == &tl) && self.local_traits.get(tr).is_some_and(|lt| lt.methods.contains(leaf))
+            tys.iter().any(|x| x == tl) && self.local_traits.get(tr).is_some_and(|lt| lt.methods.contains(leaf))
         });
         if visible_default || crate::std_methods::is_std_method_name(leaf) && !self.local_traits.values().any(|lt| lt.methods.contains(leaf)) {
+            return None;
+        }
+        Some(if derive {
+            format!("macro:a third-party derive on `{tl}` may implement `{leaf}`")
+        } else if attr {
+            format!("macro:an attribute macro on `{tl}` may implement `{leaf}`")
+        } else {
+            format!("macro:an item a proc macro rewrites in this crate (`{}` among them) may implement `{leaf}` for `{tl}`", crate_open.unwrap_or_default())
+        })
+    }
+
+    /// SOUNDNESS R2151 — the PATH spellings of R2062's call: `<A as Go>::go(&a)` and `A::go(&a)`, where `A` is a local type a proc
+    /// macro may give the member. R2062 took `ExprMethodCall` only, so `p_derive_ufcs` read ABSENT while `a.go()` was hedged
+    /// (`t2p_dv_ufcs_e`, `t2p_dv_path_e`, `t2p_dvo_ufcs_e`, `t2p_dvi_ufcs_e`, `t2p_att_ufcs_e`, EXECUTED). A variant constructor
+    /// (`E::A(x)`) is not a member call; `Self::m` is left to the receiver it names.
+    fn t2p_path_member_hedge(&mut self, p: &syn::ExprPath) {
+        let segs: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
+        let Some(leaf) = segs.last().cloned() else { return };
+        let ty: String = match &p.qself {
+            Some(q) => {
+                let syn::Type::Path(tp) = &*q.ty else { return };
+                if tp.qself.is_some() {
+                    return;
+                }
+                tp.path.segments.iter().map(|s| s.ident.to_string()).collect::<Vec<_>>().join("::")
+            }
+            None => {
+                if segs.len() < 2 {
+                    return;
+                }
+                segs[..segs.len() - 1].join("::")
+            }
+        };
+        let written_leaf = ty.rsplit("::").next().unwrap_or(&ty).to_string();
+        if written_leaf == "Self" || !crate::lang::is_type_ident(&written_leaf) {
             return;
         }
-        if candor_report::env::trace("CANDOR_FH3_INSTR") {
-            eprintln!("R2062SITE\t{}\t{tl}.{leaf}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+        let full = self.expand_scoped(&ty);
+        let tl = full.rsplit("::").next().unwrap_or(&full).to_string();
+        if leaf.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+            return; // a variant or tuple-struct constructor (`E::A(x)`), not a member
         }
-        self.mark_unresolved(format!("macro:a third-party derive on `{tl}` may implement `{leaf}`"));
+        if let Some(why) = self.t2p_open_member(&full, &tl, &leaf) {
+            if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                eprintln!("T2PPATH\t{}\t{tl}::{leaf}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            self.mark_unresolved(why);
+        }
     }
 
     /// SOUNDNESS R2061 — the receiver is `self.<field>` whose declared type is the impl's self struct's generic PARAMETER at a
@@ -15434,6 +15505,7 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
                 self.note_chain_witness(&callee, &args, 0);
             }
             self.edge_ufcs_foreign_trait(p, &node.args);
+            self.t2p_path_member_hedge(p); // SOUNDNESS R2151
             self.r1616_ufcs_dep_type(p);
             self.edge_std_type_dep_trait_member(p, &node.args);
             self.r1757_std_type_dep_path(p, &node.args);
@@ -19762,6 +19834,16 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
     fn visit_macro(&mut self, node: &'ast syn::Macro) {
         // STEP 0b sidecar: sites inside an invocation are keyed to the outermost one (a no-op with the sidecar off).
         let _sc_mac = crate::sidecar::MacroScope::enter(node);
+        // SOUNDNESS R2155 / R2156 — an `include!` in a BODY (statement or expression position). Only item-position invocations
+        // are spliced (`lang::splice_includes`); a body's text is never read, whether it names a build script's output
+        // (`include!(concat!(env!("OUT_DIR"), "/stmts.rs"))`, `t2p_inc_body_e`) or a file outside the scanned root
+        // (`include!("../../outside.rs")`, `t2p_inc_esc_e`): both read ABSENT over the included text's executed write.
+        if crate::lang::is_include_macro(node) {
+            if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                eprintln!("T2PINCLUDE\t{}", self.modpath); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            self.mark_unresolved("macro:the text an `include!` in this body names is not read".to_string());
+        }
         // The macro PATH itself can carry/hide an effect that a syntactic (pre-expansion) scan can't see.
         // Record a CRATE-QUALIFIED macro path (has `::`) so attribution handles it like any external call:
         //   - classified → its effect (the log/tracing EMIT macros: `log::info!`, `tracing::warn!`),

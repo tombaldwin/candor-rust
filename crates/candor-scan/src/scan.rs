@@ -2820,6 +2820,150 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             decl_index_hash.push_str(&format!("#r1605:{}", all.join(",")));
         }
     }
+    // ── T2p — WHAT THIS CRATE'S PROC MACROS MAY ADD THAT NO SOURCE SHOWS (`mbe::t2p_open_facts`) ─────────────────────────────
+    // candor never expands or runs a proc macro (the no-execution invariant), so every item one rewrites is evidence of impls,
+    // `Drop`s and module bindings this scan cannot read. Judged here, after the merge, because an item-position invocation counts
+    // only when its path roots at a PROC-MACRO dependency (`DepSigs::is_proc_macro_dep`, R2064's reading), which needs the
+    // manifest. Produces, all ADD-ONLY:
+    //   * `model::CRATE_OPEN_PREFIX` in `impl_members` — an attribute macro on any item, or such an invocation, exists: a method
+    //     or path call on a local type that resolves to no visible member is disclosed at the site (SOUNDNESS R2151/R2152,
+    //     `collector::r2062_derived_member_hedge` / `t2p_path_member_hedge`);
+    //   * `t2p_any_open` — the crate holds ANY proc-macro item (a third-party derive included): every dispatch over a LOCAL trait,
+    //     and the trait's published union row, carry `macro:` `T2P_TRAIT_WHY` (SOUNDNESS R1804/R2154 — a derive or attribute can
+    //     implement a trait it does not name, beside a visible pure implementor). A `macro:` reason of its own rather than R828's
+    //     `{trait}::*`: the union row's duplicate test compares reason CLASSES, and a `dispatch` reason on the real row would
+    //     suppress a union row main publishes (measured: rkyv `ser::Serializer::pad`, first A/B);
+    //   * `t2p_open_drop` — local ADTs a proc macro may give a `Drop` (an open type, or one an invocation's tokens name): a scope
+    //     end that drops one is disclosed (the type-position cells);
+    //   * `t2p_pm_mods` — modules whose namespace such an item may extend: no absence proof stands over them (SOUNDNESS
+    //     R2146/R2150), and a call resolving to nothing there is disclosed (SOUNDNESS R1805).
+    let (t2p_open_drop, t2p_pm_mods, t2p_attr_mods, t2p_any_open): (HashSet<String>, HashSet<String>, BTreeSet<String>, bool) = {
+        let (t2p_deps, t2p_renames) = cargo_deps(dir);
+        let sep = '\u{1f}';
+        // SOUNDNESS R2153 — a non-std derive under `#[cfg_attr(pred, ..)]` counts as one written bare unless `pred` is KNOWN-FALSE
+        // in the default build (`t2p_pred`): the default-build clause the rest of this engine follows for features, and ⟨0.38⟩'s
+        // union for everything it cannot decide (a platform, a build-script atom). `#[cfg_attr(not(feature = "off"),
+        // derive(pm::Loud))] struct CA; ca.loud()` read ABSENT over an executed write (`t2p_dvc_meth_e`).
+        {
+            let (active, declared) = crate::lang::cfg_cell().read().map(|g| g.clone()).unwrap_or_default();
+            let optional = t2p_optional_deps(dir);
+            let mut add: Vec<String> = Vec::new();
+            let mut on_preds: BTreeSet<String> = BTreeSet::new();
+            for k in &merged.impl_members {
+                let Some(rest) = k.strip_prefix(sep) else { continue };
+                let mut it = rest.splitn(3, sep);
+                let (Some(tag), Some(pred), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
+                if tag != "cfgderive" && tag != "cfgderivemod" {
+                    continue;
+                }
+                let off = syn::parse_str::<syn::Meta>(pred).ok().and_then(|m| t2p_pred(&m, &active, &declared, &optional)) == Some(false);
+                if off {
+                    continue;
+                }
+                on_preds.insert(pred.to_string());
+                add.push(if tag == "cfgderive" {
+                    crate::model::foreign_derive_key(v)
+                } else {
+                    format!("{sep}pmmod{sep}derive{sep}{v}")
+                });
+            }
+            merged.impl_members.extend(add);
+            decl_index_hash.push_str(&format!("#t2pcfg:{}", on_preds.into_iter().collect::<Vec<_>>().join("|")));
+        }
+        let mut attr_srcs: BTreeSet<String> = BTreeSet::new();
+        let mut bang_cands: BTreeSet<String> = BTreeSet::new();
+        let mut adts: HashSet<String> = HashSet::new();
+        let mut typed_open: BTreeSet<String> = BTreeSet::new();
+        for k in &merged.impl_members {
+            let Some(rest) = k.strip_prefix(sep) else { continue };
+            let mut it = rest.splitn(3, sep);
+            let (Some(tag), Some(src), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
+            match (tag, src) {
+                ("open", "attr") => {
+                    attr_srcs.insert(v.to_string());
+                }
+                ("open", "bang") => {
+                    bang_cands.insert(v.to_string());
+                }
+                ("adt", _) => {
+                    adts.insert(v.to_string());
+                }
+                ("derive", "*") | ("attr", "*") => {
+                    typed_open.insert(v.to_string());
+                }
+                _ => {}
+            }
+        }
+        let mut proc_bangs: BTreeSet<String> = BTreeSet::new();
+        for p in &bang_cands {
+            let Some((root, _)) = p.split_once("::") else { continue };
+            if matches!(root, "crate" | "self" | "super" | "std" | "core" | "alloc") || !t2p_deps.contains(root) {
+                continue;
+            }
+            let real = t2p_renames.get(root).map(String::as_str).unwrap_or(root);
+            if r1578_sigs.borrow_mut().is_proc_macro_dep(dir, root, real) {
+                proc_bangs.insert(p.clone());
+            }
+        }
+        let open_src = attr_srcs.iter().next().cloned().or_else(|| proc_bangs.iter().next().map(|p| format!("{p}!")));
+        let mut open_drop: HashSet<String> = typed_open.iter().cloned().collect();
+        let mut pm_mods: HashSet<String> = HashSet::new();
+        let mut attr_mods: BTreeSet<String> = BTreeSet::new();
+        for k in &merged.impl_members {
+            let Some(rest) = k.strip_prefix(sep) else { continue };
+            let mut it = rest.splitn(3, sep);
+            let (Some(tag), Some(src), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
+            let counted = |s: &str| s == "attr" || s == "derive" || s.strip_prefix("bang:").is_some_and(|b| proc_bangs.contains(b)) || proc_bangs.contains(s);
+            match tag {
+                "opendrop" if counted(src) && adts.contains(v) => {
+                    open_drop.insert(v.to_string());
+                }
+                "pmmod" if counted(src) => {
+                    pm_mods.insert(v.to_string());
+                }
+                "attrmod" => {
+                    attr_mods.insert(format!("{src}{sep}{v}"));
+                }
+                _ => {}
+            }
+        }
+        // a `Copy` type has no destructor (E0184), whatever a macro writes
+        // (leaf-keyed, so only for a leaf the crate declares ONCE: a twin may be the non-`Copy` one)
+        let mut decl_count: HashMap<String, usize> = HashMap::new();
+        for k in &merged.impl_members {
+            if let Some(rest) = k.strip_prefix(&format!("{sep}adtq{sep}")) {
+                if let Some((_, leaf)) = rest.rsplit_once(sep) {
+                    *decl_count.entry(leaf.to_string()).or_default() += 1;
+                }
+            }
+        }
+        open_drop.retain(|t| decl_count.get(t).copied().unwrap_or(0) != 1 || !merged.impl_members.contains(&format!("{sep}copy{sep}*{sep}{t}")));
+        let any_open = open_src.is_some() || !typed_open.is_empty();
+        if candor_report::env::trace("CANDOR_T2P_INSTR") {
+            let mut v: Vec<&String> = open_drop.iter().collect();
+            v.sort();
+            eprintln!("T2POPEN\tsrc={open_src:?}\ttyped={}\tdrop={}", typed_open.len(), v.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")); // §E1
+            for t in &typed_open {
+                eprintln!("T2PTYPED\t{t}"); // §E1
+            }
+        }
+        let mut digest: Vec<String> = Vec::new();
+        if let Some(s) = &open_src {
+            merged.impl_members.insert(format!("{}{s}", crate::model::CRATE_OPEN_PREFIX));
+            digest.push(format!("open={s}"));
+        }
+        if any_open {
+            digest.push("any".to_string());
+        }
+        let mut od: Vec<&String> = open_drop.iter().collect();
+        od.sort();
+        digest.push(format!("drop={}", od.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")));
+        let mut pb: Vec<&String> = proc_bangs.iter().collect();
+        pb.sort();
+        digest.push(format!("bang={}", pb.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",")));
+        decl_index_hash.push_str(&format!("#t2p:{}", digest.join(";")));
+        (open_drop, pm_mods, attr_mods, any_open)
+    };
     let mut enum_variants: EnumVariantIndex =
         merged.enum_tmp.iter().filter_map(|(k, v)| v.clone().map(|t| (k.clone(), t))).collect();
     // R77: same ambiguous-drop filter, for a DISPATCH-typed single-field tuple-variant payload's leaves.
@@ -2836,6 +2980,8 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     let trait_decls = &merged.trait_decls;
     // SOUNDNESS R145 — every module whose namespace an unreadable `include!` may be supplying names to.
     let opaque_scope = crate::lang::opaque_include_scope(&merged.opaque_include_modules, &merged.local_globs);
+    // T2p (SOUNDNESS R1805) — the modules a proc macro may extend, closed under local globs as R145's are.
+    let t2p_pm_scope = crate::lang::opaque_include_scope(&t2p_pm_mods, &merged.local_globs);
     // SOUNDNESS R1853 (rust-macropath L1(a)) — the names unexpanded LOCAL item text may be supplying to each module (own and globbed).
     let minted_scope = crate::lang::minted_scope(&merged.macro_minted_free, &merged.local_globs);
     let trait_fields = &merged.trait_fields;
@@ -2874,7 +3020,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     // FIELD dropped silent-pure. `owned_drops[T]` = the local drop-types edged when a `T` is constructed.
     // Gated to LOCAL drop-types reached through LOCAL field types, so an external field's invisible Drop is
     // never fabricated. Computed to a fixpoint (monotone; a struct owning itself via `Box` terminates).
-    let (owned_drops, owned_drops_all): (HashMap<String, BTreeSet<String>>, HashMap<String, BTreeSet<String>>) = if merged.drop_types.is_empty() {
+    let (owned_drops, owned_drops_all): (HashMap<String, BTreeSet<String>>, HashMap<String, BTreeSet<String>>) = if merged.drop_types.is_empty() && t2p_open_drop.is_empty() {
         (HashMap::new(), HashMap::new())
     } else {
         // A field type's LEAF (`type_path` may qualify it — `inner: ffi::Deflate` — but `owned_drops`,
@@ -3001,7 +3147,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         for t in &all_types {
             let s: BTreeSet<String> = candidates(t)
                 .into_iter()
-                .filter(|c| merged.drop_types.contains(c))
+                .filter(|c| merged.drop_types.contains(c) || t2p_open_drop.contains(c)) // T2p — a proc-macro `Drop` may exist
                 .collect();
             if !s.is_empty() {
                 owned.insert(t.clone(), s);
@@ -3052,6 +3198,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     let drop_relevant: std::collections::HashSet<String> = merged
         .drop_types
         .iter()
+        .chain(t2p_open_drop.iter()) // T2p — a scope end that drops a type a proc macro may give a `Drop` is disclosed
         .cloned()
         .chain(owned_drops.keys().cloned())
         .chain(owned_drops_all.keys().cloned())
@@ -5090,6 +5237,19 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             direct.entry(f.qual.clone()).or_default().insert("Unknown");
             unknown_why.entry(f.qual.clone()).or_default().insert(why.clone());
         }
+        // SOUNDNESS R2152 (the `mod` position) — a unit inside a module an ATTRIBUTE MACRO decorates (`#[pm::rewrite_mod] mod m {
+        // pub fn f() {} }`, inline or out of line): the macro's output is what runs, as R2063 reads it for an attributed fn or
+        // `impl`, whose attributes the unit walk passes; a module's never reached it (`t2p_atm_call_e`, EXECUTED, ABSENT on 0.44.2).
+        for e in &t2p_attr_mods {
+            let Some((p, m)) = e.split_once('\u{1f}') else { continue };
+            if f.qual.starts_with(&format!("{m}::")) {
+                if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                    eprintln!("T2PMODUNIT\t{}\t{p}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
+                }
+                direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                unknown_why.entry(f.qual.clone()).or_default().insert(format!("macro:attribute macro `{p}` on module `{m}` may rewrite this body"));
+            }
+        }
         // §4 HONESTY — SOUNDNESS R2135, A BODY-LEVEL GLOB OF A MODULE THIS SCAN COULD NOT READ SHADOWS WHAT THE CALL RESOLVED TO.
         // `fn f() {}` beside `fn g() { use crate::zz::*; f() }`: the glob is an INNER scope, so rustc resolves `f` into `zz`
         // whenever `zz` supplies it — over the module's own `f`, a module-level `use a::f`, a module-level glob and a classified
@@ -5192,7 +5352,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     None => true, // CANDOR_R1697_OFF: no namespace index, nothing is proven
                     Some(ns) if kind == "M" => match glob_place(ns, &readings) {
                         // the template may name ANY identifier: only an enum whose every value provably runs nothing on drop
-                        Some(m) if ns.enum_variants.contains_key(m) => !enum_drop_free(ns, m, &drop_relevant, &mut HashSet::new()),
+                        Some(m) if ns.enum_variants.contains_key(m) => !enum_drop_free(ns, m, &drop_relevant, &t2p_pm_mods, &mut HashSet::new()),
                         _ => true,
                     },
                     Some(ns) => {
@@ -5227,7 +5387,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                                 {
                                     false
                                 }
-                                Some(m) => glob_may_supply(ns, m, name, &unread_scope, &opaque_scope, &drop_relevant, &mut HashSet::new()),
+                                Some(m) => glob_may_supply(ns, m, name, &unread_scope, &opaque_scope, &drop_relevant, &t2p_pm_mods, &mut HashSet::new()),
                                 None => true,
                             }
                     }
@@ -6239,6 +6399,20 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                             blind_direct: &mut blind_direct, dep_invisible: &mut dep_invisible,
                             unknown_via_dep: &mut unknown_via_dep,
                         });
+                    } else if deps.contains(cr) {
+                        // T2p (the chained type position) — the report holds no `Type::drop` because the dependency's
+                        // destructor, if any, is a proc macro's output: `#[derive(pm::LoudDrop)] pub struct D;` dropped by
+                        // `fn f(d: dep::D) {}` read ABSENT chained over the executed write (`t2p_dv_chain_type_e`). The
+                        // dependency's tree source answers whether a proc macro may give `ty` one (`DepSigs::t2p_dep_facts`).
+                        let hit = r1578_sigs.borrow_mut().t2p_dep_facts(dir, cr, cr_real).filter(|(fx, _)| fx.open_types.contains(ty));
+                        if let Some((_, src)) = hit {
+                            r1578_sigs.borrow_mut().note_consulted(&src);
+                            if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                                eprintln!("T2PDEPDROP\t{}\t{cr_real}::{ty}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
+                            }
+                            direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                            unknown_why.entry(f.qual.clone()).or_default().insert(format!("macro:a proc macro in `{cr_real}` may give `{ty}` a `Drop` impl its report cannot hold"));
+                        }
                     }
                 }
                 continue;
@@ -6748,7 +6922,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             // deleting the second authority is what stops them drifting apart again.
             if c.leaf == CONSTRUCT_MARKER {
                 let ty = c.path.split("::").next().unwrap_or("").to_string();
-                if merged.drop_types.contains(&ty) {
+                if merged.drop_types.contains(&ty) || t2p_open_drop.contains(&ty) {
                     drops_here.insert(ty.clone());
                     drop_quals.entry(ty.clone()).or_default().insert(c.str_arg.clone());
                 }
@@ -6863,6 +7037,18 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     }
                     direct.entry(f.qual.clone()).or_default().insert("Unknown");
                     unknown_why.entry(f.qual.clone()).or_default().insert(format!("macro:proc-macro `{}!` expansion not read", c.path.replace("::", "_")));
+                } else if c.is_macro && classified.is_none() && deps.contains(cr) {
+                    // T2p (R2064's named residual) — the same macro reached through a FACADE that re-exports it (`facade::mkw!()`
+                    // over `pub use pm::mkw;`, `t2p_fli_facade_e`, EXECUTED): the facade is no proc-macro crate, so the reading
+                    // above missed it and the row carried `invisible` only.
+                    let key = c.path.strip_prefix(&format!("{cr}::")).unwrap_or("");
+                    if let Some(src) = r1578_sigs.borrow_mut().facade_proc_macro_source(dir, cr, cr_real, key).filter(|_| !key.is_empty()) {
+                        if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                            eprintln!("T2PFACADE\t{}\t{}\t{src}", f.qual, c.path); // §E1 REACH COUNTER, on the ADDED branch only
+                        }
+                        direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                        unknown_why.entry(f.qual.clone()).or_default().insert(format!("macro:proc-macro `{}!` expansion not read", src.replace("::", "_")));
+                    }
                 }
                 if c.is_macro && classified.is_none() && !kappa_blind(&cr.to_string()) && kappa_blind_at(&cr.to_string(), false) {
                     blind_direct.entry(f.qual.clone()).or_default().insert(format!("{MACRO_BLIND_PREFIX}{cr}"));
@@ -9117,6 +9303,38 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             // it — and `(E, ∅)` and `(∅, {r})` are incomparable, so replacing a determined effect with a
             // hedge WITHDRAWS `E` rather than adding disclosure. So the join is treated as handling the
             // call exactly when its own answer was not itself `Unknown`.
+            // T2p (SOUNDNESS R1805, chained) — a call into a CHAINED dependency whose report holds no entry for it, where the
+            // dependency's own source declares no fn of that name and the callee's module is one a proc macro of the dependency may
+            // extend (`pm::make_boom!(pc_boom);`): the report's silence about that key is no purity claim, because the item is a
+            // proc macro's output no report can hold. `k_fnlike` read ABSENT chained, deleting the unchained `invisible`
+            // (SPEC.md:5407; `t2p_fli_chain_e`, EXECUTED). Read from the dependency's tree source (`DepSigs::t2p_dep_facts`).
+            if !c.is_macro
+                && !c.method
+                && classified.is_none()
+                && !resolved_local
+                && !suppress_bare_leaf
+                && !dep_join_hit
+                && c.path.contains("::")
+                && deps.contains(cr)
+                && deps_idx.crates.contains(cr_real)
+            {
+                let rel = c.path.strip_prefix(&format!("{cr}::")).unwrap_or("");
+                let (module, leaf) = rel.rsplit_once("::").unwrap_or(("", rel));
+                if !rel.is_empty() && !leaf.chars().next().is_some_and(|ch| ch.is_ascii_uppercase()) {
+                    let hit = r1578_sigs
+                        .borrow_mut()
+                        .t2p_dep_facts(dir, cr, cr_real)
+                        .filter(|(fx, _)| fx.pm_mods.contains(module) && !fx.fn_names.contains(leaf));
+                    if let Some((_, src)) = hit {
+                        r1578_sigs.borrow_mut().note_consulted(&src);
+                        if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                            eprintln!("T2PDEPCALL\t{}\t{}", f.qual, c.path); // §E1 REACH COUNTER, on the ADDED branch only
+                        }
+                        direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                        unknown_why.entry(f.qual.clone()).or_default().insert(format!("macro:`{leaf}` may be an item a proc macro adds to `{cr_real}`, which its report cannot hold"));
+                    }
+                }
+            }
             let already_handled = classified.is_some() || resolved_local || suppress_bare_leaf
                 || (dep_join_hit && !dep_join_unknown);
             // SOUNDNESS R1034 / R1056 merged-hedge guard — an unhandled call whose expanded path is rooted in a
@@ -9938,6 +10156,28 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 unknown_why.entry(f.qual.clone()).or_default()
                     .insert("macro:items hidden by an include! this scan could not read".to_string());
             }
+            // SOUNDNESS R1805 (in-crate) — R145's question asked of a module a PROC MACRO may extend (`t2p_pm_scope`: a proc-macro
+            // dependency's item-position invocation, an attribute macro on one of its items or on the module, a third-party derive
+            // on one of its items, closed under local globs). `pm::make_boom!(boom); fn p() { boom() }` read ABSENT over the
+            // expansion's executed write (`t2p_fli_call_e`): the namespace holds a name no source shows. Same filter as R145.
+            if !r128_fired
+                && !c.is_macro
+                && !c.method
+                && !c.typed
+                && !already_handled
+                && !t2p_pm_scope.is_empty()
+                && !c.path.starts_with('<')
+                && !local_types.contains(&c.leaf)
+                && !matches!(c.leaf.as_str(), "Some" | "Ok" | "Err" | "drop" | "size_of" | "size_of_val" | "align_of" | "align_of_val")
+                && opaque_scope_names(&f.qual, &c.path, &local_types, trait_decls, &t2p_pm_scope)
+            {
+                if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                    eprintln!("T2PCALL\t{}\t{}", f.qual, c.path); // §E1 REACH COUNTER, on the ADDED branch only
+                }
+                direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                unknown_why.entry(f.qual.clone()).or_default()
+                    .insert(format!("macro:`{}` may be an item a proc macro adds to this module", c.leaf));
+            }
             // §4 HONESTY — SOUNDNESS R2130, A NAME A FILE THIS SCAN COULD NOT READ MAY BE SUPPLYING. R145's question asked of a
             // file the walk DID open and could not parse: a call nothing resolved (no unit, no `use` binding, no classifier rule,
             // no dependency hit — R145's filter, unchanged) whose callee is looked up in a module of `unread_scope`. EXECUTED
@@ -10088,6 +10328,18 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         // effects then propagate to `f` like any other callee (a flushing/closing guard stops reading
         // silent-pure). Self-edges are skipped (a `Drop::drop` that constructs its own type).
         for ty in &drops_here {
+            // T2p — a type a proc macro may give a `Drop` (a third-party derive or an attribute macro on it, or an invocation
+            // naming it: `#[derive(pm::LoudDrop)] struct D; fn f(d: D) {}`) whose destructor no source shows: the scope end runs
+            // a body this scan cannot read (`t2p_dv_type_e`, `t2p_att_type_e`, `t2p_fli_type_e`, EXECUTED, ABSENT on 0.44.2). A
+            // written `impl Drop` resolves as before, below.
+            if t2p_open_drop.contains(ty) && !merged.drop_types.contains(ty) {
+                if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                    eprintln!("T2PDROP\t{}\t{ty}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
+                }
+                direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                unknown_why.entry(f.qual.clone()).or_default().insert(format!("macro:a proc macro may give `{ty}` a `Drop` impl this scan cannot read"));
+                continue;
+            }
             if let Some(targets) = by_tail2.get(&format!("{ty}::drop")) {
                 if targets.len() == 1 && targets[0] != f.qual {
                     calls.entry(f.qual.clone()).or_default().insert(targets[0].clone());
@@ -10174,6 +10426,14 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         unknown_why.entry(f.qual.clone()).or_default().insert(format!("dispatch:{tr}.{meth}"));
                     }
                 }
+            }
+            // T2p (SOUNDNESS R1804/R2154) — see `t2p_any_open`. `f.dispatch` holds LOCAL trait members only.
+            if t2p_any_open && trait_decls.contains_key(tr.as_str()) {
+                if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                    eprintln!("T2PDISPATCH\t{}\t{tr}::{meth}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
+                }
+                direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                unknown_why.entry(f.qual.clone()).or_default().insert(t2p_trait_why(tr));
             }
             if merged.nested_impl_members.contains(&format!("{tr}::{meth}"))
                 || merged.nested_impl_members.contains(&format!("{tr}::*")) // R828 — derive / `fn $m`
@@ -12210,6 +12470,15 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         }
                     }
                 }
+                // T2p (SOUNDNESS R1804/R2154) — the union over the implementors this scan can NAME is not the union where a proc
+                // macro may add one (`t2p_any_open`): a chained consumer's key joins this row (`t2p_dvo_chain_gen_e`, EXECUTED).
+                if t2p_any_open {
+                    if candor_report::env::trace("CANDOR_T2P_INSTR") {
+                        eprintln!("T2PUNION\t{trait_leaf}::{method}"); // §E1 REACH COUNTER, on the ADDED branch only
+                    }
+                    inf_u.insert("Unknown");
+                    why_u.insert(t2p_trait_why(trait_leaf));
+                }
                 if merged.nested_impl_members.contains(&format!("{trait_leaf}::{method}"))
                     || merged.nested_impl_members.contains(&format!("{trait_leaf}::*")) // R828
                 {
@@ -12395,7 +12664,12 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     if class_adds && !eff_adds && !blind_adds && !don_adds && candor_report::env::trace("CANDOR_R1666B_INSTR") {
                         eprintln!("R1666BCLASS\t{hash}"); // §E1 REACH COUNTER: a union row emitted ONLY for its reason classes
                     }
-                    if !eff_adds && !blind_adds && !don_adds && !class_adds {
+                    // T2p — the duplicate test is main's, taken over a real row WITHOUT this lane's disclosures: a T2p reason on
+                    // the real row (`t2p_reason`) may cover the union's classes or its `Unknown`, and suppressing a union row main
+                    // publishes would REMOVE it (measured: rkyv `ser::Serializer::resolve_aligned`, second A/B). Keeping it costs
+                    // at most a duplicate row.
+                    let t2p_real = entries.iter().find(|e| e.hash == hash).is_some_and(|real| real.unknown_why.iter().any(|w| t2p_reason(w)));
+                    if !eff_adds && !blind_adds && !don_adds && !class_adds && !t2p_real {
                         // The real entry at this hash already carries every EFFECT **and** every
                         // UNCOVERED PACKAGE the union knows, so a second row would be a duplicate
                         // carrying nothing. 233 of the 244 measured suppressions are this case.
@@ -14591,6 +14865,70 @@ pub(crate) fn r1743_facade_owner_keys(idx: &mut crate::deps::DepIndex, dir: &str
 /// method or trait default). A bare path is looked up there; a qualified one in the module it names,
 /// read both crate-rooted and relative to the caller (the collector has already stripped a written
 /// `crate::`/`self::`/`super::`, so either reading may be the meant one, and both only widen the hedge).
+/// T2p (SOUNDNESS R2153) — a `cfg` predicate's value in the DEFAULT build, where this scan can know it: `feature = "x"` for a
+/// declared feature (active iff the `default` closure holds it) or an optional dependency's implicit feature (likewise), and
+/// `not`/`all`/`any` over those. Anything else (a platform, `test`, a build-script atom, an undeclared name) is `None`.
+fn t2p_pred(m: &syn::Meta, active: &HashSet<String>, declared: &HashSet<String>, optional: &HashSet<String>) -> Option<bool> {
+    match m {
+        syn::Meta::NameValue(nv) if nv.path.is_ident("feature") => {
+            let syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(s), .. }) = &nv.value else { return None };
+            let f = s.value();
+            (declared.contains(&f) || optional.contains(&f)).then(|| active.contains(&f))
+        }
+        syn::Meta::List(l) => {
+            let ms = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated).ok()?;
+            let vals: Vec<Option<bool>> = ms.iter().map(|x| t2p_pred(x, active, declared, optional)).collect();
+            if l.path.is_ident("not") {
+                return (vals.len() == 1).then_some(vals[0]).flatten().map(|v| !v);
+            }
+            if l.path.is_ident("all") {
+                return if vals.contains(&Some(false)) { Some(false) } else if vals.iter().all(|v| *v == Some(true)) { Some(true) } else { None };
+            }
+            if l.path.is_ident("any") {
+                return if vals.contains(&Some(true)) { Some(true) } else if vals.iter().all(|v| *v == Some(false)) { Some(false) } else { None };
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+/// T2p — the scanned package's OPTIONAL dependencies (`[dependencies] x = { optional = true }`, any target table): each is an
+/// implicit feature of its name, off unless the `default` closure enables it.
+fn t2p_optional_deps(dir: &str) -> HashSet<String> {
+    let mut out = HashSet::new();
+    let Ok(text) = std::fs::read_to_string(Path::new(dir).join("Cargo.toml")) else { return out };
+    let Ok(doc) = text.parse::<toml::Table>() else { return out };
+    for table in crate::deps::manifest_dependency_tables(&doc) {
+        for (k, v) in table {
+            if v.as_table().and_then(|t| t.get("optional")).and_then(|o| o.as_bool()) == Some(true) {
+                out.insert(k.clone());
+            }
+        }
+    }
+    out
+}
+
+/// T2p — is `w` one of the reasons this lane's disclosures write (and main never does)? Read by the union row's duplicate test
+/// only, so that a T2p reason on a real row never suppresses a union row main publishes.
+pub(crate) fn t2p_reason(w: &str) -> bool {
+    let Some(r) = w.strip_prefix("macro:") else { return false };
+    r.starts_with("an attribute macro on `")
+        || r.starts_with("a proc macro may give `")
+        || r.starts_with("a proc macro in this crate may implement `")
+        || r.starts_with("the text an `include!` in this body names is not read")
+        || (r.starts_with("attribute macro `") && r.contains("` on module `"))
+        || r.starts_with("a proc macro in `")
+        || r.starts_with("an item a proc macro rewrites in this crate (`")
+        || (r.starts_with('`') && (r.ends_with("` may be an item a proc macro adds to this module") || r.ends_with("which its report cannot hold")))
+}
+
+/// T2p (SOUNDNESS R1804/R2154) — the reason a dispatch over the LOCAL trait `tr` carries where a proc macro in the crate may
+/// implement it for a type no source shows.
+fn t2p_trait_why(tr: &str) -> String {
+    format!("macro:a proc macro in this crate may implement `{tr}` for a type no source shows")
+}
+
 fn opaque_scope_names(
     caller: &str,
     path: &str,
@@ -14846,18 +15184,23 @@ fn glob_place<'a>(ns: &crate::decls::NsIndex, readings: &[&'a str]) -> Option<&'
 /// `drop_relevant` closes over STRUCT fields only, so `enum ErP { A(Loud) }` (no `impl Drop`, a payload that has one) read as
 /// running nothing: Fable's R2143 `q6`-`q10`, EXECUTED `DROP Loud`, a true hedge deleted. No payload record (a stale entry) is
 /// not proven.
-fn enum_drop_free(ns: &crate::decls::NsIndex, e: &str, drop_relevant: &HashSet<String>, seen: &mut HashSet<String>) -> bool {
+fn enum_drop_free(ns: &crate::decls::NsIndex, e: &str, drop_relevant: &HashSet<String>, pm: &HashSet<String>, seen: &mut HashSet<String>) -> bool {
     if !seen.insert(e.to_string()) {
         return true; // a recursive enum (`Cons(Box<List>)`): its other payloads decide
     }
     if drop_relevant.contains(e.rsplit("::").next().unwrap_or(e)) {
         return false;
     }
+    // SOUNDNESS R2150 — a proc macro on an item of the enum's module (or on the module) may bind a payload's name there
+    // (`#[derive(pm::AliasU8)]` writing `pub type u8 = Loud;`): no spelling in that module is proven (`t2p_dvt_glob_e`, EXECUTED).
+    if pm.contains(e.rsplit_once("::").map(|(m, _)| m).unwrap_or("")) {
+        return false;
+    }
     let Some(parts) = ns.enum_payloads.get(e) else { return false };
     let generics: HashSet<&str> = parts.iter().filter_map(|p| p.strip_prefix("g:")).collect();
     let m = e.rsplit_once("::").map(|(m, _)| m).unwrap_or("");
     parts.iter().filter_map(|p| p.strip_prefix("t:")).all(|t| {
-        syn::parse_str::<syn::Type>(t).is_ok_and(|ty| payload_drop_free(ns, m, &ty, &generics, drop_relevant, seen))
+        syn::parse_str::<syn::Type>(t).is_ok_and(|ty| payload_drop_free(ns, m, &ty, &generics, drop_relevant, pm, seen))
     })
 }
 
@@ -14875,12 +15218,13 @@ fn payload_drop_free(
     ty: &syn::Type,
     generics: &HashSet<&str>,
     drop_relevant: &HashSet<String>,
+    pm: &HashSet<String>,
     seen: &mut HashSet<String>,
 ) -> bool {
     const PRIM: &[&str] = &[
         "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize", "f32", "f64",
     ];
-    let rec = |t: &syn::Type, seen: &mut HashSet<String>| payload_drop_free(ns, m, t, generics, drop_relevant, seen);
+    let rec = |t: &syn::Type, seen: &mut HashSet<String>| payload_drop_free(ns, m, t, generics, drop_relevant, pm, seen);
     match ty {
         syn::Type::Reference(_) | syn::Type::Ptr(_) | syn::Type::BareFn(_) | syn::Type::Never(_) => true,
         syn::Type::Paren(p) => rec(&p.elem, seen),
@@ -14900,10 +15244,11 @@ fn payload_drop_free(
                 }
                 let declared_enum = crate::decls::qualify(m, leaf);
                 if ns.enum_variants.contains_key(&declared_enum) {
-                    return enum_drop_free(ns, &declared_enum, drop_relevant, seen);
+                    return enum_drop_free(ns, &declared_enum, drop_relevant, pm, seen);
                 }
                 let module_binds_nothing = ns.names.get(m).is_some_and(|n| !n.contains(leaf))
                     && !ns.opaque.contains(m)
+                    && !pm.contains(m) // SOUNDNESS R2150 — a proc macro may bind the name there
                     && ns.placed.get(m).is_none_or(Vec::is_empty)
                     && !ns.private_placed.iter().any(|(o, _)| o == m)
                     && ns.ext_globs.get(m).is_none_or(Vec::is_empty)
@@ -14929,7 +15274,7 @@ fn payload_drop_free(
                 }
                 _ => return false,
             };
-            ns.enum_variants.contains_key(&target) && enum_drop_free(ns, &target, drop_relevant, seen)
+            ns.enum_variants.contains_key(&target) && enum_drop_free(ns, &target, drop_relevant, pm, seen)
         }
         _ => false,
     }
@@ -14939,6 +15284,7 @@ fn payload_drop_free(
 /// its globs reach were read whole (a namespace marker, no item macro or `include!`, nothing unread, no external or unplaced
 /// glob) and none binds `name` in any namespace at any visibility. Visibility is deliberately NOT consulted — a private binding
 /// counts as a supply — because a visibility narrowing is an exclusion this hedge cannot prove; it can only over-hedge.
+#[allow(clippy::too_many_arguments)] // T2p: the proc-macro module set (`pm`) beside R2139's scopes
 fn glob_may_supply(
     ns: &crate::decls::NsIndex,
     m: &str,
@@ -14946,6 +15292,7 @@ fn glob_may_supply(
     unread_scope: &HashMap<String, HashSet<String>>,
     opaque_scope: &HashSet<String>,
     drop_relevant: &HashSet<String>,
+    pm: &HashSet<String>,
     seen: &mut HashSet<String>,
 ) -> bool {
     if !seen.insert(m.to_string()) {
@@ -14957,7 +15304,7 @@ fn glob_may_supply(
         // followed can only over-charge. SOUNDNESS R2143 — except at the END of the value's scope: a variant VALUE of an enum
         // with a `Drop` (`use E::*; let _v = A;`) drops an `E`, and that runs (EXECUTED, `soundness/glob-shadow/fxH` e18) — and so
         // does one whose variant PAYLOAD has a drop (round 2, `enum_drop_free`; Fable `q6`-`q10`, `fxH` e28-e31).
-        return vars.contains(name) && !enum_drop_free(ns, m, drop_relevant, &mut HashSet::new());
+        return vars.contains(name) && !enum_drop_free(ns, m, drop_relevant, pm, &mut HashSet::new());
     }
     let Some(names) = ns.names.get(m) else { return true };
     if ns.opaque.contains(m)
@@ -14965,6 +15312,9 @@ fn glob_may_supply(
         || ns.ext_globs.get(m).is_some_and(|v| !v.is_empty())
         || unread_scope.contains_key(m)
         || opaque_scope.contains(m)
+        // SOUNDNESS R2146 — a proc macro on one of `m`'s items (or on `m`) may bind `name` there (`#[derive(pm::AddFn)]`,
+        // `#[pm::add_fn_mod] mod m`): `m` is not read whole (`t2p_dv_glob_e`, `t2p_atm_glob_e`, EXECUTED)
+        || pm.contains(m)
         || names.contains(name)
     {
         return true;
@@ -14977,5 +15327,5 @@ fn glob_may_supply(
         .cloned()
         .chain(ns.private_placed.iter().filter(|(o, _)| o == m).map(|(_, s)| s.clone()))
         .collect();
-    srcs.iter().any(|s| glob_may_supply(ns, s, name, unread_scope, opaque_scope, drop_relevant, seen))
+    srcs.iter().any(|s| glob_may_supply(ns, s, name, unread_scope, opaque_scope, drop_relevant, pm, seen))
 }
