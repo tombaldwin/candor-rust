@@ -89,6 +89,22 @@ def reading(row, detail=False):
 _reading_core = reading     # macropath rebinds `reading` (it adds `I`); the selftest pins THIS function
 
 
+ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]')
+
+
+def nocompile_answer(stderr):
+    """The recorded answer of a must-not-compile cell: `NOCOMPILE(Exxxx)`, or for an error with no code (a lint, an unresolved
+    attribute) the text of the first `error:` line, cut at 60. ANSI colour is stripped first: under `CARGO_TERM_COLOR=always` (set
+    by CI's toolchain action) every line starts with an escape and the plain-text match found nothing, so a Linux CI run read
+    `NOCOMPILE(?)` where macOS read the message. `?` only when stderr names no error at all, so a different cause still differs."""
+    t = ANSI.sub('', stderr or '')
+    m = re.search(r'error\[(E\d+)\]', t)
+    if m:
+        return 'NOCOMPILE(%s)' % m.group(1)
+    m = re.search(r'^error: (.*)$', t, re.M)
+    return 'NOCOMPILE(%s)' % (m.group(1)[:60] if m else '?')
+
+
 def selftest():
     """The reader's calibration: it must be able to FAIL. Each row below is the shape that was once folded into `-` (R1933) or is the control that must stay `-`.
     Reverting `reading()` to the old fold turns the `[]` rows red."""
@@ -110,7 +126,24 @@ def selftest():
         if got != want:
             print('SELFTEST FAIL: %r detail=%s -> %r, want %r' % (row, detail, got, want))
             bad += 1
-    print('cfgtwin selftest: %d case(s), %d failed' % (len(cases), bad))
+    # the NOCOMPILE reader: plain and coloured stderr read the SAME, and a different cause reads DIFFERENTLY
+    plain = 'error: cannot find attribute `pm_helper` in this scope\n --> src/main.rs:3:3\n'
+    color = '\x1b[0m\x1b[1m\x1b[38;5;9merror\x1b[0m\x1b[0m\x1b[1m: cannot find attribute `pm_helper` in this scope\x1b[0m\n'
+    other = '\x1b[0m\x1b[1m\x1b[38;5;9merror\x1b[0m\x1b[1m: cannot find attribute `pm_other` in this scope\x1b[0m\n'
+    coded = '\x1b[1m\x1b[38;5;9merror[E0425]\x1b[0m: cannot find value\n'
+    nc = [
+        (plain, 'NOCOMPILE(cannot find attribute `pm_helper` in this scope)'),
+        (color, 'NOCOMPILE(cannot find attribute `pm_helper` in this scope)'),
+        (other, 'NOCOMPILE(cannot find attribute `pm_other` in this scope)'),
+        (coded, 'NOCOMPILE(E0425)'),
+        ('', 'NOCOMPILE(?)'),
+    ]
+    for err, want in nc:
+        got = nocompile_answer(err)
+        if got != want:
+            print('SELFTEST FAIL: nocompile %r -> %r, want %r' % (err, got, want))
+            bad += 1
+    print('cfgtwin selftest: %d case(s), %d failed' % (len(cases) + len(nc), bad))
     return 1 if bad else 0
 
 
@@ -314,7 +347,7 @@ def measure_cell(binp, c, scratch, want_gates, typer=None):
 def exec_truth(cs, scratch):
     """Build every fixture (stable toolchain, ONE shared target dir, distinct package names) and run each probe with MARK set."""
     tgt = os.path.join(scratch, 'target')
-    env0 = dict(os.environ, CARGO_TARGET_DIR=tgt, RUSTFLAGS='')
+    env0 = dict(os.environ, CARGO_TARGET_DIR=tgt, RUSTFLAGS='', CARGO_TERM_COLOR='never')  # plain stderr: `nocompile_answer`
     env0['RUSTUP_TOOLCHAIN'] = os.environ.get('CANDOR_GEN_TOOLCHAIN', 'stable')
     res = {}
     shutil.rmtree(os.path.join(scratch, 'work'), ignore_errors=True)
@@ -343,11 +376,7 @@ def exec_truth(cs, scratch):
             BUILD-FAIL (a broken fixture). A lint error has no code: the first `error:` line stands in."""
             if not c.get('nocompile_ok'):
                 return 'BUILD-FAIL'
-            m = re.search(r'error\[(E\d+)\]', p.stderr)
-            if m:
-                return 'NOCOMPILE(%s)' % m.group(1)
-            m = re.search(r'^error: (.*)$', p.stderr, re.M)
-            return 'NOCOMPILE(%s)' % (m.group(1)[:60] if m else '?')
+            return nocompile_answer(p.stderr)
 
         runs = []   # (probe-name, binary-dir-name, bin crate name, argv probe)
         targets = [(w, 'cf_' + cid, [(p['name'], p['name']) for p in c['probes']])]
