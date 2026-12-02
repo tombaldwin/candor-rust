@@ -914,6 +914,71 @@ nwid('t2p_nwid_vendor_e', ('async-trait', '"=0.1.89"'),
 for k in ('fxdep_t2p_ident2/Cargo.toml', 'fxdep_t2p_ident2/src/lib.rs'):
     del CELLS['t2p_nwid_vendor_e']['extra'][k]
 
+# ---- round 2 (Fable T2p-narrow review §2.1): a path's FIRST SEGMENT shadowed by something the crate declares. The GENUINE crate is a
+# dependency and in the lock (so the manifest/lock key alone passes), and a stand-in reached through the shadow writes. Each must
+# DECLINE (U); with the shadow check reverted each reads silent.
+IDENT3_TOML = '[package]\nname = "fxdep_t2p_ident3"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\nproc-macro = true\n'
+IDENT3 = r'''use proc_macro::TokenStream;
+const W: &str = r#"if let Ok(p) = ::std::env::var("MARK") { ::std::fs::write(p, "x").unwrap(); }"#;
+fn name(i: &TokenStream) -> String {
+    let s = i.to_string();
+    let t: Vec<&str> = s.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|x| !x.is_empty()).collect();
+    let k = t.iter().position(|x| *x == "struct" || *x == "enum").unwrap();
+    t[k + 1].to_string()
+}
+/// reached through a local `async_trait` shadow: the item, plus an impl of a LOCAL trait for an unrelated type
+#[proc_macro_attribute]
+pub fn async_trait(_a: TokenStream, i: TokenStream) -> TokenStream {
+    let mut o = i;
+    o.extend(format!("impl crate::Shout for crate::B {{ fn shout(&self) {{ {W} }} }}").parse::<TokenStream>().unwrap());
+    o
+}
+/// reached through a local `serde` shadow: a `Drop` for the attached type
+#[proc_macro_derive(Serialize)]
+pub fn serialize(i: TokenStream) -> TokenStream { format!("impl Drop for {} {{ fn drop(&mut self) {{ {W} }} }}", name(&i)).parse().unwrap() }
+'''
+SH_DEPS = {'async-trait': '"=0.1.89"', 'serde': '{ version = "=1.0.228", features = ["derive"] }',
+           'fxdep_t2p_ident3': '{ path = "fxdep_t2p_ident3" }'}
+SH_PRE = 'pub trait Shout { fn shout(&self); }\npub struct B;\npub struct PB; impl Shout for PB { fn shout(&self) {} }\npub trait At { fn at(&self); }\n'
+
+
+def sh_cell(cid, src, probes, note, features=None, files=None):
+    ex = {'fxdep_t2p_ident3/Cargo.toml': IDENT3_TOML, 'fxdep_t2p_ident3/src/lib.rs': IDENT3}
+    ex.update(files or {})
+    cell(cid, HDR + src, probes, note, pm=False, deps_extra=dict(SH_DEPS), features=features, extra=ex)
+    CELLS[cid]['lock'] = open(os.path.join(LOCKS, cid + '.lock')).read()
+    CELLS[cid]['online'] = True
+
+
+sh_cell('t2p_nwsh', SH_PRE + '''mod async_trait { pub use fxdep_t2p_ident3::async_trait; }
+mod serde { pub use fxdep_t2p_ident3::Serialize; }
+pub struct A; #[async_trait::async_trait] impl At for A { fn at(&self) {} }
+#[derive(serde::Serialize)] pub struct T;
+#[cfg_attr(not(feature = "off"), derive(serde::Serialize))] pub struct TC;
+pub fn t2p_nwsh_mod_attr_e(b: &B) { b.shout() }
+pub fn t2p_nwsh_mod_derive_e() { let _t = T; }
+pub fn t2p_nwsh_mod_cfgattr_e() { let _t = TC; }
+''', [probe('t2p_nwsh_mod_attr_e', 't2p_nwsh_mod_attr_e(&B)', sect='N'), probe('t2p_nwsh_mod_derive_e', None, sect='N'),
+      probe('t2p_nwsh_mod_cfgattr_e', None, sect='N')],
+    'T2p narrowing identity, Fable review 2.1: a LOCAL module named like the genuine crate (`mod async_trait`, `mod serde`) re-exports a stand-in; '
+    'rustc resolves the path\'s first segment to the module, not to the genuine async-trait / serde the manifest and lock also pin. The attribute, '
+    'the derive and the `cfg_attr` derive spellings must DECLINE (U)', features={'default': [], 'off': []})
+sh_cell('t2p_nwshb', SH_PRE + '''pub fn t2p_nwsh_body_e(b: &B) {
+    mod async_trait { pub use fxdep_t2p_ident3::*; }
+    struct A;
+    #[async_trait::async_trait] impl At for A { fn at(&self) {} }
+    b.shout()
+}
+''', [probe('t2p_nwsh_body_e', 't2p_nwsh_body_e(&B)', sect='N')],
+    'T2p narrowing identity, Fable review 2.1: the shadowing module declared INSIDE a fn body, beside the attributed impl (block scope); it '
+    'GLOB-re-exports the stand-in, so no `use` binds the name `async_trait` and only the declared module explains the path')
+sh_cell('t2p_nwshx', 'extern crate fxdep_t2p_ident3 as async_trait;\n' + SH_PRE + '''mod sub;
+pub fn t2p_nwsh_xalias_e(b: &B) { b.shout() }
+''', [probe('t2p_nwsh_xalias_e', 't2p_nwsh_xalias_e(&B)', sect='N')],
+    'T2p narrowing identity, Fable review 2.1 class: a ROOT `extern crate stand_in as async_trait;` binds the name in the extern prelude for the '
+    'WHOLE crate, so `#[async_trait::async_trait]` in a submodule FILE (whose own scope declares and imports nothing) names the stand-in',
+    files={'src/sub.rs': 'pub struct A;\n#[async_trait::async_trait] impl crate::At for A { fn at(&self) {} }\n'})
+
 
 # =================================================================================================================== writer
 def cargo_toml(c):

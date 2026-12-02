@@ -4794,9 +4794,17 @@ fn t2p_glob_in_scope(uses: &HashMap<String, String>) -> bool {
 /// T2p narrowing — a macro path as written (`a::b`, `b`), absolutised through this scope's `use` map where its FIRST segment is a
 /// binding there (`use tracing::instrument;` + `#[instrument]` → `tracing::instrument`), otherwise as written. The identity key
 /// (`t2p_model`) is asked only of a two-segment result whose root is a dependency, so a reading this cannot make is a DECLINE.
-fn t2p_macro_target(written: &str, uses: &HashMap<String, String>) -> String {
+///
+/// A first segment the SCOPE DECLARES (`local`: `mod async_trait { pub use evil::async_trait; }` beside `#[async_trait::async_trait]`)
+/// is that item, not the dependency of the same name: rustc resolves a path's first segment to a local item before the extern
+/// prelude (Fable T2p-narrow review §2.1, EXECUTED: the curated reading deleted main's hedge over a write). Such a path reads
+/// `self::<written>`, which the identity key declines.
+fn t2p_macro_target(written: &str, uses: &HashMap<String, String>, local: &std::collections::HashSet<String>) -> String {
     let w = written.trim_start_matches("::");
     let first = w.split("::").next().unwrap_or("");
+    if !written.starts_with("::") && w.contains("::") && local.contains(first) && !uses.contains_key(first) {
+        return format!("self::{w}");
+    }
     if uses.contains_key(first) {
         crate::lang::expand(w, uses)
     } else {
@@ -4809,13 +4817,13 @@ fn t2p_macro_target(written: &str, uses: &HashMap<String, String>) -> String {
 /// does not rebind (the prelude's), or a path rooted at `std`/`core`/`alloc` naming one. THE RESIDUAL, stated: a bare builtin name
 /// may be shadowed by a GLOB-imported derive of that name (glob imports shadow the prelude); only `Copy` (`t2p_copy_derive`) asks
 /// that question for an `impl Copy`; for a derive, a glob-imported `Copy` is E0659 against the builtin (EXECUTED), so it cannot compile.
-fn t2p_derive_target(d: &syn::Path, uses: &HashMap<String, String>) -> (String, bool) {
+fn t2p_derive_target(d: &syn::Path, uses: &HashMap<String, String>, local: &std::collections::HashSet<String>) -> (String, bool) {
     let written = d.segments.iter().map(|s| s.ident.to_string()).collect::<Vec<_>>().join("::");
     if d.leading_colon.is_none() && d.segments.len() == 1 && !uses.contains_key(&written) {
         let std = T2P_STD_DERIVES.contains(&written.as_str());
         return (written, std);
     }
-    let target = if d.leading_colon.is_some() { written } else { t2p_macro_target(&written, uses) };
+    let target = if d.leading_colon.is_some() { written } else { t2p_macro_target(&written, uses, local) };
     let root = target.split("::").next().unwrap_or("");
     let leaf = target.rsplit("::").next().unwrap_or("");
     let std = matches!(root, "std" | "core" | "alloc") && T2P_STD_DERIVES.contains(&leaf);
@@ -4823,7 +4831,7 @@ fn t2p_derive_target(d: &syn::Path, uses: &HashMap<String, String>) -> (String, 
 }
 
 /// The derive paths of every DIRECT `#[derive(..)]` in `attrs` (not under `cfg_attr`), with `t2p_derive_target`'s reading.
-fn t2p_direct_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>) -> Vec<(String, bool, bool)> {
+fn t2p_direct_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>, local: &std::collections::HashSet<String>) -> Vec<(String, bool, bool)> {
     let mut out = Vec::new();
     for a in attrs.iter().filter(|a| a.path().is_ident("derive")) {
         let Ok(l) = a.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated) else {
@@ -4831,7 +4839,7 @@ fn t2p_direct_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>) 
             continue;
         };
         for d in l.iter() {
-            let (t, std) = t2p_derive_target(d, uses);
+            let (t, std) = t2p_derive_target(d, uses, local);
             let bare_copy = d.leading_colon.is_none() && d.segments.len() == 1 && t == "Copy";
             out.push((t, std, bare_copy));
         }
@@ -4842,14 +4850,14 @@ fn t2p_direct_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>) 
 /// SOUNDNESS R2153 — the `(predicate, derive target)` of every non-std derive under `#[cfg_attr(pred, ..)]` on `attrs` (at any
 /// depth), the predicate as token text. Recorded rather than decided here: whether `pred` holds in the default build is a fact about
 /// the manifest, which a cached Pass A fact may not depend on (`scan.rs` decides it after the merge). Std-ness is `t2p_derive_target`'s.
-fn cfg_attr_foreign_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>) -> Vec<(String, String)> {
-    fn collect(m: &syn::Meta, uses: &HashMap<String, String>, acc: &mut Vec<String>) {
+fn cfg_attr_foreign_derives(attrs: &[syn::Attribute], uses: &HashMap<String, String>, local: &std::collections::HashSet<String>) -> Vec<(String, String)> {
+    fn collect(m: &syn::Meta, uses: &HashMap<String, String>, local: &std::collections::HashSet<String>, acc: &mut Vec<String>) {
         if m.path().is_ident("derive") {
             let syn::Meta::List(l) = m else { return };
             match l.parse_args_with(syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated) {
                 Ok(ds) => {
                     for d in ds.iter() {
-                        let (t, std) = t2p_derive_target(d, uses);
+                        let (t, std) = t2p_derive_target(d, uses, local);
                         if !std {
                             acc.push(t);
                         }
@@ -4863,7 +4871,7 @@ fn cfg_attr_foreign_derives(attrs: &[syn::Attribute], uses: &HashMap<String, Str
             let syn::Meta::List(l) = m else { return };
             if let Ok(ms) = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated) {
                 for x in ms.iter().skip(1) {
-                    collect(x, uses, acc);
+                    collect(x, uses, local, acc);
                 }
             }
         }
@@ -4877,7 +4885,7 @@ fn cfg_attr_foreign_derives(attrs: &[syn::Attribute], uses: &HashMap<String, Str
         let Ok(ms) = l.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated) else { continue };
         let mut acc = Vec::new();
         for x in ms.iter().skip(1) {
-            collect(x, uses, &mut acc);
+            collect(x, uses, local, &mut acc);
         }
         if let (Some(p), false) = (ms.first(), acc.is_empty()) {
             use quote::ToTokens;
@@ -4938,7 +4946,7 @@ enum T2pAttrRead {
 /// IMPORTS (`use pm::my_attr;`) is an attribute macro, and one a GLOB may supply is read as one (the conservative reading; a glob
 /// cannot be shown not to bind it). Only a one-segment name neither imported nor globbed is a helper, and that only while no
 /// `#[macro_use] extern crate` brings macros into the crate's scope by name.
-fn t2p_attr_occurrences<'a>(attrs: &'a [syn::Attribute], uses: &HashMap<String, String>) -> Vec<(T2pAttrRead, &'a syn::Attribute)> {
+fn t2p_attr_occurrences<'a>(attrs: &'a [syn::Attribute], uses: &HashMap<String, String>, local: &std::collections::HashSet<String>) -> Vec<(T2pAttrRead, &'a syn::Attribute)> {
     let derive = has_any_derive(attrs);
     let glob = t2p_glob_in_scope(uses);
     let mut out = Vec::new();
@@ -4949,7 +4957,7 @@ fn t2p_attr_occurrences<'a>(attrs: &'a [syn::Attribute], uses: &HashMap<String, 
             out.push((T2pAttrRead::MaybeHelper(p, always), a));
             continue;
         }
-        out.push((T2pAttrRead::Macro(t2p_macro_target(&p, uses)), a));
+        out.push((T2pAttrRead::Macro(t2p_macro_target(&p, uses, local)), a));
     }
     out
 }
@@ -5047,16 +5055,18 @@ fn type_idents(ts: &TokenStream, out: &mut std::collections::BTreeSet<String>) {
 ///     its items, an attribute on the `mod` itself — both the module and its parent — or an item-position invocation).
 pub(crate) fn t2p_open_facts(items: &[syn::Item], modpath: &str, uses: &HashMap<String, String>, include_tests: bool) -> std::collections::BTreeSet<String> {
     let mut out = std::collections::BTreeSet::new();
-    walk_open(items, modpath, false, uses, include_tests, &mut out);
+    walk_open(items, modpath, false, uses, &std::collections::HashSet::new(), include_tests, &mut out);
     out
 }
 
 #[allow(clippy::too_many_lines)] // T2p: one walk over every item kind, each kind's evidence beside the others'
+#[allow(clippy::too_many_arguments)] // T2p: the scope's item names beside its `use` map
 fn walk_open(
     items: &[syn::Item],
     modpath: &str,
     in_body: bool,
     uses: &HashMap<String, String>,
+    outer: &std::collections::HashSet<String>,
     include_tests: bool,
     out: &mut std::collections::BTreeSet<String>,
 ) {
@@ -5064,6 +5074,15 @@ fn walk_open(
     let pmmod = |out: &mut std::collections::BTreeSet<String>, src: &str, m: &str| {
         out.insert(format!("{sep}pmmod{sep}{src}{sep}{m}"));
     };
+    // the names this scope DECLARES (plus, in a block, the enclosing scope's: `outer`), which shadow a dependency of the same name
+    // as a path's first segment (`t2p_macro_target`). An UNRENAMED `extern crate x;` names the dependency itself and is no shadow.
+    let local: std::collections::HashSet<String> = items
+        .iter()
+        .filter(|it| !matches!(it, syn::Item::ExternCrate(e) if e.rename.as_ref().is_none_or(|(_, r)| *r == e.ident)))
+        .filter_map(|it| crate::decls::declared_item_name(it, true))
+        .chain(outer.iter().cloned())
+        .collect();
+    let local = &local;
     // `Copy` named by an `impl` is std's only where nothing in this scope rebinds the name (a local `trait Copy`, a `use`, a glob: a
     // glob-imported TRAIT shadows the prelude's)
     let copy_rebound = uses.contains_key("Copy")
@@ -5075,6 +5094,11 @@ fn walk_open(
             continue;
         }
         if let syn::Item::ExternCrate(e) = it {
+            // a RENAMED extern crate binds its name in the extern prelude for the whole crate (EXECUTED: a root `extern crate evil as
+            // async_trait;` is what `#[async_trait::async_trait]` names in every module), so that name is no dependency's identity
+            if let Some((_, r)) = e.rename.as_ref().filter(|(_, r)| *r != e.ident) {
+                out.insert(format!("{sep}xalias{sep}*{sep}{r}"));
+            }
             if attrs.iter().any(|a| a.path().is_ident("macro_use")) && !matches!(e.ident.to_string().as_str(), "std" | "core" | "alloc") {
                 out.insert(format!("{sep}macrouse{sep}*{sep}{}", e.ident)); // R2160 — see `cond`
             }
@@ -5089,7 +5113,7 @@ fn walk_open(
         // the attribute macros on this item, each with its identity `src` (`attr=<target>~<flags>`), and the derive helpers that are
         // macros only under a `#[macro_use] extern crate`
         // (not on an item-position macro invocation, whose attributes are inert or candor's own marks: read below)
-        let occ = if matches!(it, syn::Item::Macro(_)) { Vec::new() } else { t2p_attr_occurrences(attrs, uses) };
+        let occ = if matches!(it, syn::Item::Macro(_)) { Vec::new() } else { t2p_attr_occurrences(attrs, uses, local) };
         let src_of = |target: &str, a: &syn::Attribute| {
             let args = match &a.meta {
                 syn::Meta::List(l) => Some(&l.tokens),
@@ -5128,12 +5152,12 @@ fn walk_open(
         // the identities of the item's derives, for a `cond` key: a helper one of them declares is no macro. A derive under
         // `#[cfg_attr(p, ..)]` counts as unconditional for a helper written under the SAME predicate `p` (the two come and go
         // together); under another predicate it is listed as `cfg:<p>\u{1d}<src>`, counted only where `p` holds in the default build
-        let direct_srcs: Vec<String> = t2p_direct_derives(attrs, uses)
+        let direct_srcs: Vec<String> = t2p_direct_derives(attrs, uses, local)
             .into_iter()
             .filter(|(_, std, _)| !std)
             .map(|(t, _, _)| format!("derive={t}~{}", t2p_flags(None, attrs, items, uses)))
             .collect();
-        let cfg_srcs: Vec<(String, String)> = cfg_attr_foreign_derives(attrs, uses)
+        let cfg_srcs: Vec<(String, String)> = cfg_attr_foreign_derives(attrs, uses, local)
             .into_iter()
             .map(|(p, t)| (p, format!("derive={t}~{}", t2p_flags(None, attrs, items, uses))))
             .collect();
@@ -5156,7 +5180,7 @@ fn walk_open(
                     // whether it is a macro is decided after the merge (`cond`); so is the `Copy` exemption beside it (`copyh`)
                     let _ = always;
                     helpers = true;
-                    let target = t2p_macro_target(name, uses);
+                    let target = t2p_macro_target(name, uses, local);
                     // the scope's glob prefixes, through which a bare derive name may be resolved to its defining crate
                     let globs = uses.get(crate::lang::ALLGLOB_KEY).map(|g| g.replace('\u{1}', "|")).unwrap_or_default();
                     let cond = [format!("{}", if *always { 'a' } else { 'm' }), name.clone(), globs]
@@ -5174,7 +5198,7 @@ fn walk_open(
             out.insert(format!("{sep}adt{sep}*{sep}{ty}")); // the local ADT leaves an `opendrop` name is checked against
             // …and WHERE, so a leaf declared twice (two `Guard`s) is known to be: the `Copy` exclusion below is leaf-keyed
             out.insert(format!("{sep}adtq{sep}{}{}{sep}{ty}", if in_body { "{body}" } else { "" }, modpath));
-            let derives = t2p_direct_derives(attrs, uses);
+            let derives = t2p_direct_derives(attrs, uses, local);
             // A `Copy` type has no destructor (E0184 rejects `Drop` beside any `Copy` impl), so no macro can give it one. SOUNDNESS
             // R2159: the derive must be STD's `Copy` (a bare `Copy` this scope cannot have rebound, or `core::marker::Copy`), it must
             // be unconditional (one under `cfg_attr` may be off), and the ADT must carry no attribute macro: one placed before the
@@ -5198,7 +5222,7 @@ fn walk_open(
                     pmmod(out, &src, modpath);
                 }
             }
-            for (pred, t) in cfg_attr_foreign_derives(attrs, uses) {
+            for (pred, t) in cfg_attr_foreign_derives(attrs, uses, local) {
                 // decided after the merge (`scan.rs`): the predicate, the type, and the module a derive there would extend
                 let src = format!("derive={t}~{}", t2p_flags(None, attrs, items, uses));
                 out.insert(format!("{sep}cfgderive{sep}{pred}{sep}{ty}"));
@@ -5232,7 +5256,7 @@ fn walk_open(
         }
         // member attributes: an `impl`'s / a `trait`'s items, an `extern` block's foreign items — every attribute macro on each
         let member_attr = |out: &mut std::collections::BTreeSet<String>, a: &[syn::Attribute]| {
-            for (r, at) in t2p_attr_occurrences(a, uses) {
+            for (r, at) in t2p_attr_occurrences(a, uses, local) {
                 let (T2pAttrRead::Macro(target) | T2pAttrRead::MaybeHelper(target, _)) = r;
                 let args = match &at.meta {
                     syn::Meta::List(l) => Some(&l.tokens),
@@ -5274,7 +5298,7 @@ fn walk_open(
                     match ii {
                         syn::ImplItem::Fn(f) => {
                             member_attr(out, &f.attrs);
-                            walk_block(&f.block, modpath, uses, include_tests, out);
+                            walk_block(&f.block, modpath, uses, local, include_tests, out);
                         }
                         syn::ImplItem::Const(c) => member_attr(out, &c.attrs),
                         syn::ImplItem::Type(t) => member_attr(out, &t.attrs),
@@ -5288,7 +5312,7 @@ fn walk_open(
                         syn::TraitItem::Fn(f) => {
                             member_attr(out, &f.attrs);
                             if let Some(b) = &f.default {
-                                walk_block(b, modpath, uses, include_tests, out);
+                                walk_block(b, modpath, uses, local, include_tests, out);
                             }
                         }
                         syn::TraitItem::Const(c) => member_attr(out, &c.attrs),
@@ -5307,12 +5331,12 @@ fn walk_open(
                     }
                 }
             }
-            syn::Item::Fn(f) => walk_block(&f.block, modpath, uses, include_tests, out),
+            syn::Item::Fn(f) => walk_block(&f.block, modpath, uses, local, include_tests, out),
             syn::Item::Mod(md) => {
                 if let Some((_, inner)) = &md.content {
                     let sub = crate::decls::qualify(modpath, &md.ident.to_string());
                     let sub_uses = crate::lang::inner_module_impl_uses(uses, inner, include_tests);
-                    walk_open(inner, &sub, in_body, &sub_uses, include_tests, out);
+                    walk_open(inner, &sub, in_body, &sub_uses, &std::collections::HashSet::new(), include_tests, out);
                 }
             }
             _ => {}
@@ -5322,18 +5346,36 @@ fn walk_open(
 
 /// The items written inside a block (a fn body, at any depth): an item there is in the block's scope, not the module's, so it
 /// marks no module namespace, but what it may add to the crate's impls is the same.
-fn walk_block(b: &syn::Block, modpath: &str, uses: &HashMap<String, String>, include_tests: bool, out: &mut std::collections::BTreeSet<String>) {
+fn walk_block(
+    b: &syn::Block,
+    modpath: &str,
+    uses: &HashMap<String, String>,
+    outer: &std::collections::HashSet<String>,
+    include_tests: bool,
+    out: &mut std::collections::BTreeSet<String>,
+) {
     // SOUNDNESS R2160 — a `use` written in the body binds an attribute macro for the items beside it (`use pm::my_attr;` then
     // `#[derive(Debug)] #[my_attr] struct S;`): every body `use` joins the scope, over-approximating where each one reaches
     // (a binding read where it is not in scope can only make a helper read as a macro).
-    struct U(Vec<syn::Item>);
+    // …and every item the body declares, at any depth (over-approximating each one's scope), shadows a dependency's name as the
+    // enclosing module's items do (EXECUTED: `fn f() { mod async_trait { .. } #[async_trait::async_trait] impl .. }` is the local one)
+    struct U(Vec<syn::Item>, std::collections::HashSet<String>);
     impl<'ast> syn::visit::Visit<'ast> for U {
         fn visit_item_use(&mut self, u: &'ast syn::ItemUse) {
             self.0.push(syn::Item::Use(u.clone()));
         }
+        fn visit_item(&mut self, it: &'ast syn::Item) {
+            if !matches!(it, syn::Item::ExternCrate(e) if e.rename.as_ref().is_none_or(|(_, r)| *r == e.ident)) {
+                if let Some(n) = crate::decls::declared_item_name(it, true) {
+                    self.1.insert(n);
+                }
+            }
+            syn::visit::visit_item(self, it);
+        }
     }
-    let mut bu = U(Vec::new());
+    let mut bu = U(Vec::new(), outer.clone());
     syn::visit::Visit::visit_block(&mut bu, b);
+    let names = bu.1;
     let scoped;
     let uses = if bu.0.is_empty() {
         uses
@@ -5346,15 +5388,16 @@ fn walk_block(b: &syn::Block, modpath: &str, uses: &HashMap<String, String>, inc
     struct V<'a> {
         modpath: &'a str,
         uses: &'a HashMap<String, String>,
+        names: &'a std::collections::HashSet<String>,
         include_tests: bool,
         out: &'a mut std::collections::BTreeSet<String>,
     }
     impl<'ast> syn::visit::Visit<'ast> for V<'_> {
         fn visit_item(&mut self, it: &'ast syn::Item) {
-            walk_open(std::slice::from_ref(it), self.modpath, true, self.uses, self.include_tests, self.out);
+            walk_open(std::slice::from_ref(it), self.modpath, true, self.uses, self.names, self.include_tests, self.out);
         }
     }
-    syn::visit::Visit::visit_block(&mut V { modpath, uses, include_tests, out }, b);
+    syn::visit::Visit::visit_block(&mut V { modpath, uses, names: &names, include_tests, out }, b);
 }
 
 fn attrs_hide(attrs: &[syn::Attribute]) -> bool {

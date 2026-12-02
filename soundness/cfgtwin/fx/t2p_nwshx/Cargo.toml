@@ -1,0 +1,11 @@
+[package]
+name = "cf_t2p_nwshx"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+async-trait = "=0.1.89"
+serde = { version = "=1.0.228", features = ["derive"] }
+fxdep_t2p_ident3 = { path = "fxdep_t2p_ident3" }
+
+[workspace]

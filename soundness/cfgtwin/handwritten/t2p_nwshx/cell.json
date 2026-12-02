@@ -1,0 +1,21 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwshx",
+ "lib": false,
+ "note": "T2p narrowing identity, Fable review 2.1 class: a ROOT `extern crate stand_in as async_trait;` binds the name in the extern prelude for the WHOLE crate, so `#[async_trait::async_trait]` in a submodule FILE (whose own scope declares and imports nothing) names the stand-in",
+ "online": true,
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwsh_xalias_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

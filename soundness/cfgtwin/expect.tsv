@@ -1332,6 +1332,11 @@ t2p_nwid_patch_e	t2p_nwid_patch_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
 t2p_nwid_path_e	t2p_nwid_path_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
 t2p_nwid_rename_e	t2p_nwid_rename_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
 t2p_nwid_vendor_e	t2p_nwid_vendor_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwsh	t2p_nwsh_mod_attr_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwsh	t2p_nwsh_mod_cfgattr_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwsh	t2p_nwsh_mod_derive_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwshb	t2p_nwsh_body_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+t2p_nwshx	t2p_nwsh_xalias_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
 t2p_nwv	t2p_nwv_gen_ctl	none	[]{key=cf_t2p_nwv#Go::go}	U{key=cf_t2p_nwv#Go::go}	U{key=cf_t2p_nwv#Go::go}	U0F0	U1F0	U1F0	U{key=cf_t2p_nwv#Go::go}	U1F0
 t2p_nwv	t2p_nwv_meth_e	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
 t2p_r2160	t2p_r2160_glob_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0

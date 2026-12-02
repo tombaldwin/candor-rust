@@ -1,0 +1,21 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwshb",
+ "lib": false,
+ "note": "T2p narrowing identity, Fable review 2.1: the shadowing module declared INSIDE a fn body, beside the attributed impl (block scope); it GLOB-re-exports the stand-in, so no `use` binds the name `async_trait` and only the declared module explains the path",
+ "online": true,
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwsh_body_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

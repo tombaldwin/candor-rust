@@ -2844,13 +2844,15 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         // the package the manifest and lock pin from crates.io, contributes only what its shape says it may still do. Every other
         // occurrence — an uncurated macro, or a curated name whose identity does not hold (a path, a `[patch]`, a git source, a
         // vendored `directory`, a rename to another package, a version outside the audited range) — reads exactly as on main.
-        let curator = crate::t2p_model::Curator::new(dir);
+        let mut curator = crate::t2p_model::Curator::new(dir);
+        curator.set_shadowed(merged.impl_members.iter().filter_map(|k| k.strip_prefix(&format!("{sep}xalias{sep}*{sep}"))).map(str::to_string).collect());
         let instr = candor_report::env::trace("CANDOR_T2P_INSTR");
         // `src` is `attr=<target>~<flags>` / `derive=<target>~<flags>` (`mbe::walk_open`); `None` = uncurated
         let shape = |src: &str| -> Option<crate::t2p_model::Shape> {
             let s = curator.shape(src);
             if instr {
-                eprintln!("T2PCURATE\t{src}\t{}", s.map(|s| s.entry).unwrap_or("-")); // §E1 REACH COUNTER
+                let above = if s.is_some() && curator.above_audited(src) { "\tabove-audited" } else { "" };
+                eprintln!("T2PCURATE\t{src}\t{}{above}", s.map(|s| s.entry).unwrap_or("-")); // §E1 REACH COUNTER
             }
             s
         };

@@ -325,3 +325,20 @@ fn t2p_narrowing_identity_declines_a_stand_in_under_the_curated_name() {
         assert!(hedged(&r, c, "may implement `shout` for `B`"), "{c}: {r:?}");
     }
 }
+
+/// Fable T2p-narrow review §2.1 — the identity key must not be fooled by something the crate declares or binds under the
+/// dependency's NAME: a local `mod async_trait`/`mod serde` re-exporting a stand-in (attribute, derive and `cfg_attr` derive
+/// spellings), the same module declared inside a fn body, and a root `extern crate stand_in as async_trait;` seen from a
+/// submodule file. The genuine crates are dependencies in every cell's lock; each stand-in writes (EXECUTED). Each must decline,
+/// so the crate-open / destructor hedge stays.
+#[test]
+fn t2p_narrowing_identity_declines_a_first_segment_the_crate_shadows() {
+    let r = scan("t2p_nwsh");
+    assert!(hedged(&r, "t2p_nwsh_mod_attr_e", "may implement `shout` for `B`"), "{r:?}");
+    assert!(hedged(&r, "t2p_nwsh_mod_derive_e", "give `T` a `Drop`"), "{r:?}");
+    assert!(hedged(&r, "t2p_nwsh_mod_cfgattr_e", "give `TC` a `Drop`"), "{r:?}");
+    let b = scan("t2p_nwshb");
+    assert!(hedged(&b, "t2p_nwsh_body_e", "may implement `shout` for `B`"), "{b:?}");
+    let x = scan("t2p_nwshx");
+    assert!(hedged(&x, "t2p_nwsh_xalias_e", "may implement `shout` for `B`"), "{x:?}");
+}

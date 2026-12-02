@@ -162,6 +162,11 @@ t2p_nwid_patch_e	t2p_nwid_patch_e	Fs
 t2p_nwid_path_e	t2p_nwid_path_e	Fs
 t2p_nwid_rename_e	t2p_nwid_rename_e	Fs
 t2p_nwid_vendor_e	t2p_nwid_vendor_e	Fs
+t2p_nwsh	t2p_nwsh_mod_attr_e	Fs
+t2p_nwsh	t2p_nwsh_mod_cfgattr_e	Fs
+t2p_nwsh	t2p_nwsh_mod_derive_e	Fs
+t2p_nwshb	t2p_nwsh_body_e	Fs
+t2p_nwshx	t2p_nwsh_xalias_e	Fs
 t2p_nwv	t2p_nwv_gen_ctl	none
 t2p_nwv	t2p_nwv_meth_e	Fs
 t2p_r2160	t2p_r2160_glob_e	Fs

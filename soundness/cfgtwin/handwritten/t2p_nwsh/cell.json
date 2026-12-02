@@ -1,0 +1,39 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_nwsh",
+ "lib": false,
+ "note": "T2p narrowing identity, Fable review 2.1: a LOCAL module named like the genuine crate (`mod async_trait`, `mod serde`) re-exports a stand-in; rustc resolves the path's first segment to the module, not to the genuine async-trait / serde the manifest and lock also pin. The attribute, the derive and the `cfg_attr` derive spellings must DECLINE (U)",
+ "online": true,
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwsh_mod_attr_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwsh_mod_derive_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_nwsh_mod_cfgattr_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

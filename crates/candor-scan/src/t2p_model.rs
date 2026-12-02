@@ -6,6 +6,9 @@
 //! when the scanned tree's manifest and lock pin THAT package from crates.io. What an entry withdraws is exactly what its shape says
 //! the macro cannot do; everything it may still do keeps its hedge:
 //!
+//! Each entry also records the highest version whose generating source was read (`audited`); the range runs to the next major, a
+//! semver bet past it, so the reach counter marks a lock above it `above-audited` for the next sweep to read.
+//!
 //! | macro (kind) | proc-macro package (facade) | range | generated shape, as read |
 //! |---|---|---|---|
 //! | `Serialize`, `Deserialize` (derive) | `serde_derive` (`serde`) | 1.0.118 ≤ v < 2 | `const _: () = { extern crate serde as _serde; impl _serde::Serialize/Deserialize for T {..} }` (1.0.118 names the const `_IMPL_..`): impls of serde's FOREIGN traits only, visitor types inside the const; no `Drop`, no module-level fn or type. `#[serde(crate = "..")]` re-paths `_serde`: DECLINED (flag `c`) |
@@ -29,7 +32,9 @@
 //! attached-unit hedge for an attribute, R2152's attached-ADT member hedge (`attr_open_key`).
 //!
 //! IDENTITY (the key, never the spelling). An occurrence's path is absolutised through the scope's `use` map (`mbe::t2p_macro_target`)
-//! and must read `<root>::<name>` with `<root>` a dependency alias. Then, all of:
+//! and must read `<root>::<name>` with `<root>` a dependency alias that nothing in the crate SHADOWS: not an item the scope declares
+//! (`mod async_trait { pub use evil::async_trait; }`, read as `self::..`), not a `use` binding (read through it), not a renamed
+//! `extern crate x as <root>` anywhere in the crate (`set_shadowed`). Then, all of:
 //!   * the alias's every manifest spec is a plain registry requirement — no `path`, `git`, `registry`, `registry-index`, `branch`,
 //!     `tag`, `rev` — directly or through `workspace = true` (the verified workspace root's entry); a `package =` rename resolves to
 //!     the package it names, which is what is keyed (`evil = { package = "async-trait" }` models; `async_trait = { package =
@@ -71,6 +76,9 @@ struct Entry {
     names_flag: Option<char>,
     /// the derive HELPER attributes the macro declares (`#[proc_macro_derive(Name, attributes(..))]`, read from its source)
     helpers: &'static [&'static str],
+    /// the highest version of `pm` whose generating source was READ for the stated shape (Fable T2p-narrow review Q3): `hi` is the
+    /// next major, a semver bet past this; a lock above it is still curated, and the reach counter says `above-audited`
+    audited: V,
 }
 
 const SERDE_LO: V = (1, 0, 118);
@@ -81,16 +89,16 @@ const PIN_LO: V = (1, 1, 12);
 const PIN_HI: V = (2, 0, 0);
 
 const ENTRIES: &[Entry] = &[
-    Entry { kind: Kind::Derive, name: "Serialize", pm: "serde_derive", lo: SERDE_LO, hi: SERDE_HI, facades: &[("serde", SERDE_LO, SERDE_HI)], decline: &['c'], drop_flag: None, names_flag: None, helpers: &["serde"] },
-    Entry { kind: Kind::Derive, name: "Deserialize", pm: "serde_derive", lo: SERDE_LO, hi: SERDE_HI, facades: &[("serde", SERDE_LO, SERDE_HI)], decline: &['c'], drop_flag: None, names_flag: None, helpers: &["serde"] },
-    Entry { kind: Kind::Derive, name: "Serialize_repr", pm: "serde_repr", lo: (0, 1, 20), hi: (0, 2, 0), facades: &[], decline: &['c', 'S'], drop_flag: None, names_flag: None, helpers: &[] },
-    Entry { kind: Kind::Derive, name: "Deserialize_repr", pm: "serde_repr", lo: (0, 1, 20), hi: (0, 2, 0), facades: &[], decline: &['c', 'S'], drop_flag: None, names_flag: None, helpers: &["serde"] },
-    Entry { kind: Kind::Derive, name: "Error", pm: "thiserror_impl", lo: THISERROR_LO, hi: THISERROR_HI, facades: &[("thiserror", THISERROR_LO, THISERROR_HI)], decline: &['T'], drop_flag: None, names_flag: None, helpers: &["backtrace", "error", "from", "source"] },
-    Entry { kind: Kind::Derive, name: "Display", pm: "displaydoc", lo: (0, 2, 5), hi: (0, 3, 0), facades: &[], decline: &[], drop_flag: None, names_flag: None, helpers: &["ignore_extra_doc_attributes", "prefix_enum_doc_attributes", "displaydoc"] },
-    Entry { kind: Kind::Attr, name: "async_trait", pm: "async_trait", lo: (0, 1, 89), hi: (0, 2, 0), facades: &[], decline: &[], drop_flag: None, names_flag: None, helpers: &[] },
-    Entry { kind: Kind::Attr, name: "instrument", pm: "tracing_attributes", lo: (0, 1, 30), hi: (0, 2, 0), facades: &[("tracing", (0, 1, 41), (0, 2, 0))], decline: &[], drop_flag: None, names_flag: None, helpers: &[] },
-    Entry { kind: Kind::Attr, name: "pin_project", pm: "pin_project_internal", lo: PIN_LO, hi: PIN_HI, facades: &[("pin_project", PIN_LO, PIN_HI)], decline: &[], drop_flag: Some('d'), names_flag: Some('n'), helpers: &[] },
-    Entry { kind: Kind::Attr, name: "pinned_drop", pm: "pin_project_internal", lo: PIN_LO, hi: PIN_HI, facades: &[("pin_project", PIN_LO, PIN_HI)], decline: &[], drop_flag: None, names_flag: None, helpers: &[] },
+    Entry { kind: Kind::Derive, name: "Serialize", pm: "serde_derive", lo: SERDE_LO, hi: SERDE_HI, facades: &[("serde", SERDE_LO, SERDE_HI)], decline: &['c'], drop_flag: None, names_flag: None, helpers: &["serde"], audited: (1, 0, 228) },
+    Entry { kind: Kind::Derive, name: "Deserialize", pm: "serde_derive", lo: SERDE_LO, hi: SERDE_HI, facades: &[("serde", SERDE_LO, SERDE_HI)], decline: &['c'], drop_flag: None, names_flag: None, helpers: &["serde"], audited: (1, 0, 228) },
+    Entry { kind: Kind::Derive, name: "Serialize_repr", pm: "serde_repr", lo: (0, 1, 20), hi: (0, 2, 0), facades: &[], decline: &['c', 'S'], drop_flag: None, names_flag: None, helpers: &[], audited: (0, 1, 20) },
+    Entry { kind: Kind::Derive, name: "Deserialize_repr", pm: "serde_repr", lo: (0, 1, 20), hi: (0, 2, 0), facades: &[], decline: &['c', 'S'], drop_flag: None, names_flag: None, helpers: &["serde"], audited: (0, 1, 20) },
+    Entry { kind: Kind::Derive, name: "Error", pm: "thiserror_impl", lo: THISERROR_LO, hi: THISERROR_HI, facades: &[("thiserror", THISERROR_LO, THISERROR_HI)], decline: &['T'], drop_flag: None, names_flag: None, helpers: &["backtrace", "error", "from", "source"], audited: (2, 0, 21) },
+    Entry { kind: Kind::Derive, name: "Display", pm: "displaydoc", lo: (0, 2, 5), hi: (0, 3, 0), facades: &[], decline: &[], drop_flag: None, names_flag: None, helpers: &["ignore_extra_doc_attributes", "prefix_enum_doc_attributes", "displaydoc"], audited: (0, 2, 7) },
+    Entry { kind: Kind::Attr, name: "async_trait", pm: "async_trait", lo: (0, 1, 89), hi: (0, 2, 0), facades: &[], decline: &[], drop_flag: None, names_flag: None, helpers: &[], audited: (0, 1, 89) },
+    Entry { kind: Kind::Attr, name: "instrument", pm: "tracing_attributes", lo: (0, 1, 30), hi: (0, 2, 0), facades: &[("tracing", (0, 1, 41), (0, 2, 0))], decline: &[], drop_flag: None, names_flag: None, helpers: &[], audited: (0, 1, 30) },
+    Entry { kind: Kind::Attr, name: "pin_project", pm: "pin_project_internal", lo: PIN_LO, hi: PIN_HI, facades: &[("pin_project", PIN_LO, PIN_HI)], decline: &[], drop_flag: Some('d'), names_flag: Some('n'), helpers: &[], audited: (1, 1, 13) },
+    Entry { kind: Kind::Attr, name: "pinned_drop", pm: "pin_project_internal", lo: PIN_LO, hi: PIN_HI, facades: &[("pin_project", PIN_LO, PIN_HI)], decline: &[], drop_flag: None, names_flag: None, helpers: &[], audited: (1, 1, 13) },
 ];
 
 /// The lock `source` of a crates.io package (cargo writes this for the sparse protocol too).
@@ -124,6 +132,8 @@ pub(crate) struct Curator {
     specs: HashMap<String, Option<String>>,
     lock: HashMap<String, Vec<LockRow>>,
     impostors: std::collections::HashSet<String>,
+    /// names a RENAMED `extern crate x as name;` binds crate-wide (the extern prelude): no dependency's identity
+    shadowed: std::collections::HashSet<String>,
     memo: Memo,
 }
 
@@ -163,7 +173,7 @@ fn overrides(doc: &toml::Table, config: bool) -> bool {
 impl Curator {
     /// Read the identity facts of the package at `dir` (DATA only: manifests, the lock, cargo configs).
     pub(crate) fn new(dir: &str) -> Curator {
-        let mut c = Curator { blocked: None, overridden: None, specs: HashMap::new(), lock: HashMap::new(), impostors: std::collections::HashSet::new(), memo: Default::default() };
+        let mut c = Curator { blocked: None, overridden: None, shadowed: Default::default(), specs: HashMap::new(), lock: HashMap::new(), impostors: std::collections::HashSet::new(), memo: Default::default() };
         let d = Path::new(dir);
         let read = |p: &Path| std::fs::read_to_string(p).ok().and_then(|t| t.parse::<toml::Table>().ok());
         let root = crate::deps::find_workspace_root(d);
@@ -229,6 +239,20 @@ impl Curator {
         c
     }
 
+    /// The names renamed `extern crate`s bind (`mbe::walk_open`'s `xalias` keys): a path rooted at one names that crate.
+    pub(crate) fn set_shadowed(&mut self, names: std::collections::HashSet<String>) {
+        self.shadowed = names;
+    }
+
+    /// Does any lock entry of the proc-macro package `src` curates sit above the version whose source was read?
+    pub(crate) fn above_audited(&self, src: &str) -> bool {
+        let Some(rest) = src.strip_prefix("attr=").or_else(|| src.strip_prefix("derive=")) else { return false };
+        let target = rest.split_once('~').map_or(rest, |(t, _)| t);
+        let kind = if src.starts_with("attr=") { 'a' } else { 'd' };
+        let hit = self.memo.borrow().get(&(target.to_string(), kind)).cloned().flatten();
+        hit.is_some_and(|(e, _)| self.lock.get(e.pm).is_some_and(|rows| rows.iter().any(|(v, _, _)| parse_v(v).is_some_and(|v| v > e.audited))))
+    }
+
     /// A source override in force (see `overridden`), if any.
     pub(crate) fn overridden(&self) -> Option<&str> {
         self.overridden.as_deref()
@@ -287,7 +311,7 @@ impl Curator {
             return None;
         }
         let (root, leaf) = target.split_once("::")?;
-        if leaf.contains("::") || matches!(root, "crate" | "self" | "super" | "std" | "core" | "alloc") {
+        if leaf.contains("::") || matches!(root, "crate" | "self" | "super" | "std" | "core" | "alloc") || self.shadowed.contains(root) {
             return None;
         }
         let pkg = self.specs.get(&norm(root))?.clone()?;
@@ -358,6 +382,7 @@ mod tests {
         Curator {
             blocked: None,
             overridden: None,
+            shadowed: Default::default(),
             specs: specs.iter().map(|(a, p)| (a.to_string(), p.map(str::to_string))).collect(),
             lock: parse_lock(lock),
             impostors: Default::default(),
