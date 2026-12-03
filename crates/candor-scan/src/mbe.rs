@@ -5072,8 +5072,10 @@ pub(crate) fn t2p_open_facts(
     out
 }
 
-/// The inner attributes only a crate root (or a nightly crate) writes that are no attribute macro, beside `BUILTIN`.
+/// The inner attributes only a crate root (or a nightly crate) writes that are no attribute macro, beside `BUILTIN`; and the legacy
+/// `rustfmt_skip` (`#![cfg_attr(rustfmt, rustfmt_skip)]`, term 0.7.0's `names.rs`: an inert rustfmt marker, the first A/B's one hit).
 const T2P_INNER_BUILTIN: &[&str] = &[
+    "rustfmt_skip",
     "register_tool", "test_runner", "custom_test_frameworks", "no_builtins", "compiler_builtins", "needs_allocator", "panic_runtime",
     "needs_panic_runtime", "profiler_runtime", "no_core", "default_lib_allocator", "reexport_test_harness_main", "staged_api",
     "sanitize", "omit_gdb_pretty_printer_section", "plugin", "plugin_registrar", "allocator_internals", "patchable_function_entry",
@@ -5093,10 +5095,11 @@ fn t2p_file_attr_keys(
     out: &mut std::collections::BTreeSet<String>,
 ) {
     let sep = '\u{1f}';
+    // (the WRITTEN macro path, so one under `cfg_attr(..)` is judged by its own name)
     let inner: Vec<syn::Attribute> = file_attrs
         .iter()
         .filter(|a| matches!(a.style, syn::AttrStyle::Inner(_)))
-        .filter(|a| !a.path().get_ident().is_some_and(|i| T2P_INNER_BUILTIN.contains(&i.to_string().as_str())))
+        .filter(|a| !t2p_attr_macro(std::slice::from_ref(*a)).is_some_and(|w| T2P_INNER_BUILTIN.contains(&w.as_str())))
         .cloned()
         .collect();
     if inner.is_empty() {

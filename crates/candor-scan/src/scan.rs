@@ -3074,6 +3074,9 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     open_drop.insert(v.to_string());
                 }
                 "copyx" if counted_drop(src) => {
+                    if instr {
+                        eprintln!("T2PENC\t{src}\t{v}\tadt={}", adts.contains(v)); // §E1 REACH COUNTER (SOUNDNESS R2162)
+                    }
                     copy_void.insert(v.to_string());
                 }
                 "pmmod" if counted_mod(src) => {
