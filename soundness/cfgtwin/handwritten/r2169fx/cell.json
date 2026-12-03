@@ -1,0 +1,69 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2169fx",
+ "lib": false,
+ "note": "R2169 executed fixture: drop glue through return-position impl Trait, argument-position impl Trait, Box<dyn Trait>, nested/tuple returns and temporaries. `req` U on an e probe, N on a q twin: a silent cell is XFAIL (no engine change in this lane).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2169_ctl_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_ret_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2169_ret_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_arg_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_boxdyn_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_nested_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_tuple_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_tmp_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_underscore_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2169_bound_e",
+   "req": "U",
+   "req_typed": "U"
+  }
+ ]
+}
