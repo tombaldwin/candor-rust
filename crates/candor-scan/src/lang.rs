@@ -15831,8 +15831,11 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>) {
                 self.dirty += 1;
             } else if self.dirty == 0 {
                 for s in &b.stmts {
+                    // A NEGATIVE impl (`impl !Tr for T {}`) has no members and asserts the opposite of an implementor: never copied.
                     if let syn::Stmt::Item(syn::Item::Impl(im)) = s {
-                        self.found.push(im.clone());
+                        if !im.trait_.as_ref().is_some_and(|(bang, _, _)| bang.is_some()) {
+                            self.found.push(im.clone());
+                        }
                     }
                 }
             }
@@ -15909,6 +15912,11 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>) {
         }
         if reach_debug() {
             eprintln!("R2168HOIST\t{}", v.found.len()); // §E1 REACH COUNTER
+            for im in &v.found {
+                let tr = im.trait_.as_ref().map(|(_, p, _)| quote::ToTokens::to_token_stream(p).to_string()).unwrap_or_default();
+                let ty = quote::ToTokens::to_token_stream(&*im.self_ty).to_string();
+                eprintln!("R2168HOISTED\t{tr}\t{ty}"); // §E1 — what was copied, for the audit
+            }
         }
         let found = v
             .found
