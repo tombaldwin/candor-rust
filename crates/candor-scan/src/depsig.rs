@@ -3531,7 +3531,7 @@ impl DepSigs {
             let modpath = crate::lang::module_path(rel);
             let mut uses: HashMap<String, String> = HashMap::new();
             crate::lang::collect_item_uses(&file.items, false, &mut uses, &mut HashMap::new());
-            keys.extend(crate::mbe::t2p_open_facts(&file.items, &modpath, &uses, false));
+            keys.extend(crate::mbe::t2p_open_facts(&file.items, &file.attrs, &modpath, &uses, false));
             struct V<'a>(&'a mut std::collections::HashSet<String>);
             impl<'ast> syn::visit::Visit<'ast> for V<'_> {
                 fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
@@ -3572,6 +3572,7 @@ impl DepSigs {
         let mut decl: HashMap<String, usize> = HashMap::new();
         let mut copy: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut drop_impl: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut copy_void: std::collections::HashSet<String> = std::collections::HashSet::new();
         // SOUNDNESS R2160 — a one-segment attribute beside a derive the dependency imports or globs, or any such attribute under a
         // `#[macro_use] extern crate`, may be a macro (`cond` keys hold its evidence; a dependency's derives are not judged here), and
         // a `Copy` beside such a helper (`copyh`) is no longer proven under the latter
@@ -3622,13 +3623,19 @@ impl DepSigs {
                 "dropimpl" => {
                     drop_impl.insert(v.to_string());
                 }
+                // SOUNDNESS R2162 — a type declared inside an item an attribute macro decorates (`mbe::t2p_enclosed_keys`): open, and
+                // its `Copy` no evidence
+                "copyx" if counted(src_) => {
+                    out.open_types.insert(v.to_string());
+                    copy_void.insert(v.to_string());
+                }
                 "pmmod" if counted(src_) => {
                     out.pm_mods.insert(v.to_string());
                 }
                 _ => {}
             }
         }
-        out.open_types.retain(|t| !drop_impl.contains(t) && !(decl.get(t) == Some(&1) && copy.contains(t)));
+        out.open_types.retain(|t| !drop_impl.contains(t) && (copy_void.contains(t) || !(decl.get(t) == Some(&1) && copy.contains(t))));
         out.fn_names = fns;
         Some(out)
     }

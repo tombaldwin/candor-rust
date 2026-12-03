@@ -38,3 +38,52 @@ pub fn my_hush(_a: TokenStream, i: TokenStream) -> TokenStream { let n = name(&i
 /// R2160 control: a derive that DECLARES the helper `helped` and writes nothing; a `#[helped]` beside it is that helper
 #[proc_macro_derive(Helped, attributes(helped))]
 pub fn helped(_i: TokenStream) -> TokenStream { TokenStream::new() }
+/// R2162: an attribute on an ENCLOSING item (a `mod`, inline or out of line, a fn, an `impl`, a `const`) receives every item inside it as
+/// tokens. It drops every `#[derive(..)]` at any depth and writes a `Drop` after each unit `struct N;` it finds, beside it.
+fn strip_rec(i: TokenStream, drop: bool) -> TokenStream {
+    use proc_macro::{Delimiter, Group, TokenTree};
+    let v: Vec<TokenTree> = i.into_iter().collect();
+    let mut out: Vec<TokenTree> = Vec::new();
+    let mut k = 0;
+    let mut pending: Option<String> = None;
+    while k < v.len() {
+        match &v[k] {
+            TokenTree::Punct(p) if p.as_char() == '#' => {
+                if let Some(TokenTree::Group(g)) = v.get(k + 1) {
+                    if g.delimiter() == Delimiter::Bracket && g.stream().into_iter().next().is_some_and(|t| t.to_string() == "derive") {
+                        k += 2;
+                        continue;
+                    }
+                }
+                out.push(v[k].clone());
+            }
+            TokenTree::Ident(id) if id.to_string() == "struct" => {
+                if let Some(TokenTree::Ident(n)) = v.get(k + 1) {
+                    pending = Some(n.to_string());
+                }
+                out.push(v[k].clone());
+            }
+            TokenTree::Punct(p) if p.as_char() == ';' => {
+                out.push(v[k].clone());
+                if let Some(n) = pending.take() {
+                    if drop {
+                        out.extend(parse(format!("impl Drop for {n} {{ fn drop(&mut self) {{ {W} }} }}")));
+                    }
+                }
+            }
+            TokenTree::Group(g) => {
+                let mut ng = Group::new(g.delimiter(), strip_rec(g.stream(), drop));
+                ng.set_span(g.span());
+                out.push(ng.into());
+            }
+            other => out.push(other.clone()),
+        }
+        k += 1;
+    }
+    out.into_iter().collect()
+}
+#[proc_macro_attribute]
+pub fn strip_all_drop(_a: TokenStream, i: TokenStream) -> TokenStream { strip_rec(i, true) }
+/// pure twin: drops the derives, writes nothing
+#[proc_macro_attribute]
+pub fn strip_all_quiet(_a: TokenStream, i: TokenStream) -> TokenStream { strip_rec(i, false) }

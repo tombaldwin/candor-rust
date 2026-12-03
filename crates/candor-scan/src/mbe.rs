@@ -5050,13 +5050,122 @@ fn type_idents(ts: &TokenStream, out: &mut std::collections::BTreeSet<String>) {
 ///     defining proc-macro crate's source, a bare derive name resolved through the scope's `<globs>`), and, for
 ///     `m`, only if the crate has a `#[macro_use] extern crate` (`\u{1f}macrouse\u{1f}*\u{1f}<crate>` records one); `a` = the scope
 ///     imports the name or globs;
+///   * `\u{1f}copyx\u{1f}<src>\u{1f}<T>` — SOUNDNESS R2162: `T` is declared INSIDE an item an attribute macro decorates (an inline
+///     `mod`, nested at any depth; a fn, method, `impl`, `trait` or `const` whose body declares it; a module FILE whose first lines are
+///     `#![attr]`). The macro receives `T`'s declaration as tokens, so it may strip its `Copy` derive and write a `Drop`: an
+///     `opendrop` key with the same `<src>` is minted beside it, and where that occurrence counts the `Copy` exemption does not
+///     hold for `T`. An OUTER attribute on an OUT-OF-LINE `mod m;` receives `mod m;` and not the file (measured, rustc nightly
+///     2026-06-14, `t2p_encx_ool_ctl`), so it mints none;
 ///   * `\u{1f}adt\u{1f}*\u{1f}<T>` — every ADT leaf, so an `opendrop` name is taken only for a type this crate declares;
 ///   * `\u{1f}pmmod\u{1f}<src>\u{1f}<module>` — a module whose NAMESPACE such an item may extend (a derive or attribute macro on one of
 ///     its items, an attribute on the `mod` itself — both the module and its parent — or an item-position invocation).
-pub(crate) fn t2p_open_facts(items: &[syn::Item], modpath: &str, uses: &HashMap<String, String>, include_tests: bool) -> std::collections::BTreeSet<String> {
+pub(crate) fn t2p_open_facts(
+    items: &[syn::Item],
+    file_attrs: &[syn::Attribute],
+    modpath: &str,
+    uses: &HashMap<String, String>,
+    include_tests: bool,
+) -> std::collections::BTreeSet<String> {
     let mut out = std::collections::BTreeSet::new();
     walk_open(items, modpath, false, uses, &std::collections::HashSet::new(), include_tests, &mut out);
+    t2p_file_attr_keys(items, file_attrs, modpath, uses, &mut out);
     out
+}
+
+/// The inner attributes only a crate root (or a nightly crate) writes that are no attribute macro, beside `BUILTIN`.
+const T2P_INNER_BUILTIN: &[&str] = &[
+    "register_tool", "test_runner", "custom_test_frameworks", "no_builtins", "compiler_builtins", "needs_allocator", "panic_runtime",
+    "needs_panic_runtime", "profiler_runtime", "no_core", "default_lib_allocator", "reexport_test_harness_main", "staged_api",
+    "sanitize", "omit_gdb_pretty_printer_section", "plugin", "plugin_registrar", "allocator_internals", "patchable_function_entry",
+];
+
+/// SOUNDNESS R2162 (and R2152's `mod` position, one spelling further) — an attribute macro written as `#![attr]` at the top of a
+/// FILE decorates the module that file is (nightly `custom_inner_attributes`; EXECUTED, `t2p_encx_file_e`): it receives the module
+/// WITH its items (`pub mod ef { pub struct F; }`, measured), so it is read exactly as an outer attribute on an inline `mod`: the
+/// crate may be open (`open`), the module's namespace and its parent's may be extended (`pmmod`), its every body is the macro's
+/// output (`attrmod`), and every ADT declared in the file is in its input (`copyx`/`opendrop`). The crate root's `#![attr]` (module
+/// path `""`) is the whole root file.
+fn t2p_file_attr_keys(
+    items: &[syn::Item],
+    file_attrs: &[syn::Attribute],
+    modpath: &str,
+    uses: &HashMap<String, String>,
+    out: &mut std::collections::BTreeSet<String>,
+) {
+    let sep = '\u{1f}';
+    let inner: Vec<syn::Attribute> = file_attrs
+        .iter()
+        .filter(|a| matches!(a.style, syn::AttrStyle::Inner(_)))
+        .filter(|a| !a.path().get_ident().is_some_and(|i| T2P_INNER_BUILTIN.contains(&i.to_string().as_str())))
+        .cloned()
+        .collect();
+    if inner.is_empty() {
+        return;
+    }
+    let local: std::collections::HashSet<String> = items
+        .iter()
+        .filter(|it| !matches!(it, syn::Item::ExternCrate(e) if e.rename.as_ref().is_none_or(|(_, r)| *r == e.ident)))
+        .filter_map(|it| crate::decls::declared_item_name(it, true))
+        .collect();
+    let parent = modpath.rsplit_once("::").map_or("", |(p, _)| p);
+    for (r, a) in t2p_attr_occurrences(&inner, uses, &local) {
+        let (T2pAttrRead::Macro(target) | T2pAttrRead::MaybeHelper(target, _)) = r;
+        let args = match &a.meta {
+            syn::Meta::List(l) => Some(&l.tokens),
+            _ => None,
+        };
+        let src = format!("attr={target}~{}", t2p_flags(args, &inner, items, uses));
+        let written = t2p_attr_macro(std::slice::from_ref(a)).unwrap_or_default();
+        out.insert(format!("{sep}open{sep}{src}{sep}{written}"));
+        out.insert(format!("{sep}pmmod{sep}{src}{sep}{modpath}"));
+        if !modpath.is_empty() {
+            out.insert(format!("{sep}pmmod{sep}{src}{sep}{parent}"));
+        }
+        out.insert(format!("{sep}attrmod{sep}{}{sep}{modpath}", written.replace("::", "_")));
+        t2p_enclosed_keys(out, std::slice::from_ref(&src), |v| {
+            for it in items {
+                syn::visit::Visit::visit_item(v, it);
+            }
+        });
+    }
+}
+
+/// SOUNDNESS R2162 — an attribute macro receives the item it decorates as tokens, and with it every type DECLARED inside that item
+/// at any depth (an inline module's items, nested inline modules', a fn or method body's, a `const` initialiser's). It may strip such
+/// a type's `#[derive(Clone, Copy)]` and write a `Drop` (Fable's `s4`, EXECUTED: `#[pm::strip_mod] pub mod m { #[derive(Clone, Copy)]
+/// pub struct S; }`, silent on 0.44.3 and on main): the type is open-for-drop under that occurrence (`opendrop`, judged after the merge
+/// as an attribute's argument-named types are), and its `Copy` is no longer evidence (`copyx`). `walk` visits the decorated node.
+fn t2p_enclosed_keys(out: &mut std::collections::BTreeSet<String>, srcs: &[String], walk: impl FnOnce(&mut T2pEnclosedAdts)) {
+    if srcs.is_empty() {
+        return;
+    }
+    let mut v = T2pEnclosedAdts::default();
+    walk(&mut v);
+    let sep = '\u{1f}';
+    for src in srcs {
+        for t in &v.0 {
+            out.insert(format!("{sep}opendrop{sep}{src}{sep}{t}"));
+            out.insert(format!("{sep}copyx{sep}{src}{sep}{t}"));
+        }
+    }
+}
+
+/// The ADTs declared at any depth under a node (an out-of-line `mod m;` has no content here, as it has none in the macro's input).
+#[derive(Default)]
+struct T2pEnclosedAdts(std::collections::BTreeSet<String>);
+impl<'ast> syn::visit::Visit<'ast> for T2pEnclosedAdts {
+    fn visit_item_struct(&mut self, i: &'ast syn::ItemStruct) {
+        self.0.insert(i.ident.to_string());
+        syn::visit::visit_item_struct(self, i);
+    }
+    fn visit_item_enum(&mut self, i: &'ast syn::ItemEnum) {
+        self.0.insert(i.ident.to_string());
+        syn::visit::visit_item_enum(self, i);
+    }
+    fn visit_item_union(&mut self, i: &'ast syn::ItemUnion) {
+        self.0.insert(i.ident.to_string());
+        syn::visit::visit_item_union(self, i);
+    }
 }
 
 #[allow(clippy::too_many_lines)] // T2p: one walk over every item kind, each kind's evidence beside the others'
@@ -5174,7 +5283,12 @@ fn walk_open(
                 T2pAttrRead::Macro(target) => {
                     any_attr_macro = true;
                     let written = t2p_attr_macro(std::slice::from_ref(a)).unwrap_or_default();
-                    out.extend(attr_keys(&src_of(target.as_str(), a), &written, a, adt.as_ref()));
+                    let src = src_of(target.as_str(), a);
+                    out.extend(attr_keys(&src, &written, a, adt.as_ref()));
+                    if adt.is_none() {
+                        // SOUNDNESS R2162 — every ADT declared INSIDE this item (an inline module's, a body's) is in the macro's input
+                        t2p_enclosed_keys(out, std::slice::from_ref(&src), |v| syn::visit::Visit::visit_item(v, it));
+                    }
                 }
                 T2pAttrRead::MaybeHelper(name, always) => {
                     // whether it is a macro is decided after the merge (`cond`); so is the `Copy` exemption beside it (`copyh`)
@@ -5255,7 +5369,8 @@ fn walk_open(
             continue;
         }
         // member attributes: an `impl`'s / a `trait`'s items, an `extern` block's foreign items — every attribute macro on each
-        let member_attr = |out: &mut std::collections::BTreeSet<String>, a: &[syn::Attribute]| {
+        let member_attr = |out: &mut std::collections::BTreeSet<String>, a: &[syn::Attribute]| -> Vec<String> {
+            let mut srcs = Vec::new();
             for (r, at) in t2p_attr_occurrences(a, uses, local) {
                 let (T2pAttrRead::Macro(target) | T2pAttrRead::MaybeHelper(target, _)) = r;
                 let args = match &at.meta {
@@ -5268,7 +5383,9 @@ fn walk_open(
                 if !in_body {
                     pmmod(out, &src, modpath);
                 }
+                srcs.push(src);
             }
+            srcs
         };
         match it {
             syn::Item::Impl(im) => {
@@ -5297,11 +5414,17 @@ fn walk_open(
                 for ii in &im.items {
                     match ii {
                         syn::ImplItem::Fn(f) => {
-                            member_attr(out, &f.attrs);
+                            let srcs = member_attr(out, &f.attrs);
+                            t2p_enclosed_keys(out, &srcs, |v| syn::visit::Visit::visit_block(v, &f.block));
                             walk_block(&f.block, modpath, uses, local, include_tests, out);
                         }
-                        syn::ImplItem::Const(c) => member_attr(out, &c.attrs),
-                        syn::ImplItem::Type(t) => member_attr(out, &t.attrs),
+                        syn::ImplItem::Const(c) => {
+                            let srcs = member_attr(out, &c.attrs);
+                            t2p_enclosed_keys(out, &srcs, |v| syn::visit::Visit::visit_expr(v, &c.expr));
+                        }
+                        syn::ImplItem::Type(t) => {
+                            member_attr(out, &t.attrs);
+                        }
                         _ => {}
                     }
                 }
@@ -5310,13 +5433,21 @@ fn walk_open(
                 for ti in &tr.items {
                     match ti {
                         syn::TraitItem::Fn(f) => {
-                            member_attr(out, &f.attrs);
+                            let srcs = member_attr(out, &f.attrs);
                             if let Some(b) = &f.default {
+                                t2p_enclosed_keys(out, &srcs, |v| syn::visit::Visit::visit_block(v, b));
                                 walk_block(b, modpath, uses, local, include_tests, out);
                             }
                         }
-                        syn::TraitItem::Const(c) => member_attr(out, &c.attrs),
-                        syn::TraitItem::Type(t) => member_attr(out, &t.attrs),
+                        syn::TraitItem::Const(c) => {
+                            let srcs = member_attr(out, &c.attrs);
+                            if let Some((_, e)) = &c.default {
+                                t2p_enclosed_keys(out, &srcs, |v| syn::visit::Visit::visit_expr(v, e));
+                            }
+                        }
+                        syn::TraitItem::Type(t) => {
+                            member_attr(out, &t.attrs);
+                        }
                         _ => {}
                     }
                 }
@@ -5324,9 +5455,15 @@ fn walk_open(
             syn::Item::ForeignMod(fm) => {
                 for fi in &fm.items {
                     match fi {
-                        syn::ForeignItem::Fn(f) => member_attr(out, &f.attrs),
-                        syn::ForeignItem::Static(s) => member_attr(out, &s.attrs),
-                        syn::ForeignItem::Type(t) => member_attr(out, &t.attrs),
+                        syn::ForeignItem::Fn(f) => {
+                            member_attr(out, &f.attrs);
+                        }
+                        syn::ForeignItem::Static(s) => {
+                            member_attr(out, &s.attrs);
+                        }
+                        syn::ForeignItem::Type(t) => {
+                            member_attr(out, &t.attrs);
+                        }
                         _ => {}
                     }
                 }

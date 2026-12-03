@@ -1,0 +1,101 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "id": "t2p_enc",
+ "lib": false,
+ "note": "SOUNDNESS R2162: an attribute macro on an ENCLOSING item (an inline `mod`, nested or under `cfg_attr`; a fn, a `const _`, an `impl` whose bodies declare the type) receives the type as tokens, strips its `#[derive(Clone, Copy)]` and writes a `Drop`. The `Copy` exemption is minted per item, so it held; `t2p_enc_mod_nc_e` (no `Copy` at all) shows the type was not open-for-drop either. `t2p_enc_noattr_ctl` is the same module with no attribute (the vacuity twin: it stays PURE); the `_q` twins are the pure `strip_all_quiet` (the hedge is per-macro)",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_enc_mod_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_enc_mod_nc_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_enc_nest_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_enc_cfga_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_enc_mod_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_enc_noattr_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_enc_fn_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "q",
+   "name": "t2p_enc_fn_q",
+   "req": "N",
+   "req_typed": "N",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_enc_const_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_enc_impl_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

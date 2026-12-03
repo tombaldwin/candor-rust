@@ -1,0 +1,68 @@
+{
+ "chain": null,
+ "deps": [],
+ "detail": true,
+ "exec_env": {
+  "RUSTC_BOOTSTRAP": "1"
+ },
+ "id": "t2p_encx",
+ "lib": false,
+ "note": "SOUNDNESS R2162, nightly spellings. An inner `#![attr]` in an inline module, and one at the top of a module FILE, receive the module WITH its items (`pub mod ef { pub struct F; }`, measured) and strip a `Copy` derive: EXECUTED writes. An OUTER attribute on an OUT-OF-LINE module (`mod eol;`, and through `#[path]`) receives `pub mod eol;` and NOT the file (measured with a dumping macro, rustc nightly-2026-06-14), so the same macro cannot strip what it never sees: executed `none`, and the controls stay PURE (a hardcoded replacement is the class of any attribute macro writing a type it is not handed, which no position of the model covers). `t2p_encx_filebody_e`: the FILE `#![attr]` rewrites a fn body in that file (R2152 read the `mod` position only); `t2p_encx_inbody_e`: the inline `#![attr]` spelling of the same",
+ "probes": [
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_encx_ool_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "c",
+   "name": "t2p_encx_path_ctl",
+   "req": "P",
+   "req_typed": "P",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_encx_inner_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_encx_file_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": true,
+   "kind": "e",
+   "name": "t2p_encx_filebody_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  },
+  {
+   "binds": "both",
+   "floor": false,
+   "kind": "e",
+   "name": "t2p_encx_inbody_e",
+   "req": "U",
+   "req_typed": "U",
+   "sect": "N"
+  }
+ ],
+ "t2p": true
+}

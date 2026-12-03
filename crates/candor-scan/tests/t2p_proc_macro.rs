@@ -342,3 +342,26 @@ fn t2p_narrowing_identity_declines_a_first_segment_the_crate_shadows() {
     let x = scan("t2p_nwshx");
     assert!(hedged(&x, "t2p_nwsh_xalias_e", "may implement `shout` for `B`"), "{x:?}");
 }
+
+/// SOUNDNESS R2162 — an attribute macro on an ENCLOSING item receives every type declared inside it as tokens, so it may strip an
+/// inner `#[derive(Clone, Copy)]` and write a `Drop` (Fable's `s4`). EXECUTED in `t2p_enc` (stable spellings: an inline `mod`,
+/// nested, under `cfg_attr`, and a type with no `Copy` at all) and `t2p_encx` (nightly spellings built with RUSTC_BOOTSTRAP: an inner
+/// `#![attr]` in an inline module, one at the top of a module FILE, which also rewrites that file's fn bodies); every `_e` read
+/// ABSENT on 0.44.3 and on main. The same module with no attribute (`t2p_enc_noattr_ctl`, the vacuity twin) stays pure, and so does an
+/// OUTER attribute on an OUT-OF-LINE `mod m;` (measured: rustc hands it `mod m;`, not the file, so the macro never sees the type).
+#[test]
+fn r2162_an_attribute_macro_on_an_enclosing_item_opens_the_types_it_receives() {
+    let r = scan("t2p_enc");
+    for (p, ty) in [("t2p_enc_mod_e", "EncS"), ("t2p_enc_mod_nc_e", "EncN"), ("t2p_enc_nest_e", "EncD"), ("t2p_enc_cfga_e", "EncC")] {
+        assert!(hedged(&r, p, &format!("give `{ty}` a `Drop`")), "{p}: {r:?}");
+        assert!(!charged(&r, p), "{p} is disclosed, never charged from an expansion: {r:?}");
+    }
+    assert!(!has_unknown(&r, "t2p_enc_noattr_ctl"), "a `Copy` type no macro receives has no destructor: {r:?}");
+    let x = scan("t2p_encx");
+    assert!(hedged(&x, "t2p_encx_inner_e", "give `EncIn` a `Drop`"), "{x:?}");
+    assert!(hedged(&x, "t2p_encx_file_e", "give `EncFi` a `Drop`"), "{x:?}");
+    assert!(reached(&x, "t2p_encx_filebody_e", "on module `efb` may rewrite this body"), "{x:?}");
+    for c in ["t2p_encx_ool_ctl", "t2p_encx_path_ctl"] {
+        assert!(!has_unknown(&x, c), "{c}: an outer attribute on an out-of-line module never receives its types: {x:?}");
+    }
+}

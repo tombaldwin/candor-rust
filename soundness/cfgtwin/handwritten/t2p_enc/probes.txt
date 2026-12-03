@@ -1,0 +1,10 @@
+t2p_enc_mod_e
+t2p_enc_mod_nc_e
+t2p_enc_nest_e
+t2p_enc_cfga_e
+t2p_enc_mod_q
+t2p_enc_noattr_ctl
+t2p_enc_fn_e
+t2p_enc_fn_q
+t2p_enc_const_e
+t2p_enc_impl_e

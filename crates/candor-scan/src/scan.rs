@@ -2145,7 +2145,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 // A freshly-parsed file (or a parse failure → skip the file entirely, as before).
                 let Some(((sf, locs), read)) = r1 else { continue };
                 let _cfg_off = crate::lang::CfgOffScope::enter(cfg_off_files.contains(&rel)); // R977
-                let mut fd = file_decls(&sf.0.items, include_tests, Path::new(&rel));
+                let mut fd = file_decls(&sf.0.items, &sf.0.attrs, include_tests, Path::new(&rel));
                 // R145 — key the entry on what THIS parse read, not on what the previous one did.
                 let ch = if read.is_empty() {
                     ch
@@ -2201,7 +2201,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         }
         let Some(((sf, locs), read)) = r else { continue };
         let _cfg_off = crate::lang::CfgOffScope::enter(cfg_off_files.contains(&rel)); // R977
-        let mut fd = file_decls(&sf.0.items, include_tests, Path::new(&rel));
+        let mut fd = file_decls(&sf.0.items, &sf.0.attrs, include_tests, Path::new(&rel));
         fd.i1_claims = claims.digest();
         let ch = if read.is_empty() {
             decls_per_file[i].1.clone()
@@ -3062,6 +3062,9 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             Some(sh) => sh.names,
         };
         let counted_drop = |s: &str| (s.starts_with("attr=") && shape(s).is_none()) || proc_bangs.contains(s);
+        // SOUNDNESS R2162 — types declared inside an item an attribute macro decorates: that macro may strip their `Copy` derive, so
+        // `Copy` is no evidence against a `Drop` for them (`mbe::t2p_enclosed_keys`)
+        let mut copy_void: HashSet<String> = HashSet::new();
         for k in &merged.impl_members {
             let Some(rest) = k.strip_prefix(sep) else { continue };
             let mut it = rest.splitn(3, sep);
@@ -3069,6 +3072,9 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             match tag {
                 "opendrop" if adts.contains(v) && counted_drop(src) => {
                     open_drop.insert(v.to_string());
+                }
+                "copyx" if counted_drop(src) => {
+                    copy_void.insert(v.to_string());
                 }
                 "pmmod" if counted_mod(src) => {
                     pm_mods.insert(v.to_string());
@@ -3099,7 +3105,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             merged.impl_members.contains(&format!("{sep}copy{sep}*{sep}{t}"))
                 || (!cond_opened.contains(t) && merged.impl_members.contains(&format!("{sep}copyh{sep}*{sep}{t}")))
         };
-        open_drop.retain(|t| decl_count.get(t).copied().unwrap_or(0) != 1 || !is_copy(t));
+        open_drop.retain(|t| copy_void.contains(t) || decl_count.get(t).copied().unwrap_or(0) != 1 || !is_copy(t));
         let any_open = open_src.is_some() || !impl_open.is_empty();
         if instr {
             let mut v: Vec<&String> = open_drop.iter().collect();
@@ -5407,7 +5413,8 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         // `impl`, whose attributes the unit walk passes; a module's never reached it (`t2p_atm_call_e`, EXECUTED, ABSENT on 0.44.2).
         for e in &t2p_attr_mods {
             let Some((p, m)) = e.split_once('\u{1f}') else { continue };
-            if f.qual.starts_with(&format!("{m}::")) {
+            // (a crate root's `#![attr]`, SOUNDNESS R2162's file spelling, is module `""`: the whole crate)
+            if m.is_empty() || f.qual.starts_with(&format!("{m}::")) {
                 if candor_report::env::trace("CANDOR_T2P_INSTR") {
                     eprintln!("T2PMODUNIT\t{}\t{p}", f.qual); // §E1 REACH COUNTER, on the ADDED branch only
                 }

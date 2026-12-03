@@ -786,6 +786,79 @@ pub fn t2p_r2160_mu_q(v: Q3) {{ let _ = &v; }}
 ], 'SOUNDNESS R2160: the same one-segment attribute brought into scope by `#[macro_use] extern crate` (no `use`, no glob)',
    pm=False, deps_extra=NPM_DEP, extra=dict(NPM_FILES))
 
+# ---- SOUNDNESS R2162: an attribute macro on an ENCLOSING item receives every item inside it as tokens, so it may strip an inner
+# `#[derive(Clone, Copy)]` and write a `Drop` for a type it is not written on (Fable's executed seed `s4`)
+ENC_PRE = 'pub trait Mk { fn mk(&self); }\npub struct HF; pub struct HC; pub struct HI; pub struct HJ; pub struct HQ;\n'
+cell('t2p_enc', HDR + ENC_PRE + f'''
+#[{NPM}::strip_all_drop] pub mod em {{ #[derive(Clone, Copy)] pub struct EncS; }}
+#[{NPM}::strip_all_drop] pub mod en {{ pub struct EncN; }}
+#[{NPM}::strip_all_drop] pub mod eo {{ pub mod inner {{ #[derive(Clone, Copy)] pub struct EncD; }} }}
+#[cfg_attr(all(), {NPM}::strip_all_drop)] pub mod ec {{ #[derive(Clone, Copy)] pub struct EncC; }}
+#[{NPM}::strip_all_quiet] pub mod eq {{ #[derive(Clone, Copy)] pub struct EncQ; }}
+pub mod ev {{ #[derive(Clone, Copy)] pub struct EncV; }}
+#[{NPM}::strip_all_drop] pub fn enc_fn_host() {{ #[derive(Clone, Copy)] struct EncF; impl crate::Mk for crate::HF {{ fn mk(&self) {{ let _s = EncF; }} }} }}
+#[{NPM}::strip_all_quiet] pub fn enc_fn_host_q() {{ #[derive(Clone, Copy)] struct EncFq; impl crate::Mk for crate::HQ {{ fn mk(&self) {{ let _s = EncFq; }} }} }}
+#[{NPM}::strip_all_drop] const _: () = {{ #[derive(Clone, Copy)] struct EncK; impl crate::Mk for crate::HC {{ fn mk(&self) {{ let _s = EncK; }} }} }};
+#[{NPM}::strip_all_drop] impl HI {{ pub fn hi(&self) {{ #[derive(Clone, Copy)] struct EncI; impl crate::Mk for crate::HJ {{ fn mk(&self) {{ let _s = EncI; }} }} }} }}
+pub fn t2p_enc_mod_e(v: em::EncS) {{ let _ = &v; }}
+pub fn t2p_enc_mod_nc_e(v: en::EncN) {{ let _ = &v; }}
+pub fn t2p_enc_nest_e(v: eo::inner::EncD) {{ let _ = &v; }}
+pub fn t2p_enc_cfga_e(v: ec::EncC) {{ let _ = &v; }}
+pub fn t2p_enc_mod_q(v: eq::EncQ) {{ let _ = &v; }}
+pub fn t2p_enc_noattr_ctl(v: ev::EncV) {{ let _ = &v; }}
+pub fn t2p_enc_fn_e() {{ HF.mk() }}
+pub fn t2p_enc_fn_q() {{ HQ.mk() }}
+pub fn t2p_enc_const_e() {{ HC.mk() }}
+pub fn t2p_enc_impl_e() {{ HJ.mk() }}
+''', [
+    probe('t2p_enc_mod_e', 't2p_enc_mod_e(em::EncS)', floor=True, sect='N'),
+    probe('t2p_enc_mod_nc_e', 't2p_enc_mod_nc_e(en::EncN)', floor=True, sect='N'),
+    probe('t2p_enc_nest_e', 't2p_enc_nest_e(eo::inner::EncD)', floor=True, sect='N'),
+    probe('t2p_enc_cfga_e', 't2p_enc_cfga_e(ec::EncC)', floor=True, sect='N'),
+    probe('t2p_enc_mod_q', 't2p_enc_mod_q(eq::EncQ)', 'q', sect='N'),
+    probe('t2p_enc_noattr_ctl', 't2p_enc_noattr_ctl(ev::EncV)', 'c', req='P', sect='N'),
+    probe('t2p_enc_fn_e', None, floor=True, sect='N'), probe('t2p_enc_fn_q', None, 'q', sect='N'),
+    probe('t2p_enc_const_e', None, floor=True, sect='N'), probe('t2p_enc_impl_e', None, floor=True, sect='N'),
+], 'SOUNDNESS R2162: an attribute macro on an ENCLOSING item (an inline `mod`, nested or under `cfg_attr`; a fn, a `const _`, an `impl` whose '
+   'bodies declare the type) receives the type as tokens, strips its `#[derive(Clone, Copy)]` and writes a `Drop`. The `Copy` exemption is minted '
+   'per item, so it held; `t2p_enc_mod_nc_e` (no `Copy` at all) shows the type was not open-for-drop either. `t2p_enc_noattr_ctl` is the same '
+   'module with no attribute (the vacuity twin: it stays PURE); the `_q` twins are the pure `strip_all_quiet` (the hedge is per-macro)',
+   pm=False, deps_extra=NPM_DEP, extra=dict(NPM_FILES))
+
+# the spellings that need a nightly feature (`proc_macro_hygiene`: an attribute macro on an OUT-OF-LINE module; `custom_inner_attributes`:
+# `#![attr]`), built and executed with RUSTC_BOOTSTRAP=1 on the matrix's own toolchain (CI's `CANDOR_GEN_TOOLCHAIN`, no nightly needed)
+cell('t2p_encx', '#![feature(proc_macro_hygiene, custom_inner_attributes)]\n' + HDR + f'''
+#[{NPM}::strip_all_drop] pub mod eol;
+#[path = "enc_other.rs"] #[{NPM}::strip_all_drop] pub mod epa;
+pub mod ein {{ #![{NPM}::strip_all_drop] #[derive(Clone, Copy)] pub struct EncIn; }}
+pub mod efile;
+pub mod efb;
+mod eib {{ #![fxdep_t2p_pm::rewrite_mod] pub fn ib() {{}} }}
+pub fn t2p_encx_ool_ctl(v: eol::EncOl) {{ let _ = &v; }}
+pub fn t2p_encx_path_ctl(v: epa::EncPa) {{ let _ = &v; }}
+pub fn t2p_encx_inner_e(v: ein::EncIn) {{ let _ = &v; }}
+pub fn t2p_encx_file_e(v: efile::EncFi) {{ let _ = &v; }}
+pub fn t2p_encx_filebody_e() {{ efb::fb() }}
+pub fn t2p_encx_inbody_e() {{ eib::ib() }}
+''', [
+    probe('t2p_encx_ool_ctl', 't2p_encx_ool_ctl(eol::EncOl)', 'c', req='P', sect='N'),
+    probe('t2p_encx_path_ctl', 't2p_encx_path_ctl(epa::EncPa)', 'c', req='P', sect='N'),
+    probe('t2p_encx_inner_e', 't2p_encx_inner_e(ein::EncIn)', floor=True, sect='N'),
+    probe('t2p_encx_file_e', 't2p_encx_file_e(efile::EncFi)', floor=True, sect='N'),
+    probe('t2p_encx_filebody_e', None, floor=True, sect='N'), probe('t2p_encx_inbody_e', None, sect='N'),
+], 'SOUNDNESS R2162, nightly spellings. An inner `#![attr]` in an inline module, and one at the top of a module FILE, receive the module WITH '
+   'its items (`pub mod ef { pub struct F; }`, measured) and strip a `Copy` derive: EXECUTED writes. An OUTER attribute on an OUT-OF-LINE module '
+   '(`mod eol;`, and through `#[path]`) receives `pub mod eol;` and NOT the file (measured with a dumping macro, rustc nightly-2026-06-14), so the '
+   'same macro cannot strip what it never sees: executed `none`, and the controls stay PURE (a hardcoded replacement is the class of any '
+   'attribute macro writing a type it is not handed, which no position of the model covers). `t2p_encx_filebody_e`: the FILE `#![attr]` '
+   'rewrites a fn body in that file (R2152 read the `mod` position only); `t2p_encx_inbody_e`: the inline `#![attr]` spelling of the same',
+   pm=True, deps_extra=NPM_DEP, extra=dict(NPM_FILES, **{
+       'src/eol.rs': '#[derive(Clone, Copy)] pub struct EncOl;\n',
+       'src/enc_other.rs': '#[derive(Clone, Copy)] pub struct EncPa;\n',
+       'src/efile.rs': f'#![{NPM}::strip_all_drop]\n#[derive(Clone, Copy)] pub struct EncFi;\n',
+       'src/efb.rs': '#![fxdep_t2p_pm::rewrite_mod]\npub fn fb() {}\n',
+}), exec_env={'RUSTC_BOOTSTRAP': '1'})
+
 # ---- the curated model over the REAL registry crates (exact versions; the lock is checked in, generated `--offline`)
 REG_DEPS = {'async-trait': '"=0.1.89"', 'serde': '{ version = "=1.0.228", features = ["derive"] }', 'serde_repr': '"=0.1.20"',
             'thiserror': '"=2.0.18"', 'tracing': '"=0.1.44"', 'pin-project': '"=1.1.13"'}
