@@ -34,4 +34,5 @@ r2178_glob2_e
 r2178_cfgattr_e
 r2178_cfgparam_e
 r2178_cfgattrmac_e
+r2178_cfgattrmac_q
 r2178_localgen_e

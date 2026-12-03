@@ -18532,6 +18532,7 @@ pub fn rebound() { let (r, _): (Runner, u32) = make(); let (r, _): (u32, u32) = 
     /// consequence a mis-read entry produces, and the same discard covers every field above.)
     #[test]
     fn an_older_schema_cache_entry_is_discarded_rather_than_read_as_analysed() {
+        // rustagent-r2183 (R2183) bumped it to rev257 (a `cfg_attr` with any payload no longer declines a body-local impl's copy).
         // rustagent-r2178 (R2178) bumped it to rev256 (body-local impls spliced with their block's scope).
         // rustagent-r2168 (R2168/R2169) bumped it to rev255 (body-local impls spliced; `FnInfo::ret_drops`).
         // rustagent-r2162 (R2162) bumped it to rev254 (enclosed-ADT `copyx`/`opendrop` keys; a module file's `#![attr]`).
@@ -18617,7 +18618,7 @@ pub fn rebound() { let (r, _): (Runner, u32) = make(); let (r, _): (u32, u32) = 
             // `aborted` key at all, under the older schema token.
             let p = d.join(".candor/cache/scan-cache.json");
             let mut c: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
-            let old = c["schema"].as_str().unwrap().replace("/rev256/", &format!("/{stale}/"));
+            let old = c["schema"].as_str().unwrap().replace("/rev257/", &format!("/{stale}/"));
             assert!(old.contains(stale), "the schema rev token moved — update this test: {c}");
             c["schema"] = serde_json::Value::String(old);
             for (_, e) in c["files"].as_object_mut().unwrap() {

@@ -1139,7 +1139,8 @@ r2178fx	r2178_alias_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_cfg_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_cfgattr_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_cfgattrdoc_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
-r2178fx	r2178_cfgattrmac_e	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2178fx	r2178_cfgattrmac_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_cfgattrmac_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
 r2178fx	r2178_cfgparam_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_cfgsib_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_const_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1

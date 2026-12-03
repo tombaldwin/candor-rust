@@ -15825,8 +15825,10 @@ pub(crate) fn splice_pin_project(items: &mut Vec<syn::Item>) {
 ///   an effectful one the impl does NOT name is not carried (the `r2178_fn_q` twin).
 /// - a `#[cfg]` on any statement, expression, match arm, method or item between the host and the impl GATES the impl
 ///   and is carried onto the copy beside the host's own (a conjunction, as nesting is), as is `#[cfg_attr(p, cfg(q))]`
-///   (read as `cfg(any(not(p), q))`); a `#[cfg_attr]` there with any other non-built-in payload, or a `#[cfg]` in a
-///   position this walk does not carry, declines;
+///   (read as `cfg(any(not(p), q))`); a `#[cfg_attr]` there with any other payload (an attribute macro may rewrite what it
+///   decorates) is itself carried onto the copy (SOUNDNESS R2183), so the copy reads as any impl bearing that attribute does
+///   (`r2178_cfgattrmac_e` reads its effect, a real macro payload adds `Unknown`); a `#[cfg]` in a position this walk does
+///   not carry declines;
 /// - a header name only a block glob can answer is that glob's; where two block globs (or one beside a module glob) could
 ///   each answer it, one copy is made per candidate: a crate that compiles has exactly one answer (E0659), and every other
 ///   copy names an item that does not exist and joins nothing.
@@ -15835,7 +15837,7 @@ pub(crate) fn splice_pin_project(items: &mut Vec<syn::Item>) {
 /// trait is the block's own (`struct L; impl Tr for L`): nothing outside the block can name it, a value of it exists only
 /// by running the host (charged by containment), and a `dyn` or generic dispatch on one is disclosed (`r2178_localdyn_e`,
 /// `r2178_localgen_e` read `Unknown`); two glob-only names in one header; an item-position macro call in the block; the
-/// `cfg_attr` and uncarried-`cfg` cases above (`r2178_cfgattrmac_e`, the stated residual).
+/// uncarried-`cfg` case above.
 ///
 /// Beside that, a copy is made only where the host carries only built-in attributes besides `#[cfg]` (an attribute
 /// macro may rewrite the body; `#[test]` is a test); the host's own `#[cfg]` is carried onto the copy. An outer fn's
@@ -15849,15 +15851,12 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
         ctx_impls: Vec<syn::ItemImpl>,
         /// The `#[cfg]`s that gate it between the host and the impl.
         gate: Vec<syn::Attribute>,
-        /// A non-built-in `#[cfg_attr]` sits on that path.
-        gate_attr: bool,
     }
     struct V {
         ctx: Vec<Vec<syn::Item>>,
         ctx_impls: Vec<Vec<syn::ItemImpl>>,
         found: Vec<Found>,
         gate: Vec<syn::Attribute>,
-        gate_attr: usize,
         /// Attributes this walk has carried (by address); any other `#[cfg]`/`#[cfg_attr]` it meets declines the host.
         carried: std::collections::HashSet<usize>,
         uncarried: bool,
@@ -15865,7 +15864,7 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
     impl V {
         /// Carry `attrs`' gates for the duration of `f`.
         fn gated(&mut self, attrs: &[syn::Attribute], f: impl FnOnce(&mut Self)) {
-            let (n, ca) = (self.gate.len(), self.gate_attr);
+            let n = self.gate.len();
             for a in attrs {
                 if a.path().is_ident("cfg") {
                     self.carried.insert(a as *const syn::Attribute as usize);
@@ -15876,13 +15875,14 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
                     } else if let Some(g) = cfg_attr_gate(a) {
                         self.gate.push(g);
                     } else {
-                        self.gate_attr += 1;
+                        // Any other payload (an attribute macro may rewrite what it decorates): the attribute itself travels
+                        // onto the copy, so the copy reads as any impl carrying that attribute does (R2183).
+                        self.gate.push(a.clone());
                     }
                 }
             }
             f(self);
             self.gate.truncate(n);
-            self.gate_attr = ca;
         }
     }
     impl<'a> syn::visit::Visit<'a> for V {
@@ -15912,7 +15912,7 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
                     .flat_map(|(d, v)| v.iter().enumerate().filter(move |(j, _)| !(d + 1 == n && *j == k)).map(|(_, x)| x))
                     .cloned()
                     .collect();
-                self.found.push(Found { im: im.clone(), ctx, ctx_impls, gate: self.gate.clone(), gate_attr: self.gate_attr > 0 });
+                self.found.push(Found { im: im.clone(), ctx, ctx_impls, gate: self.gate.clone() });
             }
             syn::visit::visit_block(self, b);
             self.ctx.pop();
@@ -16103,7 +16103,6 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
             ctx_impls: Vec::new(),
             found: Vec::new(),
             gate: Vec::new(),
-            gate_attr: 0,
             carried: attrs.iter().map(|a| a as *const syn::Attribute as usize).collect(),
             uncarried: false,
         };
@@ -16130,10 +16129,6 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
         }
         let mut copies = Vec::new();
         for f in v.found {
-            if f.gate_attr {
-                trace(&f.im, "decline-cfgattr");
-                continue;
-            }
             let made = if f.ctx.is_empty() {
                 trace(&f.im, if f.gate.is_empty() { "hoist" } else { "hoist-gated" });
                 vec![f.im]

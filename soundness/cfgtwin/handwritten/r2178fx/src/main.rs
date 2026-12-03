@@ -244,12 +244,16 @@ struct HQ2;
 fn host_q2(#[cfg(unix)] _p: u8) { impl TrQ2 for HQ2 { fn go(&self) { mark!(); } } }
 pub fn r2178_cfgparam_e() { HQ2.go(); }
 
-// RESIDUAL (declined, on the R2178 reach trace; 0 corpus reach): a `#[cfg_attr]` whose payload is neither built-in nor a `cfg`
-// (an attribute macro could rewrite what it decorates) on the nested fn that holds the impl
+// (R2183) a `#[cfg_attr]` whose payload is neither built-in nor a `cfg` (an attribute macro could rewrite what it decorates) on
+// the nested fn that holds the impl: the attribute travels onto the copy; its `_q` twin is pure under the same attribute
 trait TrM2 { fn go(&self); }
 struct HM2;
 fn host_m2() { #[cfg_attr(any(), ignore)] fn inner_m2() { impl TrM2 for HM2 { fn go(&self) { mark!(); } } } inner_m2(); }
 pub fn r2178_cfgattrmac_e() { HM2.go(); }
+trait TrM2q { fn go(&self); }
+struct HM2q;
+fn host_m2q() { #[cfg_attr(any(), ignore)] fn inner_m2q() { impl TrM2q for HM2q { fn go(&self) { let _ = std::hint::black_box(4u8); } } } inner_m2q(); }
+pub fn r2178_cfgattrmac_q() { HM2q.go(); }
 
 fn main() {
     let a = std::env::args().nth(1).unwrap();
@@ -265,10 +269,10 @@ fn main() {
         "r2178_globbody_e" => r2178_globbody_e(), "r2178_globonly_e" => r2178_globonly_e(), "r2178_gateon_e" => r2178_gateon_e(),
         "r2178_gateoff_q" => r2178_gateoff_q(), "r2178_gatemod_q" => r2178_gatemod_q(), "r2178_cfgsib_e" => r2178_cfgsib_e(), "r2178_cfgattrdoc_e" => r2178_cfgattrdoc_e(),
         "r2178_rkyv_e" => r2178_rkyv_e(), "r2178_glob2_e" => r2178_glob2_e(), "r2178_cfgattr_e" => r2178_cfgattr_e(),
-        "r2178_cfgparam_e" => r2178_cfgparam_e(), "r2178_cfgattrmac_e" => r2178_cfgattrmac_e(), "r2178_localgen_e" => r2178_localgen_e(mk_n2()),
+        "r2178_cfgparam_e" => r2178_cfgparam_e(), "r2178_cfgattrmac_e" => r2178_cfgattrmac_e(), "r2178_cfgattrmac_q" => r2178_cfgattrmac_q(), "r2178_localgen_e" => r2178_localgen_e(mk_n2()),
         _ => panic!(),
     }
     let _ = (host_a as fn(), host_aq as fn(), host_c as fn(), host_cq as fn(), host_d as fn(), host_e as fn(), host_g as fn(),
              host_h as fn(), host_j as fn(), host_l as fn(), host_v as fn(), host_o as fn(), host_r as fn(), host_s as fn(),
-             host_p2 as fn(), host_t as fn(), host_t2 as fn(), host_w as fn(), host_z as fn(), host_q2 as fn(u8), host_m2 as fn());
+             host_p2 as fn(), host_t as fn(), host_t2 as fn(), host_w as fn(), host_z as fn(), host_q2 as fn(u8), host_m2 as fn(), host_m2q as fn());
 }
