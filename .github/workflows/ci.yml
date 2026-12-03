@@ -588,6 +588,11 @@ jobs:
         run: |
           RUSTFLAGS= cargo +1.99.1 build --release -p candor-scan
           python3 soundness/cfgtwin/run.py target/release/candor-scan --col cand --typer crates/candor-rust-typer/target/release/candor-rust-typer --cells 't2p_*' --gates
+      # SOUNDNESS R2157: wherever the default arm hedges a T2p cell, the typer's own answer for that site must be a refusal (T2b's removal
+      # reads these answers). Each cell is typed from a copy with a generated Cargo.lock (deps full, as a removal needs); the table records
+      # the verdict per probe, a TYPED one must carry a written explanation, and no-macro controls must read TYPED.
+      - name: T2p typer refusal (the typer's macro detector covers the default arm's hedges)
+        run: CANDOR_TYPER_TEST_TOOLCHAIN=1.99.1 python3 soundness/t2p/typer_refusal.py --typer crates/candor-rust-typer/target/release/candor-rust-typer
 
   # The stable crates on macOS — cheap cross-OS coverage for the surface adopters `cargo install`
   # (scan/query/report/classify only; the dylint lint + soundness lanes stay Linux-only — the pinned
