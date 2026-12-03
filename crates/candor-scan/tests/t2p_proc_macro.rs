@@ -365,3 +365,29 @@ fn r2162_an_attribute_macro_on_an_enclosing_item_opens_the_types_it_receives() {
         assert!(!has_unknown(&x, c), "{c}: an outer attribute on an out-of-line module never receives its types: {x:?}");
     }
 }
+
+/// SOUNDNESS R2162, the file `#![attr]` reading's exclusion: `#![cfg_attr(rustfmt, rustfmt_skip)]` at the top of a module file
+/// (term 0.7.0's `names.rs`, the first corpus A/B's only hit) is an inert rustfmt marker, so it opens neither the file's types nor
+/// its bodies. The control is the same file under an uncurated `#![pm::rewrite]`, which does both.
+#[test]
+fn r2162_a_file_rustfmt_skip_marker_opens_nothing_but_a_file_attribute_macro_does() {
+    let mk = |inner: &str| -> Rows {
+        let d = tmp("r2162file");
+        std::fs::create_dir_all(d.join("src")).unwrap();
+        std::fs::write(d.join("Cargo.toml"), "[package]\nname = \"r2162f\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n").unwrap();
+        std::fs::write(
+            d.join("src/main.rs"),
+            "mod names;\npub fn probe_drop(v: names::N) { let _ = &v; }\npub fn probe_body() { names::body() }\nfn main() {}\n",
+        )
+        .unwrap();
+        std::fs::write(d.join("src/names.rs"), format!("{inner}\n#[derive(Clone, Copy)] pub struct N;\npub fn body() {{}}\n")).unwrap();
+        let r = scan_dir(&d);
+        let _ = std::fs::remove_dir_all(&d);
+        r
+    };
+    let skip = mk("#![cfg_attr(rustfmt, rustfmt_skip)]");
+    assert!(!has_unknown(&skip, "probe_drop") && !has_unknown(&skip, "probe_body"), "{skip:?}");
+    let ctl = mk("#![pm::rewrite]");
+    assert!(hedged(&ctl, "probe_drop", "give `N` a `Drop`"), "{ctl:?}");
+    assert!(reached(&ctl, "probe_body", "on module `names` may rewrite this body"), "{ctl:?}");
+}
