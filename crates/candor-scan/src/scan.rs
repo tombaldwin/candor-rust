@@ -2049,7 +2049,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             crate::mbe::splice_sea_orm_entities(&mut file.items); // R1605
         }
         if text.contains("impl") {
-            crate::lang::splice_nested_impls(&mut file.items); // R2168 — after every splice, so a spliced body's nested impl is read too
+            crate::lang::splice_nested_impls(&mut file.items, rel); // R2168 — after every splice, so a spliced body's nested impl is read too
         }
         let mut locs = Vec::new();
         fn_locs(&file.items, rel, include_tests, &mut locs);
@@ -3589,7 +3589,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                         crate::mbe::splice_sea_orm_entities(&mut f.items); // R1605 — the round-2 twin
                     }
                     if t.contains("impl") {
-                        crate::lang::splice_nested_impls(&mut f.items); // R2168 — the round-2 twin
+                        crate::lang::splice_nested_impls(&mut f.items, rel); // R2168 — the round-2 twin
                     }
                     Some(f)
                 })

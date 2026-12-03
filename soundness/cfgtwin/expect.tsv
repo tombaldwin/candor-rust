@@ -1109,7 +1109,7 @@ r2	r2_ref_e	Fs	-	E	E	U0F0	U0F1	U0F1
 r2	r2_rev_e	Fs	-	E	E	U0F0	U0F1	U0F1		
 r2	r2_trpath_e	Fs	E	E	E	U0F1	U0F1	U0F1		
 r2	r2_ufcs_e	Fs	E	E	E	U0F1	U0F1	U0F1		
-r2168fx	r2168_blockuse_e	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2168fx	r2168_blockuse_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2168fx	r2168_cfghost_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2168fx	r2168_closure_e	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
 r2168fx	r2168_const_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
@@ -1135,6 +1135,39 @@ r2169fx	r2169_rpitit_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2169fx	r2169_tmp_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2169fx	r2169_tuple_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2169fx	r2169_underscore_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_alias_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_cfg_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_cfgattrdoc_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_cfgsib_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_const_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_extern_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_fn_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_fn_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2178fx	r2178_gatemod_q	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+r2178fx	r2178_gateoff_q	none	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_gateon_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_generic_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_glob_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_glob_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2178fx	r2178_globbody_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_globonly_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_inherent_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_localdyn_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+r2178fx	r2178_localgen_e	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+r2178fx	r2178_localty_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_macro_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_method_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_mod_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_nested_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_rkyv_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_struct_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_ufcs_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_use_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_use_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2178fx	r2178_usehdr_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_usehdr_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2178fx	r2178_userename_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_vac_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
 r3	r3_child_e	Fs	-	U	U	U0F0	U1F0	U1F0		
 r3	r3_export_e	Fs	-	U	U	U0F0	U1F0	U1F0		
 r3	r3_inline_e	Fs	-	U	U	U0F0	U1F0	U1F0		

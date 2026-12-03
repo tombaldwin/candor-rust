@@ -1,0 +1,207 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2178fx",
+ "lib": false,
+ "note": "R2178 executed fixture: an impl inside a block that ALSO declares an item (use, fn, macro_rules!, struct, const, extern crate, type alias, glob use, mod, a cfg'd use), or sits under a cfg between its host and itself, its method called from a probe elsewhere. `req` U on an e probe, N on a q twin (gateoff_q: an effectful impl gated OFF beside a pure gated-on twin). gateoff_q/gatemod_q: the family reads BOTH arms of a cfg twin (module-level control gatemod_q reads E on 0.44.3), so N|E; the body-local spelling must read as its module-level twin does.",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2178_use_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2178_use_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_usehdr_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2178_usehdr_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_userename_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_fn_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2178_fn_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_macro_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_struct_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_const_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_extern_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_localty_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_method_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_nested_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_generic_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_inherent_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_ufcs_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2178_vac_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_alias_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_glob_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2178_glob_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_mod_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_cfg_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_localdyn_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_globbody_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_globonly_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_gateon_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2178_gateoff_q",
+   "req": "N|E",
+   "req_typed": "N|E"
+  },
+  {
+   "kind": "q",
+   "name": "r2178_gatemod_q",
+   "req": "N|E",
+   "req_typed": "N|E"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_cfgsib_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_cfgattrdoc_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_rkyv_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_localgen_e",
+   "req": "U",
+   "req_typed": "U"
+  }
+ ]
+}
