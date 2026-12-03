@@ -62,7 +62,8 @@ fn r2178_a_body_local_impl_in_a_block_that_declares_items_mints_its_units() {
         "r2178_use_e", "r2178_usehdr_e", "r2178_userename_e", "r2178_fn_e", "r2178_macro_e", "r2178_struct_e", "r2178_const_e",
         "r2178_extern_e", "r2178_localty_e", "r2178_method_e", "r2178_nested_e", "r2178_generic_e", "r2178_inherent_e",
         "r2178_ufcs_e", "r2178_alias_e", "r2178_glob_e", "r2178_mod_e", "r2178_cfg_e", "r2178_globbody_e", "r2178_globonly_e",
-        "r2178_gateon_e", "r2178_cfgsib_e", "r2178_cfgattrdoc_e", "r2178_rkyv_e",
+        "r2178_gateon_e", "r2178_cfgsib_e", "r2178_cfgattrdoc_e", "r2178_rkyv_e", "r2178_glob2_e", "r2178_cfgattr_e",
+        "r2178_cfgparam_e",
     ] {
         assert!(has(&r, p, "Fs"), "`{p}` runs an in-block impl's write (executed) and was silent:\n{r:#?}");
     }
@@ -75,6 +76,9 @@ fn r2178_a_body_local_impl_in_a_block_that_declares_items_mints_its_units() {
     for p in ["r2178_localdyn_e", "r2178_localgen_e"] {
         assert!(row(&r, p).is_some_and(|i| !i.is_empty()), "`{p}` dispatches on a block-local type's impl and read nothing:\n{r:#?}");
     }
+    // The one declined class with a probe (an attribute-macro-capable `cfg_attr` on the path) is the stated residual: it stays as
+    // silent as on 0.44.3, and this assertion moves when it is closed.
+    assert!(row(&r, "r2178_cfgattrmac_e").is_none_or(|i| i.is_empty()), "the stated residual moved — update the row:\n{r:#?}");
     // A gate between the host and the impl is carried: the body-local cfg twin reads exactly as its module-level spelling does.
     assert_eq!(row(&r, "r2178_gateoff_q"), row(&r, "r2178_gatemod_q"), "the body-local cfg twin must read as the module-level one:\n{r:#?}");
 }

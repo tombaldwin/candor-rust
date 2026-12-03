@@ -1137,7 +1137,10 @@ r2169fx	r2169_tuple_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2169fx	r2169_underscore_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_alias_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_cfg_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_cfgattr_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_cfgattrdoc_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_cfgattrmac_e	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2178fx	r2178_cfgparam_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_cfgsib_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_const_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_extern_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
@@ -1147,6 +1150,7 @@ r2178fx	r2178_gatemod_q	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
 r2178fx	r2178_gateoff_q	none	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_gateon_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_generic_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2178fx	r2178_glob2_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_glob_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_glob_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
 r2178fx	r2178_globbody_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1

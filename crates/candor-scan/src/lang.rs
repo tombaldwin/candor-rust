@@ -15824,13 +15824,18 @@ pub(crate) fn splice_pin_project(items: &mut Vec<syn::Item>) {
 ///   item is charged to the body that holds it, so a named body-local `fn` is charged to the method that names it, and
 ///   an effectful one the impl does NOT name is not carried (the `r2178_fn_q` twin).
 /// - a `#[cfg]` on any statement, expression, match arm, method or item between the host and the impl GATES the impl
-///   and is carried onto the copy beside the host's own (a conjunction, as nesting is); a `#[cfg_attr]` there whose
-///   payload is not built-in, or a `#[cfg]` in a position this walk does not carry, declines the host.
+///   and is carried onto the copy beside the host's own (a conjunction, as nesting is), as is `#[cfg_attr(p, cfg(q))]`
+///   (read as `cfg(any(not(p), q))`); a `#[cfg_attr]` there with any other non-built-in payload, or a `#[cfg]` in a
+///   position this walk does not carry, declines;
+/// - a header name only a block glob can answer is that glob's; where two block globs (or one beside a module glob) could
+///   each answer it, one copy is made per candidate: a crate that compiles has exactly one answer (E0659), and every other
+///   copy names an item that does not exist and joins nothing.
 ///
 /// Declined, each named on the reach trace (`R2178`, one line per impl per parse round): an impl whose self type or
 /// trait is the block's own (`struct L; impl Tr for L`): nothing outside the block can name it, a value of it exists only
-/// by running the host (charged by containment), and a `dyn` dispatch on one is disclosed (`r2178_localdyn_e` reads
-/// `Unknown`); a header name two glob `use`s in the block could each answer; an item-position macro call in the block.
+/// by running the host (charged by containment), and a `dyn` or generic dispatch on one is disclosed (`r2178_localdyn_e`,
+/// `r2178_localgen_e` read `Unknown`); two glob-only names in one header; an item-position macro call in the block; the
+/// `cfg_attr` and uncarried-`cfg` cases above (`r2178_cfgattrmac_e`, the stated residual).
 ///
 /// Beside that, a copy is made only where the host carries only built-in attributes besides `#[cfg]` (an attribute
 /// macro may rewrite the body; `#[test]` is a test); the host's own `#[cfg]` is carried onto the copy. An outer fn's
@@ -15867,7 +15872,10 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
                     self.gate.push(a.clone());
                 } else if a.path().is_ident("cfg_attr") {
                     self.carried.insert(a as *const syn::Attribute as usize);
-                    if !builtin_cfg_attr(a) {
+                    if builtin_cfg_attr(a) {
+                    } else if let Some(g) = cfg_attr_gate(a) {
+                        self.gate.push(g);
+                    } else {
                         self.gate_attr += 1;
                     }
                 }
@@ -15920,7 +15928,13 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
             self.gated(&m.attrs, |v| syn::visit::visit_stmt_macro(v, m));
         }
         fn visit_expr(&mut self, e: &'a syn::Expr) {
-            self.gated(expr_attrs(e), |v| syn::visit::visit_expr(v, e));
+            self.gated(every_expr_attr(e), |v| syn::visit::visit_expr(v, e));
+        }
+        fn visit_impl_item_const(&mut self, c: &'a syn::ImplItemConst) {
+            self.gated(&c.attrs, |v| syn::visit::visit_impl_item_const(v, c));
+        }
+        fn visit_trait_item_const(&mut self, c: &'a syn::TraitItemConst) {
+            self.gated(&c.attrs, |v| syn::visit::visit_trait_item_const(v, c));
         }
         fn visit_arm(&mut self, a: &'a syn::Arm) {
             self.gated(&a.attrs, |v| syn::visit::visit_arm(v, a));
@@ -15941,6 +15955,21 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
         }
         fn visit_variant(&mut self, x: &'a syn::Variant) {
             self.gated(&x.attrs, |v| syn::visit::visit_variant(v, x));
+        }
+        fn visit_pat_type(&mut self, x: &'a syn::PatType) {
+            self.gated(&x.attrs, |v| syn::visit::visit_pat_type(v, x));
+        }
+        fn visit_receiver(&mut self, x: &'a syn::Receiver) {
+            self.gated(&x.attrs, |v| syn::visit::visit_receiver(v, x));
+        }
+        fn visit_type_param(&mut self, x: &'a syn::TypeParam) {
+            self.gated(&x.attrs, |v| syn::visit::visit_type_param(v, x));
+        }
+        fn visit_lifetime_param(&mut self, x: &'a syn::LifetimeParam) {
+            self.gated(&x.attrs, |v| syn::visit::visit_lifetime_param(v, x));
+        }
+        fn visit_const_param(&mut self, x: &'a syn::ConstParam) {
+            self.gated(&x.attrs, |v| syn::visit::visit_const_param(v, x));
         }
         fn visit_attribute(&mut self, a: &'a syn::Attribute) {
             if (a.path().is_ident("cfg") || a.path().is_ident("cfg_attr")) && !self.carried.contains(&(a as *const syn::Attribute as usize)) {
@@ -15967,6 +15996,72 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
             return false;
         };
         args.len() >= 2 && args.iter().skip(1).all(|m| builtin_path(m.path()))
+    }
+    /// `#[cfg_attr(p, cfg(q1), .., allow(..))]` — payloads that are `cfg`s (and built-ins) gate exactly as `#[cfg(any(not(p),
+    /// all(q1, ..)))]` does. `None` for any other payload (an attribute macro may rewrite what it decorates).
+    fn cfg_attr_gate(a: &syn::Attribute) -> Option<syn::Attribute> {
+        let list = a.meta.require_list().ok()?;
+        let args = list.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated).ok()?;
+        let mut it = args.iter();
+        let pred = it.next()?;
+        let mut qs = Vec::new();
+        for m in it {
+            if m.path().is_ident("cfg") {
+                qs.push(m.require_list().ok()?.tokens.clone());
+            } else if !builtin_path(m.path()) {
+                return None;
+            }
+        }
+        if qs.is_empty() {
+            return None;
+        }
+        Some(syn::parse_quote!(#[cfg(any(not(#pred), all(#(#qs),*)))]))
+    }
+    /// Every expression's outer attributes (`expr_attrs` answers only the statement-position ones).
+    fn every_expr_attr(e: &syn::Expr) -> &[syn::Attribute] {
+        use syn::Expr as E;
+        match e {
+            E::Array(x) => &x.attrs,
+            E::Assign(x) => &x.attrs,
+            E::Async(x) => &x.attrs,
+            E::Await(x) => &x.attrs,
+            E::Binary(x) => &x.attrs,
+            E::Block(x) => &x.attrs,
+            E::Break(x) => &x.attrs,
+            E::Call(x) => &x.attrs,
+            E::Cast(x) => &x.attrs,
+            E::Closure(x) => &x.attrs,
+            E::Const(x) => &x.attrs,
+            E::Continue(x) => &x.attrs,
+            E::Field(x) => &x.attrs,
+            E::ForLoop(x) => &x.attrs,
+            E::Group(x) => &x.attrs,
+            E::If(x) => &x.attrs,
+            E::Index(x) => &x.attrs,
+            E::Infer(x) => &x.attrs,
+            E::Let(x) => &x.attrs,
+            E::Lit(x) => &x.attrs,
+            E::Loop(x) => &x.attrs,
+            E::Macro(x) => &x.attrs,
+            E::Match(x) => &x.attrs,
+            E::MethodCall(x) => &x.attrs,
+            E::Paren(x) => &x.attrs,
+            E::Path(x) => &x.attrs,
+            E::Range(x) => &x.attrs,
+            E::RawAddr(x) => &x.attrs,
+            E::Reference(x) => &x.attrs,
+            E::Repeat(x) => &x.attrs,
+            E::Return(x) => &x.attrs,
+            E::Struct(x) => &x.attrs,
+            E::Try(x) => &x.attrs,
+            E::TryBlock(x) => &x.attrs,
+            E::Tuple(x) => &x.attrs,
+            E::Unary(x) => &x.attrs,
+            E::Unsafe(x) => &x.attrs,
+            E::While(x) => &x.attrs,
+            E::Yield(x) => &x.attrs,
+            _ => &[],
+        }
     }
     fn builtin_attrs(attrs: &[syn::Attribute]) -> bool {
         attrs.iter().all(|a| builtin_path(a.path()) || (a.path().is_ident("cfg_attr") && builtin_cfg_attr(a)))
@@ -16039,14 +16134,19 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
                 trace(&f.im, "decline-cfgattr");
                 continue;
             }
-            let mut im = if f.ctx.is_empty() {
+            let made = if f.ctx.is_empty() {
                 trace(&f.im, if f.gate.is_empty() { "hoist" } else { "hoist-gated" });
-                f.im
+                vec![f.im]
             } else {
                 match scoped_impl_copy(&f.im, &f.ctx, &f.ctx_impls, &module) {
-                    Ok(im) => {
-                        trace(&f.im, if f.gate.is_empty() { "hoist-scoped" } else { "hoist-scoped-gated" });
-                        im
+                    Ok(v) => {
+                        let class = match (v.len() > 1, f.gate.is_empty()) {
+                            (true, _) => "hoist-scoped-globs",
+                            (false, true) => "hoist-scoped",
+                            (false, false) => "hoist-scoped-gated",
+                        };
+                        trace(&f.im, class);
+                        v
                     }
                     Err(why) => {
                         trace(&f.im, why);
@@ -16054,11 +16154,13 @@ pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>, rel: &str) {
                     }
                 }
             };
-            let mut a = cfgs.clone();
-            a.extend(f.gate);
-            a.append(&mut im.attrs);
-            im.attrs = a;
-            copies.push(im);
+            for mut im in made {
+                let mut a = cfgs.clone();
+                a.extend(f.gate.iter().cloned());
+                a.append(&mut im.attrs);
+                im.attrs = a;
+                copies.push(im);
+            }
         }
         if !copies.is_empty() {
             adds.push((i, copies));
@@ -16187,7 +16289,7 @@ fn scoped_impl_copy(
     ctx: &[syn::Item],
     ctx_impls: &[syn::ItemImpl],
     module: &ModuleNames,
-) -> Result<syn::ItemImpl, &'static str> {
+) -> Result<Vec<syn::ItemImpl>, &'static str> {
     use std::collections::{HashMap, HashSet};
     // What each declaring item binds. A later (inner) block's binding shadows an outer one's.
     let mut uses: HashMap<String, (syn::Path, bool)> = HashMap::new(); // name -> (target, the `use` carries a gate)
@@ -16258,6 +16360,9 @@ fn scoped_impl_copy(
         local: &'u HashSet<String>,
         skip: HashSet<String>,
         fail: Option<&'static str>,
+        /// Which block glob answers a name only a glob can (`Some(globs.len())` and above: none of them, as written).
+        pick: Option<usize>,
+        ambiguous: HashSet<String>,
     }
     impl Sub<'_> {
         /// Rewrite `p`'s head; the number of segments added at the front.
@@ -16287,10 +16392,21 @@ fn scoped_impl_copy(
                     t.segments.push(syn::PathSegment::from(first.ident.clone()));
                     t
                 }
-                None => {
-                    self.fail.get_or_insert("decline-glob");
-                    return 0;
-                }
+                // Two block globs (or one beside a module glob) could answer it. A crate that compiles has exactly one
+                // answer (two globs exporting one used name is E0659), so one copy is made per candidate: the real one
+                // keys the real item, every other names an item that does not exist and joins nothing.
+                None => match self.pick {
+                    None => {
+                        self.ambiguous.insert(h);
+                        return 0;
+                    }
+                    Some(g) if g < self.globs.len() => {
+                        let mut t = self.globs[g].clone();
+                        t.segments.push(syn::PathSegment::from(first.ident.clone()));
+                        t
+                    }
+                    Some(_) => return 0,
+                },
             };
             // A target whose own head the block declares (`use Local::Variant`) names what only the block can see.
             if target.leading_colon.is_none() && target.segments.first().is_some_and(|s| self.local.contains(&s.ident.to_string())) {
@@ -16352,8 +16468,19 @@ fn scoped_impl_copy(
         }
     }
     let impl_g = generic_names(&im.generics);
+    let header = |pick: Option<usize>| -> Result<(syn::ItemImpl, HashSet<String>), &'static str> {
     let mut out = im.clone();
-    let mut sub = Sub { uses: &uses, aliases: &aliases, globs: &globs, module, local: &local_heads, skip: impl_g.clone(), fail: None };
+    let mut sub = Sub {
+        uses: &uses,
+        aliases: &aliases,
+        globs: &globs,
+        module,
+        local: &local_heads,
+        skip: impl_g.clone(),
+        fail: None,
+        pick,
+        ambiguous: HashSet::new(),
+    };
     if let Some((_, p, _)) = &mut out.trait_ {
         syn::visit_mut::VisitMut::visit_path_mut(&mut sub, p);
     }
@@ -16392,6 +16519,15 @@ fn scoped_impl_copy(
     if let Some(why) = sub.fail {
         return Err(why);
     }
+    Ok((out, sub.ambiguous))
+    };
+    let (first, ambiguous) = header(None)?;
+    let heads: Vec<syn::ItemImpl> = match ambiguous.len() {
+        0 => vec![first],
+        // Names from different globs in one header would need every combination: declined.
+        1 => (0..globs.len() + usize::from(module.glob)).map(|g| header(Some(g)).map(|h| h.0)).collect::<Result<_, _>>()?,
+        _ => return Err("decline-glob"),
+    };
     // The body scope: every `use`/`extern crate`/`macro_rules!`, and each other item the impl names, transitively.
     fn idents(ts: proc_macro2::TokenStream, out: &mut HashSet<String>) {
         for t in ts {
@@ -16446,16 +16582,19 @@ fn scoped_impl_copy(
         .map(|(it, _)| syn::Stmt::Item(it.clone()))
         .chain(ctx_impls.iter().zip(&take_impl).filter(|(_, t)| **t).map(|(oi, _)| syn::Stmt::Item(syn::Item::Impl(oi.clone()))))
         .collect();
+    let mut heads = heads;
     if !scope.is_empty() {
-        for ii in out.items.iter_mut() {
-            if let syn::ImplItem::Fn(m) = ii {
-                let mut stmts = scope.clone();
-                stmts.append(&mut m.block.stmts);
-                m.block.stmts = stmts;
+        for out in heads.iter_mut() {
+            for ii in out.items.iter_mut() {
+                if let syn::ImplItem::Fn(m) = ii {
+                    let mut stmts = scope.clone();
+                    stmts.append(&mut m.block.stmts);
+                    m.block.stmts = stmts;
+                }
             }
         }
     }
-    Ok(out)
+    Ok(heads)
 }
 
 /// SOUNDNESS R297/R195 — the OWNED types a declared type holds by value: the type's own path and,

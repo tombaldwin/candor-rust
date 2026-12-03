@@ -14,6 +14,7 @@ pub mod tmod {
     pub trait TrP3 { fn go(&self); }
     pub trait TrX { type E; fn go(&self) -> Result<(), Self::E>; }
 }
+pub mod g2mod { pub trait TrY { fn go(&self); } }
 pub mod gmod { pub fn gwrite() { std::fs::write(std::env::var("MARK").unwrap(), b"x").unwrap(); } }
 use tmod::{TrB, TrBq, TrB2, TrM, TrP, TrPq, TrX};
 
@@ -226,6 +227,30 @@ trait TrN2 { fn go(&self); }
 fn mk_n2() -> impl TrN2 { struct LN2; impl TrN2 for LN2 { fn go(&self) { mark!(); } } LN2 }
 pub fn r2178_localgen_e<T: TrN2>(t: T) { t.go(); }
 
+// (two globs) two block globs that could each answer the trait: one copy per candidate, the real one keys the real trait
+struct HY;
+const _: () = { use crate::g2mod::*; use crate::gmod::*; impl TrY for HY { fn go(&self) { mark!(); } } };
+pub fn r2178_glob2_e() { use crate::g2mod::TrY as _; HY.go(); }
+
+// (cfg_attr carrying a cfg) the statement that holds the impl is gated through `#[cfg_attr(p, cfg(q))]` on the statement that holds the impl
+trait TrZ { fn go(&self); }
+struct HZ;
+fn host_z() { #[cfg_attr(not(unix), cfg(any()))] { impl TrZ for HZ { fn go(&self) { mark!(); } } } }
+pub fn r2178_cfgattr_e() { HZ.go(); }
+
+// (cfg on a host parameter) a gate that gates nothing the walk copies
+trait TrQ2 { fn go(&self); }
+struct HQ2;
+fn host_q2(#[cfg(unix)] _p: u8) { impl TrQ2 for HQ2 { fn go(&self) { mark!(); } } }
+pub fn r2178_cfgparam_e() { HQ2.go(); }
+
+// RESIDUAL (declined, on the R2178 reach trace; 0 corpus reach): a `#[cfg_attr]` whose payload is neither built-in nor a `cfg`
+// (an attribute macro could rewrite what it decorates) on the nested fn that holds the impl
+trait TrM2 { fn go(&self); }
+struct HM2;
+fn host_m2() { #[cfg_attr(any(), ignore)] fn inner_m2() { impl TrM2 for HM2 { fn go(&self) { mark!(); } } } inner_m2(); }
+pub fn r2178_cfgattrmac_e() { HM2.go(); }
+
 fn main() {
     let a = std::env::args().nth(1).unwrap();
     match a.as_str() {
@@ -239,10 +264,11 @@ fn main() {
         "r2178_mod_e" => r2178_mod_e(), "r2178_cfg_e" => r2178_cfg_e(), "r2178_localdyn_e" => r2178_localdyn_e(mk_n()),
         "r2178_globbody_e" => r2178_globbody_e(), "r2178_globonly_e" => r2178_globonly_e(), "r2178_gateon_e" => r2178_gateon_e(),
         "r2178_gateoff_q" => r2178_gateoff_q(), "r2178_gatemod_q" => r2178_gatemod_q(), "r2178_cfgsib_e" => r2178_cfgsib_e(), "r2178_cfgattrdoc_e" => r2178_cfgattrdoc_e(),
-        "r2178_rkyv_e" => r2178_rkyv_e(), "r2178_localgen_e" => r2178_localgen_e(mk_n2()),
+        "r2178_rkyv_e" => r2178_rkyv_e(), "r2178_glob2_e" => r2178_glob2_e(), "r2178_cfgattr_e" => r2178_cfgattr_e(),
+        "r2178_cfgparam_e" => r2178_cfgparam_e(), "r2178_cfgattrmac_e" => r2178_cfgattrmac_e(), "r2178_localgen_e" => r2178_localgen_e(mk_n2()),
         _ => panic!(),
     }
     let _ = (host_a as fn(), host_aq as fn(), host_c as fn(), host_cq as fn(), host_d as fn(), host_e as fn(), host_g as fn(),
              host_h as fn(), host_j as fn(), host_l as fn(), host_v as fn(), host_o as fn(), host_r as fn(), host_s as fn(),
-             host_p2 as fn(), host_t as fn(), host_t2 as fn(), host_w as fn());
+             host_p2 as fn(), host_t as fn(), host_t2 as fn(), host_w as fn(), host_z as fn(), host_q2 as fn(u8), host_m2 as fn());
 }

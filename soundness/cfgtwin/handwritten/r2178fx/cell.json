@@ -3,7 +3,7 @@
  "deps": [],
  "id": "r2178fx",
  "lib": false,
- "note": "R2178 executed fixture: an impl inside a block that ALSO declares an item (use, fn, macro_rules!, struct, const, extern crate, type alias, glob use, mod, a cfg'd use), or sits under a cfg between its host and itself, its method called from a probe elsewhere. `req` U on an e probe, N on a q twin (gateoff_q: an effectful impl gated OFF beside a pure gated-on twin). gateoff_q/gatemod_q: the family reads BOTH arms of a cfg twin (module-level control gatemod_q reads E on 0.44.3), so N|E; the body-local spelling must read as its module-level twin does.",
+ "note": "R2178 executed fixture: an impl inside a block that ALSO declares an item (use, fn, macro_rules!, struct, const, extern crate, type alias, glob use, mod, a cfg'd use), or sits under a cfg between its host and itself, its method called from a probe elsewhere. `req` U on an e probe, N on a q twin (gateoff_q: an effectful impl gated OFF beside a pure gated-on twin). gateoff_q/gatemod_q: the family reads BOTH arms of a cfg twin (module-level control gatemod_q reads E on 0.44.3), so N|E; the body-local spelling must read as its module-level twin does. cfgattrmac_e is the one DECLINED residual class with a probe (0 corpus reach): XFAIL by design.",
  "probes": [
   {
    "kind": "e",
@@ -194,6 +194,30 @@
   {
    "kind": "e",
    "name": "r2178_rkyv_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_glob2_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_cfgattr_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_cfgparam_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2178_cfgattrmac_e",
    "req": "U",
    "req_typed": "U"
   },
