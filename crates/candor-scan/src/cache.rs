@@ -44,6 +44,9 @@ thread_local! {
 /// that feeds it changes; the embedded scanner version + include-tests flag make a binary upgrade or a
 /// scope change invalidate every entry automatically. A mismatch on read = full re-derivation.
 pub(crate) fn cache_schema(include_tests: bool) -> String {
+    // rev255 (rustagent-r2168): SOUNDNESS R2168 — an `impl` written in a body is spliced beside its host item, so it mints units and
+    // files implementors (`lang::splice_nested_impls`, cached units and decls); R2169 — `FnInfo::ret_drops`. A rev254 entry has
+    // neither, which is the silence they close. Mandatory.
     // rev254 (rustagent-r2162): SOUNDNESS R2162 — `impl_members` gains `copyx`/`opendrop` for every ADT declared inside an item an
     // attribute macro decorates (an inline `mod`, a body), and a module FILE's `#![attr]` is read as one on its `mod`. A rev253 entry
     // lacks them, which is the silence they close. Mandatory.
@@ -859,7 +862,7 @@ pub(crate) fn cache_schema(include_tests: bool) -> String {
     // stop. Discard those wholesale rather than trust the default.
     // rev7: FnInfo gained `ret_bound_type` (⟨typeSurface.returns⟩). A rev6 entry deserializes it as
     // None, which would silently publish an EMPTY type surface off a warm cache.
-    format!("scan-{}/rev254/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
+    format!("scan-{}/rev255/tests={}", env!("CARGO_PKG_VERSION"), include_tests)
 }
 
 /// A stable 64-bit FNV-1a content hash, hex — no extra dependency, deterministic across runs and hosts

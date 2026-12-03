@@ -83,13 +83,35 @@ struct HG;
 fn host_g() { impl LtG for HG { fn mk(&self) { mark!(); } } }
 pub fn r2168_mk_e() { HG.mk(); }
 
+// (h) VACUITY: an effectful in-body impl of the trait for ONE type beside a PURE module-level impl for ANOTHER; the probe calls the pure one
+trait LtV { fn go(&self); }
+struct HV;
+struct HV2;
+fn host_v() { impl LtV for HV { fn go(&self) { mark!(); } } }
+impl LtV for HV2 { fn go(&self) { let _ = std::hint::black_box(2u8); } }
+pub fn r2168_vac_q() { HV2.go(); }
+
+// (i) the host fn carries its own `#[cfg]`
+trait LtI { fn go(&self); }
+struct HI;
+#[cfg(not(test))]
+fn host_i() { impl LtI for HI { fn go(&self) { mark!(); } } }
+pub fn r2168_cfghost_e() { HI.go(); }
+
+// (j) the host body declares another item (a body-local `use`) the impl's body names
+trait LtJ { fn go(&self); }
+struct HJ;
+fn host_j() { use std::fs as jfs; impl LtJ for HJ { fn go(&self) { jfs::write(std::env::var("MARK").unwrap(), b"x").unwrap(); } } }
+pub fn r2168_blockuse_e() { HJ.go(); }
+
 fn main() {
     match std::env::args().nth(1).unwrap().as_str() {
         "r2168_top_e" => r2168_top_e(), "r2168_fnbody_e" => r2168_fnbody_e(), "r2168_fnbody_q" => r2168_fnbody_q(),
         "r2168_fnbody_called_e" => r2168_fnbody_called_e(), "r2168_closure_e" => r2168_closure_e(), "r2168_const_e" => r2168_const_e(),
         "r2168_inlineconst_e" => r2168_inlineconst_e(), "r2168_method_e" => r2168_method_e(), "r2168_generic_e" => r2168_generic_e(),
         "r2168_ufcs_e" => r2168_ufcs_e(), "r2168_ufcs2_e" => r2168_ufcs2_e(), "r2168_mk_e" => r2168_mk_e(),
+        "r2168_vac_q" => r2168_vac_q(), "r2168_cfghost_e" => r2168_cfghost_e(), "r2168_blockuse_e" => r2168_blockuse_e(),
         _ => panic!(),
     }
-    let _ = (host_a as fn(), host_aq as fn(), host_a2 as fn(), host_e as fn(), host_f as fn(), host_f2 as fn(), host_g as fn());
+    let _ = (host_a as fn(), host_aq as fn(), host_a2 as fn(), host_e as fn(), host_f as fn(), host_f2 as fn(), host_g as fn(), host_v as fn(), host_i as fn(), host_j as fn());
 }

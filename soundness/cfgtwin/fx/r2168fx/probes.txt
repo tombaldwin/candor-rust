@@ -10,3 +10,6 @@ r2168_generic_e
 r2168_ufcs_e
 r2168_ufcs2_e
 r2168_mk_e
+r2168_vac_q
+r2168_cfghost_e
+r2168_blockuse_e

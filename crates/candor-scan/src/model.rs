@@ -416,6 +416,14 @@ pub(crate) struct FnInfo {
     /// reproduces the silence.
     #[serde(rename = "uh", default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) unread_hints: Vec<String>,
+    /// SOUNDNESS R2169 — the drop-relevant LOCAL type leaves this fn constructs whose value leaves it through a declared
+    /// return the caller cannot read the type off: one that mentions `impl Trait` or `dyn Trait` (`-> impl Sized`,
+    /// `-> (u8, impl Sized)`, `-> Box<dyn Tr>`). The escape gate refuses the charge here (the destructor runs in the
+    /// caller, R49), and the caller's own route reads the leaf off the callee's DECLARED return (R165), which names no
+    /// type, so the drop was charged nowhere (EXECUTED `cfgtwin/fx/r2169fx`, seven spellings `deny Fs` exit 0 on 0.44.3).
+    /// `scan.rs` hands each leaf's `T::drop` to every caller of this fn. Cached (`cache_schema` rev255).
+    #[serde(rename = "rd", default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) ret_drops: Vec<String>,
     /// STEP 0b instrument only (`sidecar.rs`): the notes the collector made at this body's call sites (refusals, dispatches,
     /// macro groups, visited call forms), each with its site. Empty unless `CANDOR_SIDECAR` is on; never read, never cached.
     #[serde(skip)]

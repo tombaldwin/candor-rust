@@ -66,11 +66,20 @@ impl Drop for DF { fn drop(&mut self) { mark!(); } }
 fn make_f() -> impl TrF { DF }
 pub fn r2169_bound_e() { let _n = make_f().id(); }
 
+// (g) a TRAIT method returning `impl Sized` (return-position impl Trait in a trait), called on a concrete receiver
+trait MkG { fn mk(&self) -> impl Sized; }
+struct DG;
+impl Drop for DG { fn drop(&mut self) { mark!(); } }
+struct SG;
+impl MkG for SG { fn mk(&self) -> impl Sized { DG } }
+pub fn r2169_rpitit_e() { let _x = SG.mk(); }
+
 fn main() {
     match std::env::args().nth(1).unwrap().as_str() {
         "r2169_ctl_e" => r2169_ctl_e(), "r2169_ret_e" => r2169_ret_e(), "r2169_ret_q" => r2169_ret_q(), "r2169_arg_e" => r2169_arg_e(),
         "r2169_boxdyn_e" => r2169_boxdyn_e(), "r2169_nested_e" => r2169_nested_e(), "r2169_tuple_e" => r2169_tuple_e(),
         "r2169_tmp_e" => r2169_tmp_e(), "r2169_underscore_e" => r2169_underscore_e(), "r2169_bound_e" => r2169_bound_e(),
+        "r2169_rpitit_e" => r2169_rpitit_e(),
         _ => panic!(),
     }
 }

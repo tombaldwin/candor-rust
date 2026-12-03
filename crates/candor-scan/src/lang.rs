@@ -14112,6 +14112,26 @@ fn peel_paren_group(e: &syn::Expr) -> &syn::Expr {
     }
 }
 
+/// SOUNDNESS R2169 — whether a declared return type mentions `impl Trait` or `dyn Trait` anywhere (`-> impl Sized`,
+/// `-> (u8, impl Sized)`, `-> Box<dyn Tr>`, `-> Option<impl Tr>`): the caller's R165 route reads a constructed leaf off the
+/// declared return, and such a type names none, so an escaping construction's destructor is handed to the caller
+/// (`FnInfo::ret_drops`) instead.
+pub(crate) fn ret_mentions_opaque(out: &syn::ReturnType) -> bool {
+    struct V(bool);
+    impl<'a> syn::visit::Visit<'a> for V {
+        fn visit_type_impl_trait(&mut self, _: &'a syn::TypeImplTrait) {
+            self.0 = true;
+        }
+        fn visit_type_trait_object(&mut self, _: &'a syn::TypeTraitObject) {
+            self.0 = true;
+        }
+    }
+    let syn::ReturnType::Type(_, t) = out else { return false };
+    let mut v = V(false);
+    syn::visit::Visit::visit_type(&mut v, t);
+    v.0
+}
+
 /// SOUNDNESS R201 — whether a function's declared RETURN type can carry no value with a destructor this
 /// engine would charge: built only from primitives, `str`/`String`/`PathBuf`/`Duration`, references,
 /// tuples/arrays/slices of those, and std containers (`Option`, `Result`, `Vec`, `Box`, maps, …) whose
@@ -15776,6 +15796,137 @@ pub(crate) fn splice_pin_project(items: &mut Vec<syn::Item>) {
         }
     }
     items.extend(add);
+}
+
+/// SOUNDNESS R2168 — AN `impl` WRITTEN INSIDE A BODY IS A MODULE-LEVEL IMPL WITH NO UNIT. Pass A's walks recurse through
+/// `Item::Mod` and nothing else, so `fn host() { impl Tr for H { fn go(&self) { fs::write(..) } } }` minted no `H::go` unit
+/// and filed no implementor; the collector walks the nested body INSIDE `host` (charging `host`, by containment). A call
+/// `H.go()` from anywhere else then found no method on `H` and read PURE (EXECUTED `cfgtwin/fx/r2168fx`: a fn body whose
+/// host is never called, `const _: () = { .. }`, a method body, a generic impl, `<H as Tr>::go(&h)`, `HG.mk()`, all
+/// `deny Fs` exit 0 on 0.44.3). Rust makes a trait or inherent impl visible crate-wide wherever it is written, so the
+/// impl is here COPIED beside the item that contains it, where every Pass A index, `fn_locs` and the unit walk read it as
+/// the module-level impl it is (the typer's join, too, now finds a unit inside the callee's range). The original stays in
+/// the body, so what the host was charged by containment is unchanged: this can only ADD units and implementors.
+///
+/// A copy is made only where the move cannot change what a NAME inside the impl resolves to:
+/// - every enclosing block, from the host item down to the impl, declares no item other than an `impl` (a body-local
+///   `use`, `struct`, `fn`, `macro_rules!`, `mod`, `const` … is in scope for the impl and not at module level, so a block
+///   holding one copies nothing below it: a body-local self type never reaches here);
+/// - the host carries only built-in attributes besides `#[cfg]` (an attribute macro may rewrite the body; `#[test]` is a test),
+///   and no `#[cfg]`/`#[cfg_attr]` below them; the host's own `#[cfg]` is carried onto the copy;
+/// - an outer fn's generics and `Self` are not in scope for a nested item in Rust, so nothing is lost on those.
+pub(crate) fn splice_nested_impls(items: &mut Vec<syn::Item>) {
+    struct V {
+        dirty: usize,
+        found: Vec<syn::ItemImpl>,
+        declined: usize,
+    }
+    impl<'a> syn::visit::Visit<'a> for V {
+        fn visit_block(&mut self, b: &'a syn::Block) {
+            let dirty = b.stmts.iter().any(|s| matches!(s, syn::Stmt::Item(it) if !matches!(it, syn::Item::Impl(_))));
+            if dirty || self.dirty > 0 {
+                self.declined += b.stmts.iter().filter(|s| matches!(s, syn::Stmt::Item(syn::Item::Impl(_)))).count();
+            }
+            if dirty {
+                self.dirty += 1;
+            } else if self.dirty == 0 {
+                for s in &b.stmts {
+                    if let syn::Stmt::Item(syn::Item::Impl(im)) = s {
+                        self.found.push(im.clone());
+                    }
+                }
+            }
+            syn::visit::visit_block(self, b);
+            if dirty {
+                self.dirty -= 1;
+            }
+        }
+    }
+    fn builtin_attrs(attrs: &[syn::Attribute]) -> bool {
+        attrs.iter().all(|a| {
+            let p = a.path();
+            if p.segments.len() == 2 {
+                return p.segments.first().is_some_and(|s| s.ident == "rustfmt" || s.ident == "clippy");
+            }
+            p.get_ident().is_some_and(|i| {
+                matches!(
+                    i.to_string().as_str(),
+                    "doc" | "allow" | "warn" | "deny" | "forbid" | "expect" | "inline" | "must_use" | "cold" | "track_caller"
+                        | "deprecated" | "no_mangle" | "export_name" | "link_section" | "rustfmt"
+                )
+            })
+        })
+    }
+    let mut adds: Vec<(usize, Vec<syn::ItemImpl>)> = Vec::new();
+    for (i, it) in items.iter_mut().enumerate() {
+        if let syn::Item::Mod(md) = it {
+            if let Some((_, inner)) = &mut md.content {
+                splice_nested_impls(inner);
+            }
+            continue;
+        }
+        let attrs: Vec<syn::Attribute> = match &*it {
+            syn::Item::Fn(f) => f.attrs.clone(),
+            syn::Item::Impl(im) => im.attrs.clone(),
+            syn::Item::Trait(t) => t.attrs.clone(),
+            syn::Item::Const(c) => c.attrs.clone(),
+            syn::Item::Static(s) => s.attrs.clone(),
+            _ => continue,
+        };
+        // The host's own `#[cfg(..)]` travels with the copy (a `#[cfg(test)]` host's impl stays the test build's, and R977's
+        // off-build reading applies to it as to its host); any other non-built-in attribute declines.
+        let (cfgs, rest): (Vec<syn::Attribute>, Vec<syn::Attribute>) = attrs.into_iter().partition(|a| a.path().is_ident("cfg"));
+        let mut v = V { dirty: 0, found: Vec::new(), declined: 0 };
+        syn::visit::Visit::visit_item(&mut v, it);
+        if v.declined > 0 && reach_debug() {
+            eprintln!("R2168DECLINE\tblock\t{}", v.declined); // §E1 — the residual: an impl in a block that declares other items
+        }
+        if v.found.is_empty() {
+            continue;
+        }
+        if !builtin_attrs(&rest) {
+            if reach_debug() {
+                eprintln!("R2168DECLINE\tattr\t{}", v.found.len()); // §E1 — the residual
+            }
+            continue;
+        }
+        // A `#[cfg]`/`#[cfg_attr]` anywhere below the host's own attributes may gate the impl or a statement around it.
+        let mut bare = it.clone();
+        match &mut bare {
+            syn::Item::Fn(f) => f.attrs.clear(),
+            syn::Item::Impl(im) => im.attrs.clear(),
+            syn::Item::Trait(t) => t.attrs.clear(),
+            syn::Item::Const(c) => c.attrs.clear(),
+            syn::Item::Static(s) => s.attrs.clear(),
+            _ => {}
+        }
+        let toks = quote::ToTokens::to_token_stream(&bare).to_string();
+        if toks.contains("# [cfg") || toks.contains("# ! [cfg") {
+            if reach_debug() {
+                eprintln!("R2168DECLINE\tcfg\t{}", v.found.len()); // §E1 — the residual
+            }
+            continue;
+        }
+        if reach_debug() {
+            eprintln!("R2168HOIST\t{}", v.found.len()); // §E1 REACH COUNTER
+        }
+        let found = v
+            .found
+            .into_iter()
+            .map(|mut im| {
+                let mut a = cfgs.clone();
+                a.append(&mut im.attrs);
+                im.attrs = a;
+                im
+            })
+            .collect();
+        adds.push((i, found));
+    }
+    for (i, found) in adds.into_iter().rev() {
+        for (k, im) in found.into_iter().enumerate() {
+            items.insert(i + 1 + k, syn::Item::Impl(im));
+        }
+    }
 }
 
 /// SOUNDNESS R297/R195 — the OWNED types a declared type holds by value: the type's own path and,

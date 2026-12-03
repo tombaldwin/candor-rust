@@ -658,6 +658,10 @@ pub(crate) struct CallCollector<'a> {
     /// same-named type in the same body — sharing one set would let whichever fires first suppress the
     /// other's marker even though they name different constructions. Keyed `"crate\0Type"`.
     pub(crate) marked_cross_ctors: std::collections::HashSet<String>,
+    /// SOUNDNESS R2169 — this fn's declared return mentions `impl Trait` / `dyn Trait` (`lang::ret_mentions_opaque`).
+    pub(crate) opaque_ret: bool,
+    /// SOUNDNESS R2169 — see `FnInfo::ret_drops`: the escaping drop-relevant leaves of an `opaque_ret` fn.
+    pub(crate) ret_drops: std::collections::BTreeSet<String>,
     /// Are we inside a PATTERN? syn 2 represents `Pat::Path` with the very same `ExprPath` node an
     /// expression uses, so `match &self.0 { Inner::Empty => .. }` reaches `visit_expr_path` and reads
     /// as a construction of `Inner`. Measured on isahc: `AsyncBody::len(&self)`, whose body is one
@@ -4626,6 +4630,11 @@ impl<'a> CallCollector<'a> {
         if !self.drop_relevant.contains(&leaf)
             || (gate_on_escape && !charge_at_construction() && self.escaping_ctors.contains(&leaf))
         {
+            // SOUNDNESS R2169 — an escaping construction of a fn whose declared return names no type: the caller cannot
+            // read this leaf off the signature, so the fn hands it over (`FnInfo::ret_drops`).
+            if gate_on_escape && self.opaque_ret && self.drop_relevant.contains(&leaf) {
+                self.ret_drops.insert(leaf);
+            }
             return;
         }
         // S2 REACH COUNTER — the branch charge-at-construction ADDS is exactly "the escape model

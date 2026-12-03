@@ -2048,6 +2048,9 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         if text.contains("DeriveEntity") {
             crate::mbe::splice_sea_orm_entities(&mut file.items); // R1605
         }
+        if text.contains("impl") {
+            crate::lang::splice_nested_impls(&mut file.items); // R2168 — after every splice, so a spliced body's nested impl is read too
+        }
         let mut locs = Vec::new();
         fn_locs(&file.items, rel, include_tests, &mut locs);
         // SAFETY: see `SendFile` — freshly parsed, uniquely owned, moved once, then single-threaded.
@@ -3584,6 +3587,9 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                     crate::mbe::splice_derived_comparisons(&mut f.items); // R1146 — the round-2 twin
                     if t.contains("DeriveEntity") {
                         crate::mbe::splice_sea_orm_entities(&mut f.items); // R1605 — the round-2 twin
+                    }
+                    if t.contains("impl") {
+                        crate::lang::splice_nested_impls(&mut f.items); // R2168 — the round-2 twin
                     }
                     Some(f)
                 })
@@ -10982,6 +10988,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             }
         }
     }
+    apply_ret_drops(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why);
     let mut inferred = propagate(&direct, &calls, &all);
     // ── §4 HONESTY — VEIN A: THE CONTEST NO WRITTEN PATH SETTLES, DISCLOSED WHERE IT COULD MATTER ──────
     // After anchoring every written path to its module (`lang::expand`), a non-method path call whose
@@ -11472,6 +11479,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         if candor_report::env::trace("CANDOR_T2A_INSTR") {
             eprintln!("T2ATALLY\t{dir}\t{tally:?}"); // §E1 REACH COUNTER
         }
+        apply_ret_drops(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why); // R2169 — a caller the typer's edge added
         inferred = propagate(&direct, &calls, &all);
     }
     let hostsacc = propagate_str(&hosts, &calls, &all);
@@ -15508,4 +15516,57 @@ fn glob_may_supply(
         .chain(ns.private_placed.iter().filter(|(o, _)| o == m).map(|(_, s)| s.clone()))
         .collect();
     srcs.iter().any(|s| glob_may_supply(ns, s, name, unread_scope, opaque_scope, drop_relevant, pm, seen))
+}
+
+/// SOUNDNESS R2169 — HAND AN ESCAPING DESTRUCTOR TO THE CALLER WHEN THE SIGNATURE CANNOT. A fn whose declared return
+/// mentions `impl Trait`/`dyn Trait` and whose construction of a local drop-relevant type escapes through it records that
+/// leaf (`FnInfo::ret_drops`): the escape gate refused the charge in the callee, and the caller's R165 route reads the leaf
+/// off the callee's declared return, which names none. Each caller of such a fn gets the implicit edge to `T::drop`, exactly
+/// as the in-body drop edge (#3) forms it: a unique local `T::drop` is edged; two or more same-leaf claimants disclose
+/// `ambiguous:same-name local methods` (R1253's reading). ADD-ONLY: every write is an insert. The edge lands in the FIRST
+/// frame that receives the value, which over-approximates a caller that itself returns it onward (that caller's callers are
+/// charged through it, as they must be).
+fn apply_ret_drops(
+    fns: &[FnInfo],
+    by_tail2: &HashMap<String, Vec<String>>,
+    calls: &mut HashMap<String, BTreeSet<String>>,
+    direct: &mut HashMap<String, BTreeSet<&'static str>>,
+    unknown_why: &mut HashMap<String, BTreeSet<String>>,
+) {
+    let mut rd: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+    for f in fns {
+        for l in &f.ret_drops {
+            rd.entry(f.qual.as_str()).or_default().insert(l.as_str());
+        }
+    }
+    if rd.is_empty() {
+        return;
+    }
+    let mut add: Vec<(String, String)> = Vec::new();
+    let mut hedge: Vec<String> = Vec::new();
+    for (caller, callees) in calls.iter() {
+        for callee in callees {
+            let Some(leaves) = rd.get(callee.as_str()) else { continue };
+            for ty in leaves {
+                let Some(targets) = by_tail2.get(&format!("{ty}::drop")) else { continue };
+                if crate::lang::reach_debug() {
+                    eprintln!("R2169RETDROP\t{caller}\t{callee}\t{ty}\t{}", targets.len()); // §E1 REACH COUNTER
+                }
+                if targets.len() == 1 {
+                    if &targets[0] != caller {
+                        add.push((caller.clone(), targets[0].clone()));
+                    }
+                } else if targets.len() >= 2 {
+                    hedge.push(caller.clone());
+                }
+            }
+        }
+    }
+    for (c, t) in add {
+        calls.entry(c).or_default().insert(t);
+    }
+    for c in hedge {
+        direct.entry(c.clone()).or_default().insert("Unknown");
+        unknown_why.entry(c).or_default().insert("ambiguous:same-name local methods".to_string());
+    }
 }

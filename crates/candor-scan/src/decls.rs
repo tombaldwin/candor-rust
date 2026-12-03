@@ -5281,6 +5281,8 @@ pub(crate) fn fninfo(
         escaping_ctors: escapes.leaves,
         marked_ctors: std::collections::HashSet::new(),
         marked_cross_ctors: std::collections::HashSet::new(),
+        opaque_ret: crate::lang::ret_mentions_opaque(&sig.output),
+        ret_drops: Default::default(),
         in_pattern: false, scrut_args: None,
         // SOUNDNESS R1280 — a generic fn with a non-Rust ABI (see the collector field).
         foreign_abi_generic: sig.abi.as_ref().is_some_and(|a| a.name.as_ref().is_none_or(|n| n.value() != "Rust"))
@@ -5506,6 +5508,7 @@ pub(crate) fn fninfo(
         impl_trait_path: String::new(),
         impl_flags: 0,
         unread_hints,
+        ret_drops: c.ret_drops.into_iter().collect(),
         sc_notes: crate::sidecar::take_notes_from(sc_mark),
     }
 }
