@@ -1,0 +1,33 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2187q",
+ "lib": false,
+ "note": "R2187 vacuity (pure twin): the r2187fx release sites over a block-local `impl Drop` with a PURE body. A hedge may read U; a concrete effect is a fabrication (`req` N).",
+ "probes": [
+  {
+   "kind": "q",
+   "name": "r2187q_dropdyn_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2187q_dropdynscope_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2187q_dropany_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2187q_dropgen_q",
+   "req": "N",
+   "req_typed": "N"
+  }
+ ]
+}

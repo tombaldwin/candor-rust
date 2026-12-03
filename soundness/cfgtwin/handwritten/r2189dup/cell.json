@@ -1,0 +1,21 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2189dup",
+ "lib": false,
+ "note": "R2189 executed fixture, BLOCK-LOCAL formatter (Fable's fx2 W cells): the effectful `impl Display` is block-local and the crate has no other formatter impl, so the only reading a gate can see is R529's `dispatch:Display.fmt` (`req` U).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2189d_errorfmt_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2189d_display_e",
+   "req": "U",
+   "req_typed": "U"
+  }
+ ]
+}

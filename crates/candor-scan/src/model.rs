@@ -424,6 +424,15 @@ pub(crate) struct FnInfo {
     /// `scan.rs` hands each leaf's `T::drop` to every caller of this fn. Cached (`cache_schema` rev255).
     #[serde(rename = "rd", default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) ret_drops: Vec<String>,
+    /// SOUNDNESS R2187 — `lang::r2187_opaque_param_releases`: the bound sets of the by-value parameters of an opaque type this
+    /// fn releases. `scan.rs` hedges the fn where a block-local `Drop` type that escapes its body can be one of them. Cached
+    /// (`cache_schema` rev258).
+    #[serde(rename = "or", default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) opaque_releases: Vec<String>,
+    /// SOUNDNESS R2190 — `lang::r2190_opaque_drives`: the driven std traits (`Iterator`, `Future`, `Stream`) this fn returns
+    /// behind `impl`/`dyn` while building a local implementor. `scan.rs` hands the member to every caller. Cached (rev258).
+    #[serde(rename = "od", default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) opaque_drives: Vec<String>,
     /// STEP 0b instrument only (`sidecar.rs`): the notes the collector made at this body's call sites (refusals, dispatches,
     /// macro groups, visited call forms), each with its site. Empty unless `CANDOR_SIDECAR` is on; never read, never cached.
     #[serde(skip)]

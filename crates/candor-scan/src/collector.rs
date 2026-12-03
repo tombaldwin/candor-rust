@@ -3340,6 +3340,22 @@ impl<'a> CallCollector<'a> {
                         path: format!("{STD_RECV_MACRO_MARKER}::{tl}::{leaf}"),
                         leaf: leaf.to_string(), str_arg: None, typed: false, method: false, is_macro: false,
                         path_lits_partial: false, path_lit2: None });
+                    // SOUNDNESS R2188 — the OTHER way this state arises: the receiver was typed WRONG. `REG.get().unwrap().go()`
+                    // over `static REG: OnceLock<Box<dyn Tr>>` and `rx.recv().unwrap().go()` over `Receiver<Box<dyn Tr>>` type
+                    // the receiver as the CONTAINER (`OnceLock`, `Receiver`), whose std type has no `go`, so the call formed
+                    // only the macro marker and read ABSENT over a module-level `impl Tr` that writes (EXECUTED, fixture
+                    // `r2188fx`), while `let j: &dyn Tr = ..; j.go()` hedged. A method the receiver's type provably lacks says
+                    // the receiver is not known: the site goes to the untyped-receiver judge (R1095), which discloses where a
+                    // crate-local candidate is not pure, and to R529's (R2191) where a block-local impl implements it.
+                    // Not a std COLLECTION: its element route (`VecDeque::make_contiguous().m()`, R1080) types its own receivers,
+                    // and judging those again would only repeat an answer already formed. A denylist: any other std type the
+                    // typer stopped at (`OnceLock`, `Receiver`, a `File` a `read(..)` chain was typed as) goes to the judge.
+                    if !matches!(tl, "VecDeque" | "HashMap" | "BTreeMap" | "HashSet" | "BTreeSet" | "BinaryHeap" | "LinkedList") {
+                        if crate::lang::reach_debug() {
+                            eprintln!("R2188STDRECV\t{tl}::{leaf}"); // §E1 REACH COUNTER, on the ADDED branch only
+                        }
+                        self.untyped_methods.insert(leaf.to_string());
+                    }
                     break;
                 }
             }
@@ -9406,6 +9422,21 @@ impl<'a> CallCollector<'a> {
                         if !shape_self.contains(&h.trait_leaf) {
                             shape_self.push(h.trait_leaf);
                         }
+                        // SOUNDNESS R2189 — a std POINTER shape over a trait object (`d: Box<dyn Display>`, `e: Box<dyn Error>`,
+                        // `Rc<dyn ..>`): std's impl delegates to the pointee, which is `dyn Tr` and names no type, so the shape
+                        // route above forms nothing. `d.to_string()` ran the implementor's `fmt` and read ABSENT (EXECUTED, fixture
+                        // `r2189fx`), while `format!("{d}")` over the SAME value reached the bounded CHA through the coercion route.
+                        // The receiver's dispatch bounds are the value's; it takes that same CHA (`charge_coercion`, `to_string` only).
+                        if cha_self
+                            && shape.as_ref().is_some_and(|(s, _)| matches!(s.as_str(), "Box" | "Rc" | "Arc"))
+                            && !self.resolve_recv_traits(r).is_empty()
+                            && !dispatch_self.contains(&(h.trait_leaf, h.member))
+                        {
+                            if crate::lang::reach_debug() {
+                                eprintln!("R2189PTR\t{}", h.trait_leaf); // §E1 REACH COUNTER, on the ADDED branch only
+                            }
+                            dispatch_self.push((h.trait_leaf, h.member));
+                        }
                     } else if let Some(t) = self.resolve_recv_type(r).filter(|t| {
                         !(self.generic_bounds.contains_key(t.as_str()) || self.impl_generic_bounds.contains_key(t.as_str()))
                     }) {
@@ -9708,6 +9739,17 @@ impl<'a> CallCollector<'a> {
         let shape = self.std_shape_of(&node.receiver).map(|(s, _)| s);
         if let Some(sh) = &shape {
             hooks.extend(crate::std_bounds::method_hooks(crate::std_bounds::Recv::Shape(sh), leaf, args.len(), None));
+            // SOUNDNESS R2189 — `to_string` on a std POINTER over a trait object (`d: Box<dyn Display>`): the shape table
+            // has no row for the pointer (its `Display` is the pointee's), so the site formed nothing. The pointee is the
+            // dispatch-typed value; it is asked as one (`charge_std_hooks` routes `Self` to the bounded CHA).
+            if hooks.is_empty()
+                && leaf == "to_string"
+                && args.is_empty()
+                && matches!(sh.as_str(), "Box" | "Rc" | "Arc")
+                && !self.resolve_recv_traits(&node.receiver).is_empty()
+            {
+                hooks.extend(crate::std_bounds::method_hooks(crate::std_bounds::Recv::Implementor, leaf, args.len(), None));
+            }
         } else if let Some(t) = self.resolve_recv_type(&node.receiver) {
             let head = t.split('<').next().unwrap_or(&t).to_string();
             let tl = head.rsplit("::").next().unwrap_or(&head).to_string();
@@ -10181,6 +10223,17 @@ impl<'a> CallCollector<'a> {
             // A LOCAL trait that INHERITS the formatter — CHA over ITS implementors, which is strictly
             // narrower (and more precise) than the formatter trait's whole local universe.
             sources.push((bound, method));
+        } else if bound == "Error" && !self.local_traits.contains_key("Error") {
+            // SOUNDNESS R2189 — `std::error::Error: Debug + Display`, a std trait, so `trait_inherits` (local supertraits
+            // only) never saw the formatter behind it: `format!("{e}")` / `e.to_string()` over `e: &dyn Error`,
+            // `Box<dyn Error + Send + Sync>` or `T: Error` ran a local `impl Display`'s `fmt` and read ABSENT (EXECUTED,
+            // fixture `r2189fx`), while the `T: Display` spelling was charged. CHA over the FORMATTER's local implementors,
+            // as for a bare `T: Display`. A foreign trait named `Error` (`serde::de::Error`) is read the same way: a value
+            // whose only bound is it can be stringified only if that trait implies the formatter, which is what compiles.
+            if crate::lang::reach_debug() {
+                eprintln!("R2189ERR\t{trait_leaf}"); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            sources.push((trait_leaf, method));
         }
         // Copy the shared index handle out of `self` so the `&mut self` edge pushes below don't
         // conflict with holding a borrow into it.

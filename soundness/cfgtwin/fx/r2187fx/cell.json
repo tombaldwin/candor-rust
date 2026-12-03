@@ -1,0 +1,81 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2187fx",
+ "lib": false,
+ "note": "R2187 executed fixture (Fable's fxdrop + fx4 drop cells, rust-r2184 ATTACK-MATRIX 1b): a BLOCK-LOCAL `impl Drop` whose value leaves the body that declares it, released by a unit that did not make it (`Box<dyn Tr>` dropped / at scope end, `Box<dyn Any>`, generic `T: Tr` and its scope-end twin, a module-level struct field of `Option<Box<dyn Any>>`, `impl Drop` and its scope-end twin, tokio's `defer(f) -> impl Drop`). `req` U at the PROBE scope; the `_ctl` probes are containment controls (the probe builds the guard, or calls its maker) and read E as on 0.44.3.",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2187_dropdyn_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropdynscope_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropany_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropgen_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropgenscope_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropfield_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropimpl_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropimplscope_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_deferdrop_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_dropcaller_ctl",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_deferhost_ctl",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2187_deferpass_ctl",
+   "req": "E",
+   "req_typed": "E"
+  }
+ ]
+}

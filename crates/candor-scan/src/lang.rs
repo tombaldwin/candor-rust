@@ -16840,3 +16840,472 @@ pub(crate) fn assign_drop_exempt(block: &syn::Block) -> std::collections::HashSe
     }
     out
 }
+
+/// SOUNDNESS R2187 — the auto / marker bounds a block-local `Drop` type satisfies without an `impl` the block writes, so a
+/// release site bounded only by them can hold one (`Box<dyn Any>`, `impl Drop`, `T: Send + 'static`).
+pub(crate) const R2187_MARKER_BOUNDS: &[&str] =
+    &["Send", "Sync", "Sized", "Unpin", "Drop", "Any", "UnwindSafe", "RefUnwindSafe", "Freeze"];
+
+/// SOUNDNESS R2187 — the BLOCK-LOCAL types with a block-local `impl Drop` whose value can LEAVE the body that declares them, as
+/// `"{type leaf}\t{trait leaves it implements in that body, comma-joined}"`.
+///
+/// THE SILENCE. Such an impl is not copied to module level (`splice_nested_impls` declines it, `decline-local`: nothing outside
+/// the block can name the type), so it mints no `T::drop` unit and the type is in no `drop_types`. Its value is still released
+/// wherever it ends up: `fn p(g: Box<dyn Tr>) { drop(g) }` over a guard made in `fn mk() -> Box<dyn Tr> { struct G; impl Drop
+/// for G { .. } Box::new(G) }` ran the guard's write and read ABSENT, nine spellings (EXECUTED, fixture `r2187fx`).
+///
+/// ESCAPE, read off the declaring body and nothing else. A type whose every construction is the initialiser of a `let` the body
+/// only borrows, drops or forgets (`let _bomb = Bomb;`, the abort-on-unwind guard — 30 of the 31 corpus instances) is released in
+/// that body, where containment already charges its `drop` to the body. Anything else escapes: a construction in any other
+/// position (a tail, an argument, an assignment, a `Box::new`), a body whose declared return mentions `impl`/`dyn`, a `const` /
+/// `static` initialiser (its value IS the item), and a type with no construction the walk can see (a macro, `Default::default()`).
+/// The DENYLIST direction: what this cannot prove stays escaping, which costs a hedge, never a silence.
+pub(crate) fn collect_body_local_drops(items: &[syn::Item], include_tests: bool) -> std::collections::BTreeSet<String> {
+    struct Hosts<'o> {
+        include_tests: bool,
+        out: &'o mut std::collections::BTreeSet<String>,
+    }
+    impl<'ast> syn::visit::Visit<'ast> for Hosts<'_> {
+        fn visit_item_mod(&mut self, m: &'ast syn::ItemMod) {
+            if !self.include_tests && is_cfg_test(&m.attrs) {
+                return;
+            }
+            syn::visit::visit_item_mod(self, m);
+        }
+        fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+            if !self.include_tests && (is_cfg_test(&f.attrs) || is_test_attr_fn(&f.attrs)) {
+                return;
+            }
+            r2187_host(&f.block, ret_mentions_opaque(&f.sig.output), self.out);
+            syn::visit::visit_item_fn(self, f);
+        }
+        fn visit_impl_item_fn(&mut self, f: &'ast syn::ImplItemFn) {
+            if !self.include_tests && (is_cfg_test(&f.attrs) || is_test_attr_fn(&f.attrs)) {
+                return;
+            }
+            r2187_host(&f.block, ret_mentions_opaque(&f.sig.output), self.out);
+            syn::visit::visit_impl_item_fn(self, f);
+        }
+        fn visit_trait_item_fn(&mut self, f: &'ast syn::TraitItemFn) {
+            if let Some(b) = &f.default {
+                r2187_host(b, ret_mentions_opaque(&f.sig.output), self.out);
+            }
+            syn::visit::visit_trait_item_fn(self, f);
+        }
+        fn visit_item_static(&mut self, s: &'ast syn::ItemStatic) {
+            r2187_init_host(&s.expr, self.out);
+            syn::visit::visit_item_static(self, s);
+        }
+        fn visit_item_const(&mut self, c: &'ast syn::ItemConst) {
+            r2187_init_host(&c.expr, self.out);
+            syn::visit::visit_item_const(self, c);
+        }
+    }
+    let mut out = std::collections::BTreeSet::new();
+    let mut h = Hosts { include_tests, out: &mut out };
+    for it in items {
+        if !include_tests && matches!(it, syn::Item::Mod(m) if is_cfg_test(&m.attrs)) {
+            continue;
+        }
+        syn::visit::Visit::visit_item(&mut h, it);
+    }
+    out
+}
+
+/// R2187 — a `static`/`const` initialiser block: every block-local Drop type in it escapes (the value IS the item's).
+fn r2187_init_host(e: &syn::Expr, out: &mut std::collections::BTreeSet<String>) {
+    let blk = syn::Block { brace_token: Default::default(), stmts: vec![syn::Stmt::Expr(e.clone(), None)] };
+    r2187_host(&blk, true, out);
+}
+
+/// R2187 — one declaring body: its block-local types, their block-local impls, and whether each `Drop` one escapes.
+fn r2187_host(block: &syn::Block, opaque_ret: bool, out: &mut std::collections::BTreeSet<String>) {
+    use std::collections::{BTreeSet, HashMap, HashSet};
+    // The types this body declares (any block depth, not inside a nested fn: that fn is its own host) and their derives.
+    struct Decls {
+        types: HashMap<String, BTreeSet<String>>,
+        impls: Vec<(String, String)>,
+        depth_fn: usize,
+    }
+    impl<'ast> syn::visit::Visit<'ast> for Decls {
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+        fn visit_item_struct(&mut self, s: &'ast syn::ItemStruct) {
+            self.types.entry(s.ident.to_string()).or_default().extend(derive_names(&s.attrs));
+        }
+        fn visit_item_enum(&mut self, e: &'ast syn::ItemEnum) {
+            self.types.entry(e.ident.to_string()).or_default().extend(derive_names(&e.attrs));
+        }
+        fn visit_item_union(&mut self, u: &'ast syn::ItemUnion) {
+            self.types.entry(u.ident.to_string()).or_default();
+        }
+        fn visit_item_impl(&mut self, im: &'ast syn::ItemImpl) {
+            let Some((None, tr, _)) = &im.trait_ else { return };
+            let Some(tl) = tr.segments.last().map(|s| s.ident.to_string()) else { return };
+            if let syn::Type::Path(p) = &*im.self_ty {
+                if let Some(sl) = p.path.segments.last() {
+                    self.impls.push((sl.ident.to_string(), tl));
+                }
+            }
+            let _ = self.depth_fn;
+        }
+    }
+    fn derive_names(attrs: &[syn::Attribute]) -> Vec<String> {
+        let mut v = Vec::new();
+        for a in attrs {
+            if a.path().is_ident("derive") {
+                let _ = a.parse_nested_meta(|m| {
+                    if let Some(s) = m.path.segments.last() {
+                        v.push(s.ident.to_string());
+                    }
+                    Ok(())
+                });
+            }
+        }
+        v
+    }
+    let mut d = Decls { types: HashMap::new(), impls: Vec::new(), depth_fn: 0 };
+    for s in &block.stmts {
+        syn::visit::Visit::visit_stmt(&mut d, s);
+    }
+    let mut traits: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut drops: HashSet<String> = HashSet::new();
+    for (ty, tr) in &d.impls {
+        let Some(derived) = d.types.get(ty) else { continue }; // a module-level self type: spliced, not declined
+        let e = traits.entry(ty.clone()).or_insert_with(|| derived.clone());
+        e.insert(tr.clone());
+        if tr == "Drop" {
+            drops.insert(ty.clone());
+        }
+    }
+    if drops.is_empty() {
+        return;
+    }
+    // Constructions of each Drop type, and the ones that are the plain initialiser of a `let` the body never moves.
+    struct Ctors<'d> {
+        drops: &'d HashSet<String>,
+        escaping: HashSet<String>,
+        safe: HashSet<usize>,
+        block: &'d syn::Block,
+    }
+    fn ctor_leaf(e: &syn::Expr, drops: &HashSet<String>) -> Option<String> {
+        let path = match e {
+            syn::Expr::Struct(s) => &s.path,
+            syn::Expr::Call(c) => match &*c.func {
+                syn::Expr::Path(p) => &p.path,
+                _ => return None,
+            },
+            syn::Expr::Path(p) => &p.path,
+            _ => return None,
+        };
+        let segs: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+        let n = segs.len();
+        // `G`, `G { .. }`, `G(..)`, `Self`-less `G::new(..)` (an associated fn of the type may build it)
+        if n >= 1 && drops.contains(&segs[n - 1]) {
+            return Some(segs[n - 1].clone());
+        }
+        // `G::new(..)`, `E::V(..)`, `E::V { .. }`, a unit variant `E::V`
+        if n >= 2 && drops.contains(&segs[n - 2]) {
+            return Some(segs[n - 2].clone());
+        }
+        None
+    }
+    fn never_moved(name: &str, block: &syn::Block) -> bool {
+        struct V<'n> {
+            name: &'n str,
+            ok: bool,
+        }
+        impl<'x> syn::visit::Visit<'x> for V<'_> {
+            fn visit_expr(&mut self, e: &'x syn::Expr) {
+                let is_name = |x: &syn::Expr| matches!(x, syn::Expr::Path(p) if p.qself.is_none() && p.path.is_ident(self.name));
+                match e {
+                    syn::Expr::Reference(r) if is_name(&r.expr) => return,
+                    syn::Expr::MethodCall(m) if is_name(&m.receiver) => {
+                        for a in &m.args {
+                            self.visit_expr(a);
+                        }
+                        return;
+                    }
+                    syn::Expr::Field(f) if is_name(&f.base) => return,
+                    syn::Expr::Assign(a) if matches!(&*a.left, syn::Expr::Field(f) if is_name(&f.base)) => {
+                        self.visit_expr(&a.right);
+                        return;
+                    }
+                    syn::Expr::Call(c) if c.args.len() == 1 && is_name(&c.args[0]) => {
+                        if let syn::Expr::Path(f) = &*c.func {
+                            let w = path_to_string(&f.path);
+                            let last = w.rsplit("::").next().unwrap_or(&w);
+                            if matches!(last, "drop" | "forget") {
+                                return;
+                            }
+                        }
+                    }
+                    _ if is_name(e) => {
+                        self.ok = false;
+                        return;
+                    }
+                    _ => {}
+                }
+                syn::visit::visit_expr(self, e);
+            }
+            fn visit_macro(&mut self, m: &'x syn::Macro) {
+                fn mentions(ts: proc_macro2::TokenStream, n: &str) -> bool {
+                    ts.into_iter().any(|t| match t {
+                        proc_macro2::TokenTree::Ident(i) => i == n,
+                        proc_macro2::TokenTree::Group(g) => mentions(g.stream(), n),
+                        _ => false,
+                    })
+                }
+                // The std formatting / assertion family takes its arguments BY REFERENCE (`format_args!`), so naming the
+                // value there moves nothing. Any other macro may move it, and is read as a move.
+                let borrows = m.path.segments.last().is_some_and(|s| {
+                    matches!(
+                        s.ident.to_string().as_str(),
+                        "format" | "format_args" | "write" | "writeln" | "print" | "println" | "eprint" | "eprintln" | "panic"
+                            | "assert" | "assert_eq" | "assert_ne" | "debug_assert" | "debug_assert_eq" | "debug_assert_ne"
+                            | "unreachable" | "todo" | "unimplemented"
+                    )
+                });
+                if !borrows && mentions(m.tokens.clone(), self.name) {
+                    self.ok = false;
+                }
+            }
+        }
+        let mut v = V { name, ok: true };
+        syn::visit::Visit::visit_block(&mut v, block);
+        v.ok
+    }
+    impl<'ast> syn::visit::Visit<'ast> for Ctors<'_> {
+        // `G(..);` — built and dropped in the same statement.
+        fn visit_stmt(&mut self, st: &'ast syn::Stmt) {
+            if let syn::Stmt::Expr(e, Some(_)) = st {
+                if ctor_leaf(e, self.drops).is_some() {
+                    self.safe.insert(e as *const syn::Expr as usize);
+                }
+            }
+            syn::visit::visit_stmt(self, st);
+        }
+        fn visit_local(&mut self, l: &'ast syn::Local) {
+            if let Some(init) = &l.init {
+                let mut e: &syn::Expr = &init.expr;
+                while let syn::Expr::Paren(p) = e {
+                    e = &p.expr;
+                }
+                if init.diverge.is_none() && ctor_leaf(e, self.drops).is_some() {
+                    let mut pat = &l.pat;
+                    if let syn::Pat::Type(pt) = pat {
+                        pat = &pt.pat;
+                    }
+                    let safe = match pat {
+                        syn::Pat::Wild(_) => true,
+                        syn::Pat::Ident(i) if i.subpat.is_none() => never_moved(&i.ident.to_string(), self.block),
+                        _ => false,
+                    };
+                    if safe {
+                        self.safe.insert(e as *const syn::Expr as usize);
+                    }
+                }
+            }
+            syn::visit::visit_local(self, l);
+        }
+        fn visit_expr(&mut self, e: &'ast syn::Expr) {
+            if let Some(l) = ctor_leaf(e, self.drops) {
+                if !self.safe.contains(&(e as *const syn::Expr as usize)) {
+                    self.escaping.insert(l);
+                }
+                // The CALLEE of `G(..)` / `G::new(..)` is the same construction, not a second one (R172's lesson).
+                if let syn::Expr::Call(c) = e {
+                    for a in &c.args {
+                        self.visit_expr(a);
+                    }
+                    return;
+                }
+            }
+            syn::visit::visit_expr(self, e);
+        }
+    }
+    let mut c = Ctors { drops: &drops, escaping: HashSet::new(), safe: HashSet::new(), block };
+    for s in &block.stmts {
+        syn::visit::Visit::visit_stmt(&mut c, s);
+    }
+    // A type no visible expression builds escapes too: nothing here shows where its values go.
+    let mut seen: HashSet<String> = HashSet::new();
+    struct Any<'d> {
+        drops: &'d HashSet<String>,
+        seen: &'d mut HashSet<String>,
+    }
+    impl<'ast> syn::visit::Visit<'ast> for Any<'_> {
+        fn visit_expr(&mut self, e: &'ast syn::Expr) {
+            if let Some(l) = ctor_leaf(e, self.drops) {
+                self.seen.insert(l);
+            }
+            syn::visit::visit_expr(self, e);
+        }
+    }
+    {
+        let mut a = Any { drops: &drops, seen: &mut seen };
+        for s in &block.stmts {
+            syn::visit::Visit::visit_stmt(&mut a, s);
+        }
+    }
+    for ty in &drops {
+        if opaque_ret || c.escaping.contains(ty) || !seen.contains(ty) {
+            let t: Vec<&str> = traits.get(ty).map(|s| s.iter().map(|x| x.as_str()).collect()).unwrap_or_default();
+            if candor_report::env::trace("CANDOR_R977_DEBUG") {
+                let why = if opaque_ret { "ret" } else if c.escaping.contains(ty) { "ctor" } else { "unseen" };
+                eprintln!("R2187LOCALDROP\t{ty}\t{}\t{why}", t.join(",")); // §E1 REACH COUNTER
+            }
+            out.insert(format!("{ty}\t{}", t.join(",")));
+        }
+    }
+}
+
+/// SOUNDNESS R2187 — the BOUND SETS of the by-value parameters this signature RELEASES whose type is opaque here: a `dyn`, an
+/// `impl Trait` or a generic type parameter anywhere in an owned position (`Box<dyn Tr>`, `impl Drop`, `T`, `Vec<T>`,
+/// `Option<Box<dyn Any>>`). Each entry is the parameter's bound leaves, `+`-joined and sorted (empty for an unbounded `T`).
+/// A parameter that flows to the return (`escaping`) is the caller's to release. Borrowed positions, `PhantomData` and fn
+/// pointers own nothing. What the body does with the value otherwise (drop it, let it fall out of scope, move it into a
+/// callee) is not asked: every one of those runs the destructor here or in a callee that is itself such a site.
+pub(crate) fn r2187_opaque_param_releases(
+    sig: &syn::Signature,
+    impl_generics: Option<&syn::Generics>,
+    escaping: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    let mut gb = generic_bounds_of(sig);
+    let mut names: std::collections::HashSet<String> = sig.generics.type_params().map(|t| t.ident.to_string()).collect();
+    if let Some(g) = impl_generics {
+        for (k, v) in generic_bounds_of_generics(g) {
+            gb.entry(k).or_insert(v);
+        }
+        names.extend(g.type_params().map(|t| t.ident.to_string()));
+    }
+    fn walk(
+        t: &syn::Type,
+        gb: &HashMap<String, Vec<String>>,
+        names: &std::collections::HashSet<String>,
+        out: &mut Vec<Vec<String>>,
+    ) {
+        match t {
+            syn::Type::Reference(_) | syn::Type::Ptr(_) | syn::Type::BareFn(_) | syn::Type::Never(_) => {}
+            syn::Type::Paren(p) => walk(&p.elem, gb, names, out),
+            syn::Type::Group(g) => walk(&g.elem, gb, names, out),
+            syn::Type::Array(a) => walk(&a.elem, gb, names, out),
+            syn::Type::Slice(s) => walk(&s.elem, gb, names, out),
+            syn::Type::Tuple(tp) => tp.elems.iter().for_each(|e| walk(e, gb, names, out)),
+            syn::Type::TraitObject(o) => out.push(bound_leaves(&o.bounds)),
+            syn::Type::ImplTrait(i) => out.push(bound_leaves(&i.bounds)),
+            syn::Type::Path(p) => {
+                if p.qself.is_some() {
+                    return;
+                }
+                if let Some(id) = p.path.get_ident() {
+                    let id = id.to_string();
+                    if names.contains(&id) {
+                        out.push(gb.get(&id).cloned().unwrap_or_default());
+                    }
+                    return;
+                }
+                let Some(last) = p.path.segments.last() else { return };
+                if last.ident == "PhantomData" {
+                    return;
+                }
+                if let syn::PathArguments::AngleBracketed(ab) = &last.arguments {
+                    for a in &ab.args {
+                        if let syn::GenericArgument::Type(t) = a {
+                            walk(t, gb, names, out);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for input in &sig.inputs {
+        let syn::FnArg::Typed(pt) = input else { continue };
+        let Some(name) = single_pat_ident(&pt.pat) else { continue };
+        if escaping.contains(&name) {
+            continue;
+        }
+        let mut sets = Vec::new();
+        walk(&pt.ty, &gb, &names, &mut sets);
+        for mut s in sets {
+            s.retain(|b| !b.starts_with('\''));
+            s.sort();
+            s.dedup();
+            out.push(s.join("+"));
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// SOUNDNESS R2190 — the std traits whose member std's own machinery drives on a value the caller holds (`for`, `.collect()`,
+/// `.await`, `block_on`), as `(written bound leaf, trait whose implementors run, member)`.
+pub(crate) const R2190_DRIVEN: &[(&str, &str, &str)] = &[
+    ("Iterator", "Iterator", "next"),
+    ("DoubleEndedIterator", "Iterator", "next"),
+    ("ExactSizeIterator", "Iterator", "next"),
+    ("FusedIterator", "Iterator", "next"),
+    ("Future", "Future", "poll"),
+    ("Stream", "Stream", "poll_next"),
+];
+
+/// SOUNDNESS R2190 — a fn whose declared return hides its type behind `impl Tr` / `dyn Tr` for a DRIVEN trait (`R2190_DRIVEN`)
+/// and builds a LOCAL implementor of it: `fn mk() -> impl Iterator<Item = u8> { LoudIt(0) }`. The caller's `for _ in mk() {}`
+/// runs `LoudIt::next`, and no route types `mk()` (the signature names no type), so the caller read ABSENT over the write on
+/// the default arm (EXECUTED, fixture `r2190fx`; the typed arm resolves `.await` of it and not `for`). Entries are
+/// `"{trait}\t{member}\t{module-level implementor leaves this body builds and returns, comma-joined}\t{1 if a BLOCK-LOCAL impl
+/// of the trait sits in this body}"`; `scan.rs` hands them to the callers (R2169's shape for drops).
+pub(crate) fn r2190_opaque_drives(
+    out: &syn::ReturnType,
+    block: &syn::Block,
+    escaping: &std::collections::HashSet<String>,
+    trait_impls: &HashMap<String, Vec<String>>,
+) -> Vec<String> {
+    let syn::ReturnType::Type(_, t) = out else { return Vec::new() };
+    struct B(Vec<String>);
+    impl<'a> syn::visit::Visit<'a> for B {
+        fn visit_type_impl_trait(&mut self, i: &'a syn::TypeImplTrait) {
+            self.0.extend(bound_leaves(&i.bounds));
+            syn::visit::visit_type_impl_trait(self, i);
+        }
+        fn visit_type_trait_object(&mut self, o: &'a syn::TypeTraitObject) {
+            self.0.extend(bound_leaves(&o.bounds));
+            syn::visit::visit_type_trait_object(self, o);
+        }
+    }
+    let mut b = B(Vec::new());
+    syn::visit::Visit::visit_type(&mut b, t);
+    let mut res: Vec<String> = Vec::new();
+    for (written, tr, member) in R2190_DRIVEN {
+        if !b.0.iter().any(|x| x == written) || res.iter().any(|r| r.starts_with(&format!("{tr}\t"))) {
+            continue;
+        }
+        // A block-local implementor in this body (any depth): it has no unit.
+        struct L<'t>(&'t str, bool);
+        impl<'a> syn::visit::Visit<'a> for L<'_> {
+            fn visit_item_impl(&mut self, im: &'a syn::ItemImpl) {
+                if let Some((None, p, _)) = &im.trait_ {
+                    if p.segments.last().is_some_and(|s| s.ident == self.0) {
+                        self.1 = true;
+                    }
+                }
+                syn::visit::visit_item_impl(self, im);
+            }
+        }
+        let mut l = L(tr, false);
+        syn::visit::Visit::visit_block(&mut l, block);
+        let mut mods: Vec<&str> = trait_impls
+            .get(*tr)
+            .map(|v| v.iter().filter(|x| escaping.contains(x.as_str())).map(|x| x.as_str()).collect())
+            .unwrap_or_default();
+        mods.sort();
+        mods.dedup();
+        if mods.is_empty() && !l.1 {
+            continue;
+        }
+        res.push(format!("{tr}\t{member}\t{}\t{}", mods.join(","), if l.1 { 1 } else { 0 }));
+    }
+    res
+}

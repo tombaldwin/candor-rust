@@ -1,0 +1,21 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2190none",
+ "lib": false,
+ "note": "R2190 vacuity: a generic `I: Iterator` / `F: Future` consumer in a crate with NO `-> impl Iterator` / `-> impl Future` maker (`req` P: unchanged from 0.44.3).",
+ "probes": [
+  {
+   "kind": "q",
+   "name": "r2190n_iterator_q",
+   "req": "P",
+   "req_typed": "P"
+  },
+  {
+   "kind": "q",
+   "name": "r2190n_iterdyn_q",
+   "req": "P",
+   "req_typed": "P"
+  }
+ ]
+}

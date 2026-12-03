@@ -5406,6 +5406,34 @@ pub(crate) fn fninfo(
     for (cr, leaf) in dep_param_releases(sig, uses, &escapes.names, block) {
         c.note_cross_release(cr, leaf);
     }
+    // SOUNDNESS R2187 — a by-value parameter of an OPAQUE type (`dyn`, `impl`, a generic), and one of a local struct whose
+    // field is (`trait_fields`, the same index the receiver routes read): the destructor that runs is the value's, which this
+    // signature does not name. Judged against the crate's escaping block-local `Drop` types in `scan.rs`.
+    let mut opaque_releases = crate::lang::r2187_opaque_param_releases(sig, impl_generics, &escapes.names);
+    for input in &sig.inputs {
+        let syn::FnArg::Typed(pt) = input else { continue };
+        let Some(name) = crate::lang::single_pat_ident(&pt.pat) else { continue };
+        if escapes.names.contains(&name) || crate::lang::type_borrows(&pt.ty) {
+            continue;
+        }
+        let Some((t, false)) = crate::lang::type_path_b(&pt.ty, uses) else { continue };
+        let leaf = t.rsplit("::").next().unwrap_or(&t).to_string();
+        if let Some(fs) = c.trait_fields.get(&leaf) {
+            for (fname, ls) in fs {
+                let borrowed = c.assign_drop.field_borrows.and_then(|fb| fb.get(&leaf)).and_then(|m| m.get(fname)).is_some_and(|b| b.leaf == Some(true) || b.elem == Some(true));
+                if borrowed {
+                    continue;
+                }
+                let mut s: Vec<String> = ls.clone();
+                s.sort();
+                s.dedup();
+                opaque_releases.push(s.join("+"));
+            }
+        }
+    }
+    opaque_releases.sort();
+    opaque_releases.dedup();
+    let opaque_drives = crate::lang::r2190_opaque_drives(&sig.output, block, &c.escaping_ctors, c.trait_impls);
     let alias_prev = c.bind_block_aliases(&block.stmts); // R1143 — the body's own `type` aliases
     c.walk_stmts(&block.stmts);
     c.charge_body_expected(&sig.output, block); // SOUNDNESS R1625
@@ -5509,6 +5537,8 @@ pub(crate) fn fninfo(
         impl_flags: 0,
         unread_hints,
         ret_drops: c.ret_drops.into_iter().collect(),
+        opaque_releases,
+        opaque_drives,
         sc_notes: crate::sidecar::take_notes_from(sc_mark),
     }
 }

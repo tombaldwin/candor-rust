@@ -1,0 +1,21 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2190q",
+ "lib": false,
+ "note": "R2190 vacuity: the r2190fx spellings over a PURE module-level iterator / future (`req` N). And a generic `I: Iterator` consumer in a crate with NO iterator maker (`r2190q_nomaker_q`, P: the parameter hedge needs a maker).",
+ "probes": [
+  {
+   "kind": "q",
+   "name": "r2190q_iterhost_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2190q_iterator_q",
+   "req": "N",
+   "req_typed": "N"
+  }
+ ]
+}

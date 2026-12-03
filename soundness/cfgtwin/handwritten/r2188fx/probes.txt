@@ -1,0 +1,8 @@
+r2188_static_dup_e
+r2188_static_ctl_e
+r2188_static_typed_e
+r2188_chan_dup_e
+r2188_chan_ctl_e
+r2188_chan_typed_e
+r2188_static_q
+r2188_chan_q

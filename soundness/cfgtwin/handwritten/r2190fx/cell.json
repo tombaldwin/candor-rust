@@ -1,0 +1,57 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2190fx",
+ "lib": false,
+ "note": "R2190 executed fixture (Fable's fx3 + fx2 T cells): std machinery (`for`, `.collect()`, `.await`, `block_on`) driving a crate `Iterator::next` / `Future::poll` the value's type hides: the caller of a `-> impl Iterator` / `-> impl Future` maker (`_host_e`), a by-value `Box<dyn Iterator>` / generic `I: Iterator` / `F: Future` parameter (`_e`). MODULE-level effectful implementor. `req` U at the probe scope (the maker's caller gets the implementor's edge, E; the parameter sites `dispatch:<Trait>.<member>`). `r2190_direct_ctl` is the caller-witness control (a concrete `LoudIt` handed to the generic consumer), E on 0.44.3.",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2190_iterator_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190_iterdyn_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190_iterhost_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190_iterlet_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190_direct_ctl",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2190_future_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190_await_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190_awaithost_e",
+   "req": "U",
+   "req_typed": "U"
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2187none",
+ "lib": false,
+ "note": "R2187 vacuity (no escaping block-local `Drop`): the release sites of r2187fx in a crate whose only block-local `impl Drop` is an abort-style guard RELEASED IN ITS OWN BODY (`let _b = Bomb; ..; forget(_b)`, 30 of the 31 corpus instances). The hedge must not fire anywhere here (`req` P on the release sites: they read ABSENT on 0.44.3 and must stay so); the guard's host is charged by containment (`req` E).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2187n_host_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "q",
+   "name": "r2187n_dropdyn_q",
+   "req": "P",
+   "req_typed": "P"
+  },
+  {
+   "kind": "q",
+   "name": "r2187n_dropany_q",
+   "req": "P",
+   "req_typed": "P"
+  },
+  {
+   "kind": "q",
+   "name": "r2187n_dropgen_q",
+   "req": "P",
+   "req_typed": "P"
+  },
+  {
+   "kind": "q",
+   "name": "r2187n_dropimpl_q",
+   "req": "P",
+   "req_typed": "P"
+  }
+ ]
+}

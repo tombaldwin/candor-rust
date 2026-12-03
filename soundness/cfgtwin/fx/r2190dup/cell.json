@@ -1,0 +1,45 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2190dup",
+ "lib": false,
+ "note": "R2190 executed fixture, BLOCK-LOCAL implementor (Fable's fx2 T cells): the effectful `Iterator` / `Future` impl sits in the maker's body and has no unit; `req` U (`dispatch:Iterator.next` / `dispatch:Future.poll`). `r2190d_localhost_ctl` calls the maker that drives the iterator inside itself (containment, E on 0.44.3).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2190d_iterator_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190d_iterhost_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190d_iterdyn_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190d_future_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190d_await_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2190d_localhost_ctl",
+   "req": "E",
+   "req_typed": "E"
+  }
+ ]
+}

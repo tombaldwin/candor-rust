@@ -1,0 +1,6 @@
+r2187c_dropdyn_ctl
+r2187c_dropany_ctl
+r2187c_dropgen_ctl
+r2187c_dropdynscope_ctl
+r2187c_dropgenscope_ctl
+r2187c_dropimplscope_ctl

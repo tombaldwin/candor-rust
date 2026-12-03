@@ -4615,6 +4615,8 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     }
     // SOUNDNESS R1747 — (caller, leaf) sites whose std-named method was called at a non-std arity (see the collector).
     let mut r1747_nonstd: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
+    // SOUNDNESS R2191 — (caller, `dispatch:Tr.m`) for an untyped receiver of a member a block-local impl also implements.
+    let mut r2191_sites: Vec<(String, String)> = Vec::new();
     let mut untyped_contested: Vec<(String, String, Vec<String>, bool)> = {
         let mut out = Vec::new();
         for f in &fns {
@@ -4660,6 +4662,22 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
                 };
                 if let Some(c) = self_methods_by_leaf.get(leaf) {
                     out.push((f.qual.clone(), leaf.to_string(), c.clone(), admit));
+                }
+                // SOUNDNESS R2191 — R529's hedge, on the UNTYPED-receiver route. A local trait member this crate ALSO implements
+                // in a block (`fn mk() -> Vec<impl TrR> { struct L; impl TrR for L { fn go_r(&self) { .. } } .. }`) has no unit,
+                // so the judge below never sees it as a candidate: `for x in i { x.go_r() }` under `I::Item: TrR` read ABSENT
+                // over the body-local write (EXECUTED, fixture `r2191fx`), while a MODULE-level effectful implementor of the
+                // same site was hedged by that judge. The typed and dyn dispatch routes already disclose `dispatch:Tr.m` here;
+                // an untyped receiver is the same unknown body, so the same named fact licenses the same disclosure.
+                if !leaf.contains("::") {
+                    for (tr, lt) in &merged.trait_decls {
+                        if lt.methods.contains(leaf)
+                            && (merged.nested_impl_members.contains(&format!("{tr}::{leaf}"))
+                                || merged.nested_impl_members.contains(&format!("{tr}::*")))
+                        {
+                            r2191_sites.push((f.qual.clone(), format!("dispatch:{tr}.{leaf}")));
+                        }
+                    }
                 }
             }
         }
@@ -4914,6 +4932,39 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
     // join (`dispatch:<owner>.<member>` has a normative detail that re-deriving would destroy), so the set
     // can no longer be only compile-time literals.
     let mut unknown_why: HashMap<String, BTreeSet<String>> = HashMap::new();
+    r2191_sites.sort();
+    r2191_sites.dedup();
+    for (caller, why) in r2191_sites {
+        if crate::lang::reach_debug() {
+            eprintln!("R2191UNTYPED\t{caller}\t{why}"); // §E1 REACH COUNTER, on the ADDED branch only
+        }
+        direct.entry(caller.clone()).or_default().insert("Unknown");
+        unknown_why.entry(caller).or_default().insert(why);
+    }
+    // SOUNDNESS R2187 — A BLOCK-LOCAL `Drop` WHOSE VALUE LEAVES ITS BODY RUNS WHERE THAT VALUE IS RELEASED, and that type has no
+    // `T::drop` unit (`decline-local`), so no release route can edge to it. A unit that releases a by-value parameter of an opaque
+    // type (`FnInfo::opaque_releases`) whose bounds such a type satisfies (every bound is a trait it implements in its body, or a
+    // marker it needs no impl for) discloses `dispatch:Drop.drop`: the owner (`Drop`) and member are known, the body is not —
+    // SPEC §4's own wording for this state. Named module-level types keep their own route and read exactly as before; a crate
+    // with no escaping block-local `Drop` hedges nothing (EXECUTED, fixture `r2187fx`, nine spellings `deny Unknown` 0 -> 1).
+    if !merged.body_local_drops.is_empty() {
+        for f in &fns {
+            let hit = f.opaque_releases.iter().any(|set| {
+                let need: Vec<&str> = set
+                    .split('+')
+                    .filter(|b| !b.is_empty() && !crate::lang::R2187_MARKER_BOUNDS.contains(b))
+                    .collect();
+                merged.body_local_drops.values().any(|tr| need.iter().all(|b| tr.contains(*b)))
+            });
+            if hit {
+                if crate::lang::reach_debug() {
+                    eprintln!("R2187RELEASE\t{}\t{}", f.qual, f.opaque_releases.join(";")); // §E1 REACH COUNTER, on the ADDED branch only
+                }
+                direct.entry(f.qual.clone()).or_default().insert("Unknown");
+                unknown_why.entry(f.qual.clone()).or_default().insert("dispatch:Drop.drop".to_string());
+            }
+        }
+    }
     let non_registry_names: std::collections::HashSet<String> =
         non_registry_lock_names(dir).into_iter().chain(non_registry_manifest_names(dir)).collect();
     let lock_versions = {
@@ -10989,6 +11040,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
         }
     }
     apply_ret_drops(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why);
+    apply_ret_drives(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why); // R2190
     let mut inferred = propagate(&direct, &calls, &all);
     // ── §4 HONESTY — VEIN A: THE CONTEST NO WRITTEN PATH SETTLES, DISCLOSED WHERE IT COULD MATTER ──────
     // After anchoring every written path to its module (`lang::expand`), a non-method path call whose
@@ -11480,6 +11532,7 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             eprintln!("T2ATALLY\t{dir}\t{tally:?}"); // §E1 REACH COUNTER
         }
         apply_ret_drops(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why); // R2169 — a caller the typer's edge added
+        apply_ret_drives(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why); // R2190 — the same
         inferred = propagate(&direct, &calls, &all);
     }
     let hostsacc = propagate_str(&hosts, &calls, &all);
@@ -15526,6 +15579,87 @@ fn glob_may_supply(
 /// `ambiguous:same-name local methods` (R1253's reading). ADD-ONLY: every write is an insert. The edge lands in the FIRST
 /// frame that receives the value, which over-approximates a caller that itself returns it onward (that caller's callers are
 /// charged through it, as they must be).
+/// SOUNDNESS R2190 — HAND A DRIVEN MEMBER TO THE CALLER WHEN THE SIGNATURE HIDES THE TYPE. A fn returning `impl Iterator` /
+/// `impl Future` / `Box<dyn Stream>` that builds a local implementor (`FnInfo::opaque_drives`) gives its caller a value whose
+/// `next`/`poll` std's machinery runs there (`for`, `.collect()`, `.await`, `block_on`), and the caller cannot type it: the
+/// `for _ in mk()` / `mk().await` caller read ABSENT over the implementor's write (EXECUTED, fixture `r2190fx`). Each caller
+/// gets the edge to the implementor's member (a unique local `T::m`; `ambiguous:same-name local methods` for two or more), or,
+/// for a BLOCK-LOCAL implementor (no unit), `dispatch:<Trait>.<member>`. And a fn that releases a by-value opaque parameter
+/// bounded by that trait (`FnInfo::opaque_releases`: `fn p(i: Box<dyn Iterator<..>>) { i.collect() }`, `fn p<F: Future>(f: F)
+/// { f.await }`) holds such a value too: where the crate makes one, it discloses `dispatch:<Trait>.<member>`. ADD-ONLY. The
+/// edge lands in the first frame that receives the value, as R2169's does; a caller that never drives it is over-charged.
+fn apply_ret_drives(
+    fns: &[FnInfo],
+    by_tail2: &HashMap<String, Vec<String>>,
+    calls: &mut HashMap<String, BTreeSet<String>>,
+    direct: &mut HashMap<String, BTreeSet<&'static str>>,
+    unknown_why: &mut HashMap<String, BTreeSet<String>>,
+) {
+    // callee qual -> [(trait, member, module-level leaves, block-local)]
+    type Drive<'a> = (&'a str, &'a str, Vec<&'a str>, bool);
+    let mut rd: HashMap<&str, Vec<Drive<'_>>> = HashMap::new();
+    let mut made: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for f in fns {
+        for e in &f.opaque_drives {
+            let mut it = e.split('\t');
+            let (Some(tr), Some(m), Some(ls), Some(loc)) = (it.next(), it.next(), it.next(), it.next()) else { continue };
+            let ls: Vec<&str> = ls.split(',').filter(|x| !x.is_empty()).collect();
+            made.insert((tr, m));
+            rd.entry(f.qual.as_str()).or_default().push((tr, m, ls, loc == "1"));
+        }
+    }
+    if rd.is_empty() {
+        return;
+    }
+    let mut add: Vec<(String, String)> = Vec::new();
+    let mut hedge: Vec<(String, String)> = Vec::new();
+    for (caller, callees) in calls.iter() {
+        for callee in callees {
+            let Some(drives) = rd.get(callee.as_str()) else { continue };
+            for (tr, m, leaves, local) in drives {
+                for ty in leaves {
+                    let Some(targets) = by_tail2.get(&format!("{ty}::{m}")) else { continue };
+                    if crate::lang::reach_debug() {
+                        eprintln!("R2190RETDRIVE\t{caller}\t{callee}\t{ty}::{m}\t{}", targets.len()); // §E1 REACH COUNTER
+                    }
+                    if targets.len() == 1 {
+                        if &targets[0] != caller {
+                            add.push((caller.clone(), targets[0].clone()));
+                        }
+                    } else if targets.len() >= 2 {
+                        hedge.push((caller.clone(), "ambiguous:same-name local methods".to_string()));
+                    }
+                }
+                if *local {
+                    if crate::lang::reach_debug() {
+                        eprintln!("R2190RETLOCAL\t{caller}\t{callee}\t{tr}::{m}"); // §E1 REACH COUNTER
+                    }
+                    hedge.push((caller.clone(), format!("dispatch:{tr}.{m}")));
+                }
+            }
+        }
+    }
+    for f in fns {
+        for set in &f.opaque_releases {
+            for (w, tr, m) in crate::lang::R2190_DRIVEN {
+                if made.contains(&(*tr, *m)) && set.split('+').any(|b| b == *w) {
+                    if crate::lang::reach_debug() {
+                        eprintln!("R2190PARAM\t{}\t{tr}::{m}", f.qual); // §E1 REACH COUNTER
+                    }
+                    hedge.push((f.qual.clone(), format!("dispatch:{tr}.{m}")));
+                }
+            }
+        }
+    }
+    for (c, t) in add {
+        calls.entry(c).or_default().insert(t);
+    }
+    for (c, w) in hedge {
+        direct.entry(c.clone()).or_default().insert("Unknown");
+        unknown_why.entry(c).or_default().insert(w);
+    }
+}
+
 fn apply_ret_drops(
     fns: &[FnInfo],
     by_tail2: &HashMap<String, Vec<String>>,

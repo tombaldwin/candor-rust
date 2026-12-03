@@ -1,0 +1,27 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2191fx",
+ "lib": false,
+ "note": "R2191 executed fixture (Fable's fx2/fx3 R cells): a bound projection `I::Item: Tr`, `for x in i { x.go() }` \u2014 the receiver is untyped. `_dup`: the effectful implementor is BLOCK-LOCAL beside a pure module-level one (ABSENT on 0.44.3); `_ctl`: module-level (hedged by the R1095 untyped judge on 0.44.3). `req` U. `_q`: pure block-local and pure module-level implementors (a hedge may read U; `req` N).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2191_proj_dup_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2191_proj_ctl_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2191_proj_q",
+   "req": "N",
+   "req_typed": "N"
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2188fx",
+ "lib": false,
+ "note": "R2188 executed fixture (Fable's fx2 C/E cells): a trait call on a value taken out of a std container whose receiver the engine types as the CONTAINER (`OnceLock<Box<dyn Tr>>::get().unwrap()`, `Receiver<Box<dyn Tr>>::recv().unwrap()`), module-level (`_ctl`) and block-local (`_dup`) effectful implementor beside a pure module-level one. `req` U. `_typed` probes are the typed-binding controls (hedged on 0.44.3). `_q` twins: the same shapes with every implementor pure (`req` N).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2188_static_dup_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2188_static_ctl_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2188_static_typed_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2188_chan_dup_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2188_chan_ctl_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "r2188_chan_typed_e",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "r2188_static_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2188_chan_q",
+   "req": "N",
+   "req_typed": "N"
+  }
+ ]
+}

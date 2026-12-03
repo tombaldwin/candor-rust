@@ -1,0 +1,27 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2189q",
+ "lib": false,
+ "note": "R2189 vacuity: the r2189fx spellings in a crate whose only `impl Display` is PURE (`req` N: no concrete effect).",
+ "probes": [
+  {
+   "kind": "q",
+   "name": "r2189q_boxdynerr_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2189q_generr_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2189q_boxdyntostr_q",
+   "req": "N",
+   "req_typed": "N"
+  }
+ ]
+}

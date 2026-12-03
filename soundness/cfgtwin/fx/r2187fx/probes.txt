@@ -1,0 +1,12 @@
+r2187_dropdyn_e
+r2187_dropdynscope_e
+r2187_dropany_e
+r2187_dropgen_e
+r2187_dropgenscope_e
+r2187_dropfield_e
+r2187_dropimpl_e
+r2187_dropimplscope_e
+r2187_deferdrop_e
+r2187_dropcaller_ctl
+r2187_deferhost_ctl
+r2187_deferpass_ctl
