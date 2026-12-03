@@ -1,0 +1,221 @@
+cell	probe	hand	hand_class	origins	typer	typer_detail	note
+t2p_atf	t2p_atf_call_e	U	macro	t2p_atf_f@src/main.rs:4:1#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::inject@fxdep_t2p_pm	
+t2p_atf	t2p_atf_call_p	U	macro	t2p_atf_g@src/main.rs:5:1#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::keep@fxdep_t2p_pm	
+t2p_atf	t2p_atf_tool_p	-	-	-	NO-SITE	no site	
+t2p_atf	t2p_atf_builtin_p	-	-	-	NO-SITE	no site	
+t2p_atf	t2p_ati_meth_e	U	macro	A1::go@src/main.rs:10:45#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::loud_impl@fxdep_t2p_pm	
+t2p_atf	t2p_ati_meth_p	U	macro	Q1::go@src/main.rs:11:45#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::keep_impl@fxdep_t2p_pm	
+t2p_atf	t2p_atT_meth_e	U	macro	t2p_atT_meth_e@src/main.rs:20:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:A2:crate:fxdep_t2p_pm::inject@fxdep_t2p_pm	
+t2p_atf	t2p_atT_meth_p	U	macro	Tr2::go2@src/main.rs:14:45#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::keep_trait@fxdep_t2p_pm	
+t2p_atl	t2p_at_fnbody_item_e	U	macro	t2p_at_fnbody_item_e@src/main.rs:6:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:fxdep_t2p_pm::loudify_b@fxdep_t2p_pm	
+t2p_atl	t2p_at_fnbody_item_p	U	macro	t2p_at_fnbody_item_p@src/main.rs:7:1#mute	REFUSE-PM	ProcMacro/DeriveOpenType:QB:crate:fxdep_t2p_pm::loudify_b@fxdep_t2p_pm	
+t2p_atm	t2p_atm_call_e	U	macro	m::f@src/main.rs:7:42#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::rewrite_mod@fxdep_t2p_pm	
+t2p_atm	t2p_atm_call_p	U	macro	mq::fq@src/main.rs:8:40#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::keep_mod@fxdep_t2p_pm	
+t2p_atm	t2p_atm_glob_e	U	glob	t2p_atm_glob_e@src/main.rs:19:1#g	REFUSE-PM	ProcMacro/GlobOpen:glob:crate::mg::*	
+t2p_atm	t2p_atm_glob_ctl	-	-	-	TYPED	resolved:cf_t2p_atm::other::g	
+t2p_atm	t2p_atm_type_glob_e	U	glob	t2p_atm_type_glob_e@src/main.rs:21:1#	REFUSE-PM	ProcMacro/GlobOpen:glob:crate::p8::E8::*; also 2 typed (resolved:alloc::vec::<Vec<T, A>>::pop)	
+t2p_atm	t2p_atm_type_glob_re_e	U	glob	t2p_atm_type_glob_re_e@src/main.rs:22:1#v	REFUSE-PM	ProcMacro/GlobOpen:glob:crate::pm::E8R::*; also 2 typed (resolved:alloc::vec::<Vec<T, A>>::pop)	
+t2p_atm	t2p_atm_type_glob_p	-	-	-	TYPED	ctor	
+t2p_ato	t2p_ato_meth_e	U	macro	t2p_ato_meth_e@src/main.rs:8:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:fxdep_t2p_pm::loudify_b@fxdep_t2p_pm	
+t2p_ato	t2p_ato_meth_p	U	macro	t2p_ato_meth_p@src/main.rs:9:1#mute	REFUSE-PM	ProcMacro/DeriveOpenType:QB:crate:fxdep_t2p_pm::loudify_b@fxdep_t2p_pm	
+t2p_att	t2p_att_meth_e	U	macro	t2p_att_meth_e@src/main.rs:9:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B1:attr:fxdep_t2p_pm::loudify@fxdep_t2p_pm	
+t2p_att	t2p_att_meth_p	U	macro	t2p_att_meth_p@src/main.rs:10:1#mute	REFUSE-PM	ProcMacro/DeriveOpenType:QB1:attr:fxdep_t2p_pm::hushify@fxdep_t2p_pm	
+t2p_att	t2p_att_ufcs_e	U	macro	t2p_att_ufcs_e@src/main.rs:11:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B2:attr:fxdep_t2p_pm::loudify@fxdep_t2p_pm	
+t2p_att	t2p_att_ufcs_p	U	macro	t2p_att_ufcs_p@src/main.rs:12:1#mute	REFUSE-PM	ProcMacro/DeriveOpenType:QB2:attr:fxdep_t2p_pm::hushify@fxdep_t2p_pm	
+t2p_att	t2p_att_type_e	U	drop	t2p_att_type_e@src/main.rs:13:1#DROP	MODEL-EDGE	drop glue	
+t2p_att	t2p_att_type_p	U	drop	t2p_att_type_p@src/main.rs:14:1#DROP	MODEL-EDGE	drop glue	
+t2p_attg	t2p_att_gen_s	U	macro	t2p_att_gen_s@src/main.rs:8:1#	OPEN-SET	open:cf_t2p_attg::<dyn Shout>::shout	
+t2p_attg	t2p_att_gen_e	U	macro	t2p_att_gen_s@src/main.rs:8:1#	OPEN-SET	open:cf_t2p_attg::<dyn Shout>::shout	
+t2p_attg	t2p_att_gen_p	U	macro	t2p_att_gen_q@src/main.rs:10:1#	OPEN-SET	open:cf_t2p_attg::<dyn Mute>::mute	
+t2p_attg	t2p_att_dyn_e	U	macro	t2p_att_dyn_e@src/main.rs:12:1#	OPEN-SET	open:cf_t2p_attg::<dyn Shout>::shout	
+t2p_attg	t2p_att_dyn_p	U	macro	t2p_att_dyn_p@src/main.rs:13:1#	OPEN-SET	open:cf_t2p_attg::<dyn Mute>::mute	
+t2p_atx	t2p_at_extern_e	U	macro	t2p_at_extern_e@src/main.rs:8:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:fxdep_t2p_pm::loudify_b@fxdep_t2p_pm	
+t2p_atx	t2p_at_extern_p	U	macro	t2p_at_extern_p@src/main.rs:9:1#mute	REFUSE-PM	ProcMacro/DeriveOpenType:QB:crate:fxdep_t2p_pm::loudify_b@fxdep_t2p_pm	
+t2p_bs1	t2p_bsc_arm_e	E	-	-	TYPED	resolved:cf_t2p_bs1::f_arm	
+t2p_bs1	t2p_bsc_arm_p	-	-	-	TYPED	resolved:cf_t2p_bs1::f_arm_q	
+t2p_bs1	t2p_bsc_val_e	E	-	-	TYPED	resolved:cf_t2p_bs1::f_val	
+t2p_bs1	t2p_bsc_cfgmacro_e	E	-	-	TYPED	resolved:std::fs::write	
+t2p_bs1	t2p_bse_env_e	E	-	-	REFUSE	BuildScriptOutput:env:LOUD_PATH	
+t2p_bs1	t2p_bse_env_p	-	-	-	REFUSE	BuildScriptOutput:env:QUIET_VAR	
+t2p_bs10	t2p_inc_str_p	-	-	-	REFUSE	BuildScriptOutput:OUT_DIR	
+t2p_bs2	t2p_bsc_checkcfg_e	E	-	-	TYPED	resolved:cf_t2p_bs2::f_arm	
+t2p_bs3	t2p_inc_esc_e	U	macro	t2p_inc_esc_e@src/main.rs:3:1#	REFUSE	SourceUnreadable:../../outside_t2p_inc_esc.rs	
+t2p_bs3	t2p_inc_esc_p	-	-	-	REFUSE	SourceUnreadable:/etc/hosts	
+t2p_bs4	t2p_bs_self_ctl	-	-	-	NO-SITE	no site	
+t2p_bs5	t2p_bs_chain_ctl	U	macro	t2p_bs_chain_ctl@src/main.rs:3:1#	REFUSE-PM	ProcMacro/FnLike:fxdep_t2p_pm::mkw; also 1 typed (resolved:fxdep_t2p_bsprod::bs_pure)	
+t2p_bs5	t2p_bs_chain_pure_ctl	[]	-	-	TYPED	resolved:fxdep_t2p_bsprod::bs_pure	
+t2p_bs5	t2p_bs_chain_ctl@chained	U	macro	t2p_bs_chain_ctl@src/main.rs:3:1#	REFUSE-PM	ProcMacro/FnLike:fxdep_t2p_pm::mkw; also 1 typed (resolved:fxdep_t2p_bsprod::bs_pure)	
+t2p_bs5	t2p_bs_chain_pure_ctl@chained	-	-	-	TYPED	resolved:fxdep_t2p_bsprod::bs_pure	
+t2p_bs6	t2p_inc_fn_e	U	macro	t2p_inc_fn_e@src/main.rs:4:1#	REFUSE	Unresolved:path	
+t2p_bs7	t2p_inc_body_e	U	macro	t2p_inc_body_e@src/main.rs:3:1#	REFUSE	BuildScriptOutput:OUT_DIR	
+t2p_bs8	t2p_inc_rel_e	U	macro	t2p_inc_rel_e@src/main.rs:4:1#	TYPED	resolved:cf_t2p_bs8::r::gen_w	FINDING: no proc macro here. The hand arm hedges an in-tree relative include! it does not splice; ra reads the file through its VFS and the typer charges the executed write (matrix req E, one of the two XFAIL cells the typed arm already satisfies). A correct typed answer, not a gap in the macro detector.
+t2p_bs9	t2p_inc_body_rel_e	U	macro	t2p_inc_body_rel_e@src/main.rs:3:1#	TYPED	resolved:std::fs::write	FINDING: no proc macro here. As t2p_inc_rel_e: an in-tree include! in a fn body, read by ra, typed to the executed std::fs::write (matrix req E). A correct typed answer.
+t2p_cpy	t2p_cpy_strip_e	U	drop	t2p_cpy_strip_e@src/main.rs:10:1#DROP	MODEL-EDGE	drop glue	
+t2p_cpy	t2p_cpy_strip_q	U	drop	t2p_cpy_strip_q@src/main.rs:11:1#DROP	MODEL-EDGE	drop glue	
+t2p_cpy	t2p_cpy_named_e	U	drop	t2p_cpy_named_e@src/main.rs:12:1#DROP	MODEL-EDGE	drop glue	
+t2p_cpy	t2p_cpy_named_q	U	drop	t2p_cpy_named_q@src/main.rs:13:1#DROP	MODEL-EDGE	drop glue	
+t2p_cpy	t2p_cpy_named_use_e	U	drop	t2p_cpy_named_use_e@src/main.rs:14:1#DROP	MODEL-EDGE	drop glue	
+t2p_cpy	t2p_cpy_keep_q	U	drop	t2p_cpy_keep_q@src/main.rs:15:1#DROP	MODEL-EDGE	drop glue	
+t2p_cpy	t2p_cpy_plain_ctl	-	-	-	NO-SITE	no site	
+t2p_dv	t2p_dv_meth_e	U	macro	t2p_dv_meth_e@src/main.rs:10:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:A1:fxdep_t2p_pm::Loud	
+t2p_dv	t2p_dv_meth_p	U	macro	t2p_dv_meth_p@src/main.rs:11:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:Q1:fxdep_t2p_pm::Quiet	
+t2p_dv	t2p_dv_ufcs_e	U	macro	t2p_dv_ufcs_e@src/main.rs:12:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:A2:fxdep_t2p_pm::Loud	
+t2p_dv	t2p_dv_ufcs_p	U	macro	t2p_dv_ufcs_p@src/main.rs:13:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:Q2:fxdep_t2p_pm::Quiet	
+t2p_dv	t2p_dv_path_e	U	macro	t2p_dv_path_e@src/main.rs:14:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:A3:fxdep_t2p_pm::Loud	
+t2p_dv	t2p_dv_path_p	U	macro	t2p_dv_path_p@src/main.rs:15:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:Q3:fxdep_t2p_pm::Quiet	
+t2p_dv	t2p_dv_type_e	U	drop	t2p_dv_type_e@src/main.rs:16:1#DROP	MODEL-EDGE	drop glue	
+t2p_dv	t2p_dv_type_p	U	drop	t2p_dv_type_p@src/main.rs:17:1#DROP	MODEL-EDGE	drop glue	
+t2p_dv	t2p_dv_type_let_e	U	drop	t2p_dv_type_let_e@src/main.rs:18:1#DROP	MODEL-EDGE	drop glue	
+t2p_dv	t2p_dv_type_let_p	U	drop	t2p_dv_type_let_p@src/main.rs:19:1#DROP	MODEL-EDGE	drop glue	
+t2p_dv	t2p_dv_type_vec_e	U	drop	t2p_dv_type_vec_e@src/main.rs:20:1#DROP	MODEL-EDGE	drop glue	
+t2p_dv	t2p_dv_type_vec_p	U	drop	t2p_dv_type_vec_p@src/main.rs:21:1#DROP	MODEL-EDGE	drop glue	
+t2p_dvc	t2p_dvc_meth_e	U	macro	t2p_dvc_meth_e@src/main.rs:14:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:CA:fxdep_t2p_pm::Loud	
+t2p_dvc	t2p_dvc_meth_p	U	macro	t2p_dvc_meth_p@src/main.rs:15:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:CQ:fxdep_t2p_pm::Quiet	
+t2p_dvc	t2p_dvc_attr_e	U	macro	t2p_dvc_attr_e@src/main.rs:16:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:CB:attr:fxdep_t2p_pm::loudify@fxdep_t2p_pm	
+t2p_dvc	t2p_dvc_attr_p	U	macro	t2p_dvc_attr_p@src/main.rs:17:1#mute	REFUSE-PM	ProcMacro/DeriveOpenType:CBQ:attr:fxdep_t2p_pm::hushify@fxdep_t2p_pm	
+t2p_dvc	t2p_dvc_off_p	-	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:OA:crate:fxdep_t2p_pm::loudify@fxdep_t2p_pm	
+t2p_dvc	t2p_atc_fn_e	U	macro	t2p_atc_fn_f@src/main.rs:12:1#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::inject@fxdep_t2p_pm	
+t2p_dvc	t2p_atc_fn_p	U	macro	t2p_atc_fn_g@src/main.rs:13:1#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::keep@fxdep_t2p_pm	
+t2p_dvchain	t2p_ch_live_ctl	[]	-	-	TYPED	resolved:fxdep_t2p_prod::pc_hand	
+t2p_dvchain	t2p_dv_chain_meth_e	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:A:fxdep_t2p_pm::Go	
+t2p_dvchain	t2p_dv_chain_meth_p	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:QA:fxdep_t2p_pm::Gq	
+t2p_dvchain	t2p_dv_chain_ufcs_e	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:A:fxdep_t2p_pm::Go	
+t2p_dvchain	t2p_dv_chain_ufcs_p	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:QA:fxdep_t2p_pm::Gq	
+t2p_dvchain	t2p_dv_chain_gen_e	[]	-	-	REFUSE-PM	ProcMacro/OpenSubst:A:fxdep_t2p_pm::Go	
+t2p_dvchain	t2p_dv_chain_gen_p	[]	-	-	REFUSE-PM	ProcMacro/OpenSubst:QA:fxdep_t2p_pm::Gq	
+t2p_dvchain	t2p_dv_chain_type_e	-	-	-	NO-SITE	no site	
+t2p_dvchain	t2p_dv_chain_type_p	-	-	-	NO-SITE	no site	
+t2p_dvchain	t2p_dvo_chain_gen_e	[]	-	-	REFUSE-PM	ProcMacro/OpenSubst:C:fxdep_t2p_pm::Other	
+t2p_dvchain	t2p_dvo_chain_gen_p	[]	-	-	REFUSE-PM	ProcMacro/OpenSubst:QC:fxdep_t2p_pm::Other2	
+t2p_dvchain	t2p_dvo_chain_dyn_e	[]	-	-	OPEN-SET	open:fxdep_t2p_prod::<dyn Sneak>::sneak	
+t2p_dvchain	t2p_dvo_chain_dyn_p	[]	-	-	OPEN-SET	open:fxdep_t2p_prod::<dyn Calm>::calm	
+t2p_dvchain	t2p_dvo_chain_libgen_e	[]	-	-	REFUSE-PM	ProcMacro/OpenSubst:C:fxdep_t2p_pm::Other	
+t2p_dvchain	t2p_dvo_chain_libgen_p	[]	-	-	REFUSE-PM	ProcMacro/OpenSubst:QC:fxdep_t2p_pm::Other2	
+t2p_dvchain	t2p_dvo_chain_allmacro_e	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:T:crate:fxdep_t2p_pm::make_impl!	
+t2p_dvchain	t2p_dvo_chain_allmacro_p	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:TQ:crate:fxdep_t2p_pm::make_impl!	
+t2p_dvchain	t2p_dvo_chain_allmacro_ctl	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:TH:crate:fxdep_t2p_pm::make_impl!	
+t2p_dvchain	t2p_fli_chain_e	[]	-	-	REFUSE-PM	ProcMacro/ModuleOpen:module:fxdep_t2p_prod	
+t2p_dvchain	t2p_fli_chain_p	[]	-	-	REFUSE-PM	ProcMacro/ModuleOpen:module:fxdep_t2p_prod	
+t2p_dvchain	t2p_ch_live_ctl@chained	E	-	-	TYPED	resolved:fxdep_t2p_prod::pc_hand	
+t2p_dvchain	t2p_dv_chain_meth_e@chained	U	dispatch	t2p_dv_chain_meth_e@src/main.rs:5:1#	REFUSE-PM	ProcMacro/DeriveOpenType:A:fxdep_t2p_pm::Go	
+t2p_dvchain	t2p_dv_chain_meth_p@chained	U	dispatch	t2p_dv_chain_meth_p@src/main.rs:6:1#	REFUSE-PM	ProcMacro/DeriveOpenType:QA:fxdep_t2p_pm::Gq	
+t2p_dvchain	t2p_dv_chain_ufcs_e@chained	U	dispatch,macro	t2p_dv_chain_ufcs_e@src/main.rs:7:1#	REFUSE-PM	ProcMacro/DeriveOpenType:A:fxdep_t2p_pm::Go	
+t2p_dvchain	t2p_dv_chain_ufcs_p@chained	U	dispatch	t2p_dv_chain_ufcs_p@src/main.rs:8:1#	REFUSE-PM	ProcMacro/DeriveOpenType:QA:fxdep_t2p_pm::Gq	
+t2p_dvchain	t2p_dv_chain_gen_e@chained	U	macro	own_g@src/main.rs:9:1#	OPEN-SET	open:fxdep_t2p_prod::<dyn Go>::go	
+t2p_dvchain	t2p_dv_chain_gen_p@chained	U	dispatch	own_gq@src/main.rs:11:1#	OPEN-SET	open:fxdep_t2p_prod::<dyn Gq>::gq	
+t2p_dvchain	t2p_dv_chain_type_e@chained	U	drop	t2p_dv_chain_type_e@src/main.rs:13:1#DROP	MODEL-EDGE	drop glue	
+t2p_dvchain	t2p_dv_chain_type_p@chained	U	drop	t2p_dv_chain_type_p@src/main.rs:14:1#DROP	MODEL-EDGE	drop glue	
+t2p_dvchain	t2p_dvo_chain_gen_e@chained	U	macro	own_s@src/main.rs:15:1#	OPEN-SET	open:fxdep_t2p_prod::<dyn Sneak>::sneak	
+t2p_dvchain	t2p_dvo_chain_gen_p@chained	U	dispatch	own_c@src/main.rs:17:1#	OPEN-SET	open:fxdep_t2p_prod::<dyn Calm>::calm	
+t2p_dvchain	t2p_dvo_chain_dyn_e@chained	U	macro	t2p_dvo_chain_dyn_e@src/main.rs:19:1#	OPEN-SET	open:fxdep_t2p_prod::<dyn Sneak>::sneak	
+t2p_dvchain	t2p_dvo_chain_dyn_p@chained	U	dispatch	t2p_dvo_chain_dyn_p@src/main.rs:20:1#	OPEN-SET	open:fxdep_t2p_prod::<dyn Calm>::calm	
+t2p_dvchain	t2p_dvo_chain_libgen_e@chained	U	macro	t2p_dvo_chain_libgen_e@src/main.rs:21:1#	REFUSE-PM	ProcMacro/OpenSubst:C:fxdep_t2p_pm::Other	
+t2p_dvchain	t2p_dvo_chain_libgen_p@chained	U	dispatch,macro	t2p_dvo_chain_libgen_p@src/main.rs:22:1#	REFUSE-PM	ProcMacro/OpenSubst:QC:fxdep_t2p_pm::Other2	
+t2p_dvchain	t2p_dvo_chain_allmacro_e@chained	U	dispatch	t2p_dvo_chain_allmacro_e@src/main.rs:23:1#	REFUSE-PM	ProcMacro/DeriveOpenType:T:crate:fxdep_t2p_pm::make_impl!	
+t2p_dvchain	t2p_dvo_chain_allmacro_p@chained	U	dispatch	t2p_dvo_chain_allmacro_p@src/main.rs:24:1#	REFUSE-PM	ProcMacro/DeriveOpenType:TQ:crate:fxdep_t2p_pm::make_impl!	
+t2p_dvchain	t2p_dvo_chain_allmacro_ctl@chained	U	dispatch	t2p_dvo_chain_allmacro_ctl@src/main.rs:25:1#	REFUSE-PM	ProcMacro/DeriveOpenType:TH:crate:fxdep_t2p_pm::make_impl!	
+t2p_dvchain	t2p_fli_chain_e@chained	U	macro	t2p_fli_chain_e@src/main.rs:26:1#pc_boom	REFUSE-PM	ProcMacro/ModuleOpen:module:fxdep_t2p_prod	
+t2p_dvchain	t2p_fli_chain_p@chained	U	macro	t2p_fli_chain_p@src/main.rs:27:1#pc_qboom	REFUSE-PM	ProcMacro/ModuleOpen:module:fxdep_t2p_prod	
+t2p_dvg	t2p_dv_gen_e	U	macro	g@src/main.rs:8:1#	OPEN-SET	open:cf_t2p_dvg::<dyn Go>::go	
+t2p_dvg	t2p_dv_gen_p	U	inherited	-	REFUSE-PM	ProcMacro/OpenSubst:Q:fxdep_t2p_pm::Gq	
+t2p_dvg	t2p_dv_dyn_e	U	macro	t2p_dv_dyn_e@src/main.rs:12:1#	OPEN-SET	open:cf_t2p_dvg::<dyn Go>::go	
+t2p_dvg	t2p_dv_dyn_p	U	macro	t2p_dv_dyn_p@src/main.rs:13:1#	OPEN-SET	open:cf_t2p_dvg::<dyn Gq>::gq	
+t2p_dvgl	t2p_dv_glob_e	U	glob	t2p_dv_glob_e@src/main.rs:14:1#g	REFUSE-PM	ProcMacro/GlobOpen:glob:crate::m::*	
+t2p_dvgl	t2p_dv_glob_ctl	-	-	-	TYPED	resolved:cf_t2p_dvgl::other::g	
+t2p_dvgl	t2p_dvt_glob_e	U	glob	t2p_dvt_glob_e@src/main.rs:16:1#	REFUSE-PM	ProcMacro/GlobOpen:glob:crate::p8d::E8::*; also 2 typed (resolved:alloc::vec::<Vec<T, A>>::pop)	
+t2p_dvgl	t2p_dvt_glob_re_e	U	glob	t2p_dvt_glob_re_e@src/main.rs:17:1#v	REFUSE-PM	ProcMacro/GlobOpen:glob:crate::pmd::E8R::*; also 2 typed (resolved:alloc::vec::<Vec<T, A>>::pop)	
+t2p_dvgl	t2p_dvt_glob_p	U	glob	t2p_dvt_glob_p@src/main.rs:18:1#	REFUSE-PM	ProcMacro/GlobOpen:glob:crate::p9d::E9::*; also 2 typed (resolved:alloc::vec::<Vec<T, A>>::pop)	
+t2p_dvgn	t2p_dv_gen_nopl_e	U	dispatch,macro	g@src/main.rs:5:1#	OPEN-SET	open:cf_t2p_dvgn::<dyn Go>::go	
+t2p_dvgn	t2p_dv_dyn_nopl_e	U	dispatch,macro	t2p_dv_dyn_nopl_e@src/main.rs:7:1#	OPEN-SET	open:cf_t2p_dvgn::<dyn Go>::go	
+t2p_dvi	t2p_dvi_meth_e	U	macro	t2p_dvi_meth_e@src/main.rs:7:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:A1:fxdep_t2p_pm::LoudInh	
+t2p_dvi	t2p_dvi_meth_p	U	macro	t2p_dvi_meth_p@src/main.rs:8:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:Q1:fxdep_t2p_pm::QuietInh	
+t2p_dvi	t2p_dvi_ufcs_e	U	macro	t2p_dvi_ufcs_e@src/main.rs:9:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:A2:fxdep_t2p_pm::LoudInh	
+t2p_dvi	t2p_dvi_ufcs_p	U	macro	t2p_dvi_ufcs_p@src/main.rs:10:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:Q2:fxdep_t2p_pm::QuietInh	
+t2p_dvichain	t2p_dvi_chain_e	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:A:fxdep_t2p_pm::LoudInh	
+t2p_dvichain	t2p_dvi_chain_p	[]	-	-	REFUSE-PM	ProcMacro/DeriveOpenType:Q:fxdep_t2p_pm::QuietInh	
+t2p_dvichain	t2p_dvi_chain_e@chained	U	dispatch	t2p_dvi_chain_e@src/main.rs:4:1#	REFUSE-PM	ProcMacro/DeriveOpenType:A:fxdep_t2p_pm::LoudInh	
+t2p_dvichain	t2p_dvi_chain_p@chained	U	dispatch	t2p_dvi_chain_p@src/main.rs:5:1#	REFUSE-PM	ProcMacro/DeriveOpenType:Q:fxdep_t2p_pm::QuietInh	
+t2p_dvo	t2p_dvo_meth_e	U	macro	t2p_dvo_meth_e@src/main.rs:12:1#sneak	REFUSE-PM	ProcMacro/DeriveOpenType:C1:fxdep_t2p_pm::Other	
+t2p_dvo	t2p_dvo_meth_p	U	macro	t2p_dvo_meth_p@src/main.rs:13:1#calm	REFUSE-PM	ProcMacro/DeriveOpenType:Q1:fxdep_t2p_pm::Other2	
+t2p_dvo	t2p_dvo_ufcs_e	U	macro	t2p_dvo_ufcs_e@src/main.rs:14:1#sneak	REFUSE-PM	ProcMacro/DeriveOpenType:C2:fxdep_t2p_pm::Other	
+t2p_dvo	t2p_dvo_ufcs_p	U	macro	t2p_dvo_ufcs_p@src/main.rs:15:1#calm	REFUSE-PM	ProcMacro/DeriveOpenType:Q2:fxdep_t2p_pm::Other2	
+t2p_dvo	t2p_dvo_gen_s	U	macro	t2p_dvo_gen_s@src/main.rs:16:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Sneak>::sneak	
+t2p_dvo	t2p_dvo_gen_e	U	macro	t2p_dvo_gen_s@src/main.rs:16:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Sneak>::sneak	
+t2p_dvo	t2p_dvo_gen_p	U	macro	t2p_dvo_gen_q@src/main.rs:18:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Calm>::calm	
+t2p_dvo	t2p_dvo_dyn_e	U	macro	t2p_dvo_dyn_e@src/main.rs:20:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Sneak>::sneak	
+t2p_dvo	t2p_dvo_dyn_p	U	macro	t2p_dvo_dyn_p@src/main.rs:21:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Calm>::calm	
+t2p_dvo	t2p_dvo_impltrait_s	U	macro	t2p_dvo_impltrait_s@src/main.rs:22:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Sneak>::sneak	
+t2p_dvo	t2p_dvo_impltrait_e	U	macro	t2p_dvo_impltrait_s@src/main.rs:22:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Sneak>::sneak	
+t2p_dvo	t2p_dvo_impltrait_p	U	macro	t2p_dvo_impltrait_q@src/main.rs:24:1#	OPEN-SET	open:cf_t2p_dvo::<dyn Calm>::calm	
+t2p_dvoc	t2p_dvo_closed_s	[]	-	-	OPEN-SET	open:cf_t2p_dvoc::<dyn Sneak>::sneak	
+t2p_dvoc	t2p_dvo_closed_ctl	[]	-	-	TYPED	resolved:cf_t2p_dvoc::t2p_dvo_closed_s	
+t2p_enc	t2p_enc_mod_e	U	drop	t2p_enc_mod_e@src/main.rs:15:1#DROP	MODEL-EDGE	drop glue	
+t2p_enc	t2p_enc_mod_nc_e	U	drop	t2p_enc_mod_nc_e@src/main.rs:16:1#DROP	MODEL-EDGE	drop glue	
+t2p_enc	t2p_enc_nest_e	U	drop	t2p_enc_nest_e@src/main.rs:17:1#DROP	MODEL-EDGE	drop glue	
+t2p_enc	t2p_enc_cfga_e	U	drop	t2p_enc_cfga_e@src/main.rs:18:1#DROP	MODEL-EDGE	drop glue	
+t2p_enc	t2p_enc_mod_q	U	drop	t2p_enc_mod_q@src/main.rs:19:1#DROP	MODEL-EDGE	drop glue	
+t2p_enc	t2p_enc_noattr_ctl	-	-	-	NO-SITE	no site	
+t2p_enc	t2p_enc_fn_e	U	macro	t2p_enc_fn_e@src/main.rs:21:1#mk	REFUSE-PM	ProcMacro/DeriveOpenType:HF:crate:fxdep_t2p_npm::strip_all_drop@fxdep_t2p_npm	
+t2p_enc	t2p_enc_fn_q	U	macro	t2p_enc_fn_q@src/main.rs:22:1#mk	REFUSE-PM	ProcMacro/DeriveOpenType:HQ:crate:fxdep_t2p_npm::strip_all_drop@fxdep_t2p_npm	
+t2p_enc	t2p_enc_const_e	U	macro	t2p_enc_const_e@src/main.rs:23:1#mk	REFUSE-PM	ProcMacro/DeriveOpenType:HC:crate:fxdep_t2p_npm::strip_all_drop@fxdep_t2p_npm	
+t2p_enc	t2p_enc_impl_e	U	macro	t2p_enc_impl_e@src/main.rs:24:1#mk	REFUSE-PM	ProcMacro/DeriveOpenType:HJ:crate:fxdep_t2p_npm::strip_all_drop@fxdep_t2p_npm	
+t2p_encx	t2p_encx_ool_ctl	-	-	-	NO-SITE	no site	
+t2p_encx	t2p_encx_path_ctl	-	-	-	NO-SITE	no site	
+t2p_encx	t2p_encx_inner_e	U	drop	t2p_encx_inner_e@src/main.rs:12:1#DROP	MODEL-EDGE	drop glue	
+t2p_encx	t2p_encx_file_e	U	drop	t2p_encx_file_e@src/main.rs:13:1#DROP	MODEL-EDGE	drop glue	
+t2p_encx	t2p_encx_filebody_e	U	macro	efb::fb@src/efb.rs:2:1#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::rewrite_mod@fxdep_t2p_pm	
+t2p_encx	t2p_encx_inbody_e	U	macro	eib::ib@src/main.rs:9:41#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::rewrite_mod@fxdep_t2p_pm	
+t2p_fle	t2p_fle_body_e	U	macro	t2p_fle_body_e@src/main.rs:6:1#	REFUSE-PM	ProcMacro/FnLike:fxdep_t2p_pm::mkw	
+t2p_fle	t2p_fle_body_p	U	macro	t2p_fle_body_p@src/main.rs:7:1#	REFUSE-PM	ProcMacro/FnLike:fxdep_t2p_pm::mkq	
+t2p_fle	t2p_fle_use_e	U	macro	t2p_fle_use_e@src/main.rs:8:1#	REFUSE-PM	ProcMacro/FnLike:mkw	
+t2p_fle	t2p_fle_stmt_items_e	U	macro	t2p_fle_stmt_items_e@src/main.rs:9:1#hidden	REFUSE-PM	ProcMacro/ModuleOpen:module:self	
+t2p_fle	t2p_fle_stmt_items_p	U	macro	t2p_fle_stmt_items_p@src/main.rs:10:1#hidden_q	REFUSE-PM	ProcMacro/ModuleOpen:module:self	
+t2p_fle	t2p_fle_macro_rules_ctl	E	-	-	TYPED	resolved:std::fs::write	
+t2p_fle	t2p_fli_facade_e	U	macro	t2p_fli_facade_e@src/main.rs:12:1#	REFUSE-PM	ProcMacro/FnLike:fxdep_t2p_facade::mkw	
+t2p_fle	t2p_fli_facade_p	U	macro	t2p_fli_facade_p@src/main.rs:13:1#	REFUSE-PM	ProcMacro/FnLike:fxdep_t2p_facade::mkq	
+t2p_fle	t2p_gen_caller_ctl	E+U	macro	t2p_gen_caller_ctl@src/main.rs:14:1#	REFUSE-PM	decl attr_proc_macro:fxdep_t2p_pm::register@fxdep_t2p_pm	
+t2p_flic	t2p_fli_call_e	U	macro	t2p_fli_call_e@src/main.rs:5:1#t2p_boom	REFUSE-PM	ProcMacro/ModuleOpen:module:self	
+t2p_flic	t2p_fli_call_p	U	macro	t2p_fli_call_p@src/main.rs:6:1#t2p_qboom	REFUSE-PM	ProcMacro/ModuleOpen:module:self	
+t2p_flii	t2p_fli_impl_e	U	macro	t2p_fli_impl_e@src/main.rs:6:1#load_it	REFUSE-PM	ProcMacro/DeriveOpenType:A:crate:fxdep_t2p_pm::make_impl!	
+t2p_flii	t2p_fli_impl_p	U	macro	t2p_fli_impl_p@src/main.rs:7:1#load_it	REFUSE-PM	ProcMacro/DeriveOpenType:Q:crate:fxdep_t2p_pm::make_impl!	
+t2p_flit	t2p_fli_type_e	U	drop	t2p_fli_type_e@src/main.rs:5:1#DROP	MODEL-EDGE	drop glue	
+t2p_flit	t2p_fli_type_p	U	drop	t2p_fli_type_p@src/main.rs:6:1#DROP	MODEL-EDGE	drop glue	
+t2p_helper	t2p_helper_inert_p	U	macro	t2p_helper_inert_p@src/main.rs:7:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:HA:fxdep_t2p_pm::Loud	
+t2p_helper	t2p_helper_inert_q	U	macro	t2p_helper_inert_q@src/main.rs:8:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:HAQ:fxdep_t2p_pm::Quiet	
+t2p_helper	t2p_helper_field_p	U	macro	t2p_helper_field_p@src/main.rs:9:1#go	REFUSE-PM	ProcMacro/DeriveOpenType:HF:fxdep_t2p_pm::Quiet	
+t2p_helperctl	t2p_helper_ctl	-	-	-	NO-SITE	no site	
+t2p_id_git_file_e	t2p_id_git_file_e	U	macro	t2p_id_git_file_e@src/main.rs:4:1#serialize	REFUSE-PM	ProcMacro/DeriveOpenType:S:serde_derive::Serialize	
+t2p_id_patch_e	t2p_id_patch_e	U	macro	t2p_id_patch_e@src/main.rs:4:1#serialize	REFUSE-PM	ProcMacro/DeriveOpenType:S:serde_derive::Serialize	
+t2p_id_path_e	t2p_id_path_e	U	macro	t2p_id_path_e@src/main.rs:4:1#serialize	REFUSE-PM	ProcMacro/DeriveOpenType:S:serde_derive::Serialize	
+t2p_id_rename_bad_e	t2p_id_rename_bad_e	U	macro	S::serialize@src/main.rs:4:46#	REFUSE-PM	decl attr_proc_macro:async_trait::async_trait@async_trait	
+t2p_id_vendor_e	t2p_id_vendor_e	U	macro	t2p_id_vendor_e@src/main.rs:4:1#serialize	REFUSE-PM	ProcMacro/DeriveOpenType:S:serde_derive::Serialize	
+t2p_nwc	t2p_nwc_gen_ctl	[]	-	-	REFUSE-PM	ProcMacro/OpenSubst:PL:crate:async_trait::async_trait@async_trait	
+t2p_nwc	t2p_nwc_drop_serde_ctl	-	-	-	NO-SITE	no site	
+t2p_nwc	t2p_nwc_drop_repr_ctl	-	-	-	NO-SITE	no site	
+t2p_nwc	t2p_nwc_drop_te_ctl	-	-	-	NO-SITE	no site	
+t2p_nwc	t2p_nwc_drop_pp_ctl	-	-	-	NO-SITE	no site	
+t2p_nwc	t2p_nwc_pinned_drop_e	U	drop	t2p_nwc_pinned_drop_e@src/main.rs:21:1#DROP	MODEL-EDGE	drop glue	
+t2p_nwc	t2p_nwc_at_e	E+U	macro	A::at@src/main.rs:6:59#	REFUSE-PM	decl attr_proc_macro:async_trait::async_trait@async_trait	
+t2p_nwc	t2p_nwc_inst_e	E+U	macro	inst_w@src/main.rs:10:1#	REFUSE-PM	decl attr_proc_macro:tracing::instrument@tracing_attributes	
+t2p_nwc	t2p_nwc_inst_q	U	macro	inst_n@src/main.rs:11:1#	REFUSE-PM	decl attr_proc_macro:tracing::instrument@tracing_attributes	
+t2p_nwid_patch_e	t2p_nwid_patch_e	U	macro	t2p_nwid_patch_e@src/main.rs:7:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:unresolved:async_trait::async_trait	
+t2p_nwid_path_e	t2p_nwid_path_e	U	macro	t2p_nwid_path_e@src/main.rs:7:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:async_trait::async_trait@async_trait	
+t2p_nwid_rename_e	t2p_nwid_rename_e	U	macro	t2p_nwid_rename_e@src/main.rs:7:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:async_trait::async_trait@async_trait	
+t2p_nwid_vendor_e	t2p_nwid_vendor_e	U	macro	t2p_nwid_vendor_e@src/main.rs:7:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:async_trait::async_trait@async_trait	
+t2p_nwsh	t2p_nwsh_mod_attr_e	U	macro	t2p_nwsh_mod_attr_e@src/main.rs:11:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:async_trait::async_trait@fxdep_t2p_ident3	
+t2p_nwsh	t2p_nwsh_mod_derive_e	U	drop	t2p_nwsh_mod_derive_e@src/main.rs:12:1#DROP	MODEL-EDGE	drop glue	
+t2p_nwsh	t2p_nwsh_mod_cfgattr_e	U	drop	t2p_nwsh_mod_cfgattr_e@src/main.rs:13:1#DROP	MODEL-EDGE	drop glue	
+t2p_nwshb	t2p_nwsh_body_e	U	macro	t2p_nwsh_body_e@src/main.rs:6:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:async_trait::async_trait@fxdep_t2p_ident3	
+t2p_nwshx	t2p_nwsh_xalias_e	U	macro	t2p_nwsh_xalias_e@src/main.rs:8:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:async_trait::async_trait@fxdep_t2p_ident3	
+t2p_nwv	t2p_nwv_meth_e	U	macro	t2p_nwv_meth_e@src/main.rs:19:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:B:crate:async_trait::async_trait@async_trait	
+t2p_nwv	t2p_nwv_gen_ctl	U	macro	g@src/main.rs:4:1#	OPEN-SET	open:cf_t2p_nwv::<dyn Go>::go	
+t2p_r2160	t2p_r2160_use_e	U	drop	t2p_r2160_use_e@src/main.rs:11:1#DROP	MODEL-EDGE	drop glue	
+t2p_r2160	t2p_r2160_use_q	U	drop	t2p_r2160_use_q@src/main.rs:12:1#DROP	MODEL-EDGE	drop glue	
+t2p_r2160	t2p_r2160_glob_e	U	drop	t2p_r2160_glob_e@src/main.rs:13:1#DROP	MODEL-EDGE	drop glue	
+t2p_r2160	t2p_r2160_glob_q	U	drop	t2p_r2160_glob_q@src/main.rs:14:1#DROP	MODEL-EDGE	drop glue	
+t2p_r2160	t2p_r2160_meth_e	U	macro	t2p_r2160_meth_e@src/main.rs:15:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:S4:attr:my_shout@fxdep_t2p_npm	
+t2p_r2160	t2p_r2160_meth_q	U	macro	t2p_r2160_meth_q@src/main.rs:16:1#shout	REFUSE-PM	ProcMacro/DeriveOpenType:Q4:attr:my_hush@fxdep_t2p_npm	
+t2p_r2160	t2p_r2160_helped_e	U	drop	t2p_r2160_helped_e@src/main.rs:17:1#DROP	MODEL-EDGE	drop glue	
+t2p_r2160	t2p_r2160_helped_q	U	drop	t2p_r2160_helped_q@src/main.rs:18:1#DROP	MODEL-EDGE	drop glue	
+t2p_r2160mu	t2p_r2160_mu_e	U	drop	t2p_r2160_mu_e@src/main.rs:5:1#DROP	MODEL-EDGE	drop glue	
+t2p_r2160mu	t2p_r2160_mu_q	U	drop	t2p_r2160_mu_q@src/main.rs:6:1#DROP	MODEL-EDGE	drop glue	
