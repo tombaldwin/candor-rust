@@ -1,0 +1,51 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "dg_fdg2",
+ "lib": false,
+ "note": "Fable \u00a77.1 (R2200): a by-value NAMED `G` stored into a static is charged `G::drop` in the frame (NOWRITE; `req N` XFAIL = the open fabrication); `s_ret_box` is the return-escape control, `s_box_*` really release.",
+ "probes": [
+  {
+   "kind": "q",
+   "name": "s_push_box",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "s_let_box",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "s_push_some",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "s_push_plain",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "s_ret_box",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "s_box_drop",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "s_box_scope",
+   "req": "U",
+   "req_typed": "U"
+  }
+ ]
+}

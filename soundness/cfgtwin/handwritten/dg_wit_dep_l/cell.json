@@ -1,0 +1,62 @@
+{
+ "chain": {
+  "dep_dir": "dgdep_l",
+  "kind": "dep"
+ },
+ "deps": [
+  "dgdep_l"
+ ],
+ "id": "dg_wit_dep_l",
+ "lib": false,
+ "note": "Caller-witness cells with `G` in a chained dependency. `w_*_fwd` (a caller that only forwards a `G` it received) is SILENT chained: R1165's documented forwarded-`T` residual, no `req`.",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "w_gen_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_gen_drop",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_ugen_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_impl_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_dyn_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_any_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_gen_fwd",
+   "req": "",
+   "req_typed": ""
+  },
+  {
+   "kind": "e",
+   "name": "w_dyn_fwd",
+   "req": "",
+   "req_typed": ""
+  }
+ ]
+}
