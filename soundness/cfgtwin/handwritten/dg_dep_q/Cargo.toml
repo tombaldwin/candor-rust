@@ -1,0 +1,9 @@
+[package]
+name = "cf_dg_dep_q"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+dgdep_q = { path = "dgdep_q" }
+
+[workspace]

@@ -1,0 +1,27 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "dg_leaf",
+ "lib": false,
+ "note": "R2192 `fxleaf`: a bare `drop(x)` of a value that cannot reach the crate's only effectful `Drop` (`u32`, `String`, `Box<dyn TrH>` with no Drop implementor) is charged by leaf-name resolution. `req N`: XFAIL = the open fabrication.",
+ "probes": [
+  {
+   "kind": "q",
+   "name": "p_dropu32_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "p_dropdynother_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "p_dropstring_q",
+   "req": "N",
+   "req_typed": "N"
+  }
+ ]
+}

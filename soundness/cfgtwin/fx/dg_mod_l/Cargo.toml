@@ -1,0 +1,8 @@
+[package]
+name = "cf_dg_mod_l"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+
+[workspace]

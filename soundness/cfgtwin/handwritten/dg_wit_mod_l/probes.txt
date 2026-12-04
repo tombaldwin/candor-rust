@@ -1,0 +1,8 @@
+w_gen_scope
+w_gen_drop
+w_ugen_scope
+w_impl_scope
+w_dyn_scope
+w_any_scope
+w_gen_fwd
+w_dyn_fwd

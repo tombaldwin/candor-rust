@@ -1,0 +1,33 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "dg_two",
+ "lib": false,
+ "note": "Two module-level Drop types (one effectful): the R2192 mirror on a minimal crate.",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "p_two_dyn_drop",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "p_two_named_drop",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "p_two_named_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "c_two_u32_drop",
+   "req": "N",
+   "req_typed": "N"
+  }
+ ]
+}

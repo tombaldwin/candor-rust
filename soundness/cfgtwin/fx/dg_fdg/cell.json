@@ -1,0 +1,93 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "dg_fdg",
+ "lib": false,
+ "note": "Fable's S0 controls (FABLE-REVIEW \u00a73.1): stored / forgotten parameters (NOWRITE; `p_store_dyn` must not gain a concrete charge), method dispatch through a local bound (CHA, charged on both arms), and twin-leaf traits `a::Tw` / `b::Tw` (only `b::LB` is effectful; `t_scope_a` must never read E).",
+ "probes": [
+  {
+   "kind": "q",
+   "name": "p_store_dyn",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "p_forget_dyn",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "p_store_named",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "p_forget_named",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "p_scope_dyn",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "p_scope_named",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "p_pass_dyn",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "q_gen",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "q_dyn",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "q_impl",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "q",
+   "name": "t_dyn_a",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "t_scope_a",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "t_dyn_b",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "t_scope_b",
+   "req": "U",
+   "req_typed": "U"
+  }
+ ]
+}

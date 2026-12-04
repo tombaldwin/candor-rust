@@ -1,0 +1,57 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "dg_wit_mod_l",
+ "lib": false,
+ "note": "Caller-witness cells (DESIGN \u00a73.3): a caller passes a concrete `G` to a releasing generic/opaque callee and is charged (R1126/R1129 hand-off).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "w_gen_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_gen_drop",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_ugen_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_impl_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_dyn_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_any_scope",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_gen_fwd",
+   "req": "U",
+   "req_typed": "U"
+  },
+  {
+   "kind": "e",
+   "name": "w_dyn_fwd",
+   "req": "U",
+   "req_typed": "U"
+  }
+ ]
+}
