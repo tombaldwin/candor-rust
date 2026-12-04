@@ -1,0 +1,273 @@
+{
+ "chain": null,
+ "deps": [],
+ "id": "r2194fx",
+ "lib": false,
+ "note": "R2194 executed fixture: the `Err` payload of a DECLARED `r: Result<_, E>` (parameter or annotated let), stringified with a MODULE-level `impl Display` that writes, in every binder spelling (`if let`, `match`, `while let`, let-else, `unwrap_err`/`expect_err`, `.err()`, the error-position closure adapters). `req` E (the formatter CHA / the concrete type's impl). Controls `_q` carry a non-local payload in the SAME crate and stay pure. `call_*` are the same binders over a CALL of a fn or method whose declared return is `Result<_, E>`; `field_res` is the named residual (the scrutinee is a field, no `req`).",
+ "probes": [
+  {
+   "kind": "e",
+   "name": "r2194fx_iflet_fmt_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_iflet_pos_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_iflet_tostr_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_iflet_ss_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_iflet_else_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_match_fmt_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_match_ref_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_match_guard_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_whilelet_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_letelse_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_unwrap_err_let_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_expect_err_let_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_unwrap_err_direct_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_err_some_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_err_match_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_maperr_fmt_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_maperr_tostr_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_or_else_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_inspect_err_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_unwrap_or_else_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_map_or_else_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_map_unwrap_or_else_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_annot_let_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_gen_err_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_gen_disp_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_impl_err_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_dispbox_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_refdyn_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_concrete_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "q",
+   "name": "r2194fx_string_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2194fx_ioerr_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2194fx_unit_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "q",
+   "name": "r2194fx_maperr_string_q",
+   "req": "N",
+   "req_typed": "N"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_res_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_match_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_assoc_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_method_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_unwrap_err_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_maperr_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_imp_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_call_conc_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_let_call_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_let_call_match_e",
+   "req": "E",
+   "req_typed": "E"
+  },
+  {
+   "kind": "e",
+   "name": "r2194fx_field_res_e",
+   "req": "",
+   "req_typed": ""
+  }
+ ]
+}

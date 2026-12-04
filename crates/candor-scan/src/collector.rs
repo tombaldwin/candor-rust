@@ -671,6 +671,10 @@ pub(crate) struct CallCollector<'a> {
     /// SOUNDNESS R1267/R1279/R1281 — the enclosing `match` scrutinee's INSTANTIATION evidence (`scrut_evidence`): its
     /// type's leaf and type arguments, as this scope writes them. `None` when nothing shows them.
     pub(crate) scrut_args: Option<(String, Vec<String>)>,
+    /// SOUNDNESS R2194 — see `visit_expr_match`.
+    pub(crate) scrut_err: Option<(Bound, bool)>,
+    /// SOUNDNESS R2194 — closures (by address) whose first parameter is an `Err` payload of known type.
+    pub(crate) err_closures: HashMap<usize, Bound>,
     /// SOUNDNESS R1280 — this body is a GENERIC fn with a foreign ABI (`unsafe extern "C" fn write_func<S>(..)`): its
     /// only entry is a function pointer handed to foreign code (`SSLSetIOFuncs(.., write_func::<S>)`), so no analysed
     /// call site ever names its instantiation.
@@ -3150,6 +3154,181 @@ impl<'a> CallCollector<'a> {
             }
         }
         out.join(&crate::model::RET_ERR_SEP.to_string())
+    }
+
+    /// SOUNDNESS R2194 — the `Bound` an ERROR payload binds, read off the DECLARED type of the `Result` scrutinee: a
+    /// parameter or a once-bound annotated `let` (`AssignDrop::params` / `let_inits`, names the body never rebinds)
+    /// written `Result<_, E>`. The `Ok` payload had its element entry; the `Err` payload had NONE (`elem_type`: "the error
+    /// type is deliberately not reachable here"), so `if let Err(e) = r { format!("{e}") }` over `r: Result<(), Box<dyn
+    /// Error>>` bound `e` to nothing and read ABSENT over a local `Display::fmt`'s effects (EXECUTED, fixture `r2189fx`).
+    /// A dispatch-typed `E` (`Box<dyn Error>`, `&dyn Display`, `impl Error`, a bounded generic) answers its trait leaves,
+    /// exactly as a parameter of that type is bound; a nominal `E` answers its type. `None` when nothing declares the
+    /// scrutinee's type (a call result, a field, an alias, an `io::Result<_>`), a generic `E` with no bound, or `E` is
+    /// `_`: the binder then keeps the route it had.
+    pub(crate) fn err_payload_bound(&self, scrut: &syn::Expr) -> Option<Bound> {
+        self.err_payload_bound_d(scrut, 0)
+    }
+
+    fn err_payload_bound_d(&self, scrut: &syn::Expr, depth: u8) -> Option<Bound> {
+        let mut e = scrut;
+        loop {
+            match e {
+                syn::Expr::Paren(p) => e = &p.expr,
+                syn::Expr::Group(g) => e = &g.expr,
+                syn::Expr::Reference(r) => e = &r.expr,
+                // adapters that keep the error type: `r.map(f)`, `r.as_ref()`, `r.and_then(f)`, `r.inspect(f)`
+                syn::Expr::MethodCall(m) if matches!(m.method.to_string().as_str(), "map" | "as_ref" | "as_mut" | "and_then" | "inspect" | "and" | "cloned" | "copied") => e = &m.receiver,
+                _ => break,
+            }
+        }
+        if matches!(e, syn::Expr::Call(_) | syn::Expr::MethodCall(_)) {
+            return self.err_payload_bound_ret(e);
+        }
+        let syn::Expr::Path(p) = e else { return None };
+        if p.qself.is_some() || p.path.segments.len() != 1 || p.path.leading_colon.is_some() {
+            return None;
+        }
+        let n = p.path.segments[0].ident.to_string();
+        // an UNANNOTATED once-bound `let r = run();` carries what its initializer carries (a call of a declared `Result`)
+        if !self.assign_drop.params.contains_key(&n) {
+            if let Some((None, Some(init))) = self.assign_drop.let_inits.get(&n) {
+                return if depth < 3 { self.err_payload_bound_d(init, depth + 1) } else { None };
+            }
+        }
+        let mut ty = self.assign_drop.params.get(&n).or_else(|| self.assign_drop.let_inits.get(&n).and_then(|(t, _)| t.as_ref()))?;
+        loop {
+            match ty {
+                syn::Type::Reference(r) => ty = &r.elem,
+                syn::Type::Paren(p) => ty = &p.elem,
+                syn::Type::Group(g) => ty = &g.elem,
+                _ => break,
+            }
+        }
+        let syn::Type::Path(tp) = ty else { return None };
+        let seg = tp.path.segments.last()?;
+        if tp.qself.is_some() || seg.ident != "Result" {
+            return None;
+        }
+        let syn::PathArguments::AngleBracketed(a) = &seg.arguments else { return None };
+        let args: Vec<&syn::Type> = a.args.iter().filter_map(|g| if let syn::GenericArgument::Type(t) = g { Some(t) } else { None }).collect();
+        if args.len() != 2 {
+            return None;
+        }
+        let et = args[1];
+        if matches!(et, syn::Type::Infer(_)) {
+            return None;
+        }
+        let leaves = trait_leaves(et, &self.generic_bounds);
+        if !leaves.is_empty() {
+            return Some(Bound::Traits(leaves));
+        }
+        // a generic `E` with no bound names no type
+        if let syn::Type::Path(ep) = et {
+            if ep.path.segments.len() == 1 && self.scope_generic_names().contains(&ep.path.segments[0].ident.to_string()) {
+                return None;
+            }
+        }
+        let (t, _) = crate::lang::type_path_b(et, &self.uses)?;
+        Some(Bound::Concrete(t))
+    }
+
+    /// SOUNDNESS R2194 — the `Err` payload of a CALL of this crate's fn or method whose DECLARED return is `Result<_, E>`
+    /// (`if let Err(e) = run() { .. }`), resolved to the callee the way `arg_err_types` resolves it: `Type::f(..)` on a non-dependency
+    /// type, a bare non-imported non-shadowed name or a `crate::`/`self::`/`super::` path, a method on a receiver this collector typed.
+    /// A dispatch-typed `E` answers the leaves `note_err_return` filed (`model::ret_errdyn_key`); a nominal `E` this crate declares
+    /// answers its type. Nothing else (a std or dependency callee, an adapter, a closure call) answers.
+    fn err_payload_bound_ret(&self, e: &syn::Expr) -> Option<Bound> {
+        let mut dyn_keys: Vec<String> = Vec::new();
+        match e {
+            syn::Expr::Call(c) => {
+                let syn::Expr::Path(p) = &*c.func else { return None };
+                if p.qself.is_some() {
+                    return None;
+                }
+                let written = path_to_string(&p.path);
+                let full = crate::lang::expand(&written, &self.uses);
+                if matches!(full.split("::").next(), Some("std" | "core" | "alloc")) {
+                    return None;
+                }
+                let leaf = full.rsplit("::").next().unwrap_or("").to_string();
+                let bare = !written.contains("::") && !self.uses.contains_key(&written) && !self.bound_names.contains(&written);
+                let local_path = full.starts_with("crate::") || ["crate::", "self::", "super::"].iter().any(|h| written.starts_with(h));
+                let assoc = full.rsplit_once("::").and_then(|(head, last)| {
+                    let ty = head.rsplit("::").next().unwrap_or(head);
+                    (crate::lang::is_type_ident(ty) && !self.is_dependency_type(head)).then(|| crate::model::impl_errdyn_key(ty, last))
+                });
+                match assoc {
+                    Some(k) => dyn_keys.push(k),
+                    None if bare || local_path => dyn_keys.push(crate::model::ret_errdyn_key(&leaf)),
+                    None => return None,
+                }
+            }
+            syn::Expr::MethodCall(m) => {
+                let t = self.resolve_recv_type(&m.receiver)?;
+                if matches!(t.split("::").next(), Some("std" | "core" | "alloc")) || self.is_dependency_type(&t) {
+                    return None;
+                }
+                let tl = t.rsplit("::").next().unwrap_or(&t);
+                dyn_keys.push(crate::model::impl_errdyn_key(tl, &m.method.to_string()));
+            }
+            _ => return None,
+        }
+        if let Some(v) = dyn_keys.iter().find_map(|k| self.returns.get(k)) {
+            let leaves: Vec<String> = v.split(crate::model::RET_ERR_SEP).filter(|x| !x.is_empty()).map(str::to_string).collect();
+            if !leaves.is_empty() {
+                return Some(Bound::Traits(leaves));
+            }
+        }
+        // a nominal error type this crate declares: exactly one, never a union across same-name fns
+        let names = self.arg_err_types(e)?;
+        if names.contains(crate::model::RET_ERR_SEP) || names.contains(crate::decls::ALIAS_ALT_SEP) {
+            return None;
+        }
+        let leaf = names.rsplit("::").next().unwrap_or(&names);
+        (self.returns.contains_key(&crate::model::nominal_key(leaf)) && !matches!(names.split("::").next(), Some("std" | "core" | "alloc"))
+            && !self.scope_generic_names().contains(&names))
+        .then_some(Bound::Concrete(names))
+    }
+
+    /// SOUNDNESS R2194 — the dispatch leaves of `r.unwrap_err()` / `r.expect_err(..)` over a declared `r: Result<_, E>`.
+    fn err_chain_traits(&self, expr: &syn::Expr) -> Vec<String> {
+        match peel_value(expr) {
+            syn::Expr::MethodCall(m) if matches!(m.method.to_string().as_str(), "unwrap_err" | "expect_err") => match self.err_payload_bound(&m.receiver) {
+                Some(Bound::Traits(l)) => l,
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        }
+    }
+
+    /// SOUNDNESS R2194 — the name an `Err(x)` arm binds and the `Bound` of its payload, for a pattern `pat` over `scrut`.
+    /// std's `Err` only (a local enum's `W::Err(x)` is its own variant's payload). Also the `Some(x)` arm over
+    /// `r.err()`, whose payload is the same `Err` value.
+    pub(crate) fn err_arm(&self, pat: &syn::Pat, scrut: &syn::Expr) -> Option<(String, Bound)> {
+        let (inner, via_err) = match peel_value(scrut) {
+            syn::Expr::MethodCall(m) if m.method == "err" && m.args.is_empty() && std_some_pat_only(pat) => (&*m.receiver, true),
+            other => (other, false),
+        };
+        let name = if via_err { crate::lang::some_ok_binding(pat)? } else { self.std_err_pat_binding(pat)? };
+        Some((name, self.err_payload_bound(inner)?))
+    }
+
+    /// The single-ident binding of a std `Err(x)` pattern (reference/paren wrappers peeled).
+    pub(crate) fn std_err_pat_binding(&self, pat: &syn::Pat) -> Option<String> {
+        match pat {
+            syn::Pat::Reference(r) => self.std_err_pat_binding(&r.pat),
+            syn::Pat::Paren(p) => self.std_err_pat_binding(&p.pat),
+            syn::Pat::TupleStruct(ts) if ts.elems.len() == 1 && ts.qself.is_none() => {
+                let segs: Vec<String> = ts.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                let std_err = matches!(segs.iter().map(String::as_str).collect::<Vec<_>>().as_slice(), ["Err"] | ["Result", "Err"] | [.., "result", "Result", "Err"])
+                    && !self.bound_names.contains("Err");
+                if !std_err {
+                    return None;
+                }
+                single_pat_ident(ts.elems.first()?)
+            }
+            _ => None,
+        }
     }
 
     /// SOUNDNESS R1186 — the source leaves of this crate's hand-written `From`/`TryFrom` impls (`model::from_impl_key`)
@@ -9824,6 +10003,12 @@ impl<'a> CallCollector<'a> {
         // CALL-TARGET ROUND 2 — a std-SHAPE operand (`{:?}` of `vec![x]`, `Some(x) == y`) runs its type arguments'
         // members through std's impl for the shape (the table's `I` rows). Beside, never instead of, what follows.
         let shaped = self.charge_shape_hooks(operand, trait_leaf);
+        // SOUNDNESS R2194 — `r.unwrap_err()` types as the `Result` itself (`resolve_recv_type`), which names no formatter:
+        // the declared error payload's dispatch leaves are the operand's.
+        if !self.err_chain_traits(operand).is_empty() {
+            self.charge_stringify_dispatch(operand, trait_leaf, method);
+            return;
+        }
         let Some(ty) = self.resolve_recv_type(operand) else {
             if !shaped && self.resolve_recv_traits(operand).is_empty() && !self.certainly_primitive(operand) {
                 self.ct2_unresolved(trait_leaf, method);
@@ -11389,6 +11574,8 @@ impl<'a> CallCollector<'a> {
         }
         let out = if out.is_empty() { self.scoped_generic_recv(expr) } else { out };
         let out = if out.is_empty() { self.projection_return_traits(expr) } else { out };
+        // SOUNDNESS R2194 — `r.unwrap_err()` / `r.expect_err(..)` IS the `Err` payload of a declared `r: Result<_, E>`.
+        let out = if out.is_empty() { self.err_chain_traits(expr) } else { out };
         self.canon_local_trait_aliases(out)
     }
 
@@ -14990,6 +15177,122 @@ impl<'a> CallCollector<'a> {
     }
 }
 
+impl<'a> CallCollector<'a> {
+    fn visit_expr_match_routes(&mut self, node: &syn::ExprMatch) {
+        // SOUNDNESS R1267 — the scrutinee's written generic arguments, for the arms' payload bindings.
+        let sa = self.scrut_evidence(&node.expr);
+        let prev = std::mem::replace(&mut self.scrut_args, sa);
+        // `match <opt> { Some(d) => d.go(), None => {} }` — when the scrutinee is an Option/Result OF A
+        // TRAIT OBJECT, type each `Some(d)`/`Ok(d)` arm's payload into `trait_vars` for that arm's body
+        // (bounded-CHA dispatch), else silent-pure. Non-Some/Ok arms keep the normal `visit_arm` route (a
+        // LOCAL enum payload); an empty-leaves scrutinee falls through to the default walk.
+        let leaves = self.resolve_elem_trait_leaves(&node.expr);
+        if !leaves.is_empty() {
+            self.visit_expr(&node.expr);
+            for arm in &node.arms {
+                if let Some(binding) = some_ok_binding(&arm.pat) {
+                    // R71: hedge a callable-leaved arm payload into `fn_typed_vars` — `d()` is
+                    // invoked with call syntax, which `trait_vars`' method-dispatch route never sees.
+                    if Self::leaves_are_callable(&leaves) {
+                        self.fn_typed_vars.insert(binding.clone());
+                    }
+                    self.scoped_binding(&binding, Bound::Traits(leaves.clone()), |s| {
+                        if let Some((_, guard)) = &arm.guard {
+                            s.visit_expr(guard);
+                        }
+                        s.visit_expr(&arm.body);
+                    });
+                } else {
+                    self.visit_arm(arm);
+                }
+            }
+            self.scrut_args = prev;
+            return;
+        }
+        // SOUNDNESS R185 — the MATCH twin of the concrete fallthrough. The comment above says an
+        // "empty-leaves scrutinee falls through to the default walk", and the default walk types the
+        // arm payload as nothing: `match &self.o { Some(h) => h.run(), None => {} }` over an
+        // `Option<Guard>` read the caller ABSENT. `visit_arm` cannot fix this on its own — it never
+        // sees the scrutinee — which is why it belongs here beside the dispatch route rather than there.
+        // R946 — the payload fallback is asked through a std `Some`/`Ok` arm (`some_ok_binding` now admits
+        // no other); with none, `resolve_elem_type` answers exactly as before.
+        let payload = match node.arms.iter().find(|a| some_ok_binding(&a.pat).is_some()) {
+            Some(a) => self.resolve_payload_type(&a.pat, &node.expr),
+            None => self.resolve_elem_type(&node.expr),
+        };
+        if let Some(elem) = payload {
+            if node.arms.iter().any(|a| some_ok_binding(&a.pat).is_some()) {
+                self.visit_expr(&node.expr);
+                for arm in &node.arms {
+                    // R1023 — per arm: a LAYERED payload is peeled by THIS arm's pattern kind; an arm that
+                    // does not peel its top layer keeps the normal route, as when nothing resolved.
+                    match some_ok_binding(&arm.pat).and_then(|b| Some((b, self.payload_bound(&arm.pat, elem.clone())?))) {
+                        Some((binding, bound)) => self.scoped_binding(&binding, bound, |s| {
+                            if let Some((_, guard)) = &arm.guard {
+                                s.visit_expr(guard);
+                            }
+                            s.visit_expr(&arm.body);
+                        }),
+                        // A non-`Some`/`Ok` arm (`None`, `_`, a local enum variant) keeps the normal
+                        // route — the payload type resolved here is not its binding's type.
+                        None => self.visit_arm(arm),
+                    }
+                }
+                self.scrut_args = prev;
+                return;
+            }
+        }
+        // SOUNDNESS R1571 — an arm binding the payload of a DEPENDENCY enum's variant (`so2::ConnType::Shared(c) => c.ping()`): the
+        // binding is a dependency value the hand typer does not type (the variant's payload type is in the dependency), so it keeps
+        // the variant path as PEELED provenance and a member call on it forms the cross-package marker. Without it the only
+        // cover was the κ ledger's `invisible` for the scrutinee's own dependency call, which chaining removes (SPEC.md:5407).
+        // (`CANDOR_R1657_OFF` restores the pre-R1667 reading of such an arm whole, so it stands this route down too.)
+        if !candor_report::env::switch("CANDOR_R1657_OFF") && node.arms.iter().any(|a| self.fh3_dep_variant_binding(&a.pat).is_some()) {
+            self.visit_expr(&node.expr);
+            for arm in &node.arms {
+                match self.fh3_dep_variant_binding(&arm.pat) {
+                    Some((binding, prov)) => {
+                        let b2 = binding.clone();
+                        self.scoped_binding(&binding, Bound::Unknown, |s| {
+                            s.dep_bound_vars.insert(b2, prov);
+                            if let Some((_, guard)) = &arm.guard {
+                                s.visit_expr(guard);
+                            }
+                            s.visit_expr(&arm.body);
+                        })
+                    }
+                    None => self.visit_arm(arm),
+                }
+            }
+            self.scrut_args = prev;
+            return;
+        }
+        // SOUNDNESS R1323 (dependency half) — the match twin of the `if let` route: `match h.inner() { Some(inner) => inner.queue(), .. }`.
+        if let Some(prov) = node.arms.iter().any(|a| some_ok_binding(&a.pat).is_some()).then(|| self.fh3_payload_dep_prov(&node.expr)).flatten() {
+            self.visit_expr(&node.expr);
+            for arm in &node.arms {
+                match some_ok_binding(&arm.pat) {
+                    Some(binding) => {
+                        let (b2, p2) = (binding.clone(), prov.clone());
+                        self.scoped_binding(&binding, Bound::Unknown, |s| {
+                            s.dep_bound_vars.insert(b2, p2);
+                            if let Some((_, guard)) = &arm.guard {
+                                s.visit_expr(guard);
+                            }
+                            s.visit_expr(&arm.body);
+                        })
+                    }
+                    None => self.visit_arm(arm),
+                }
+            }
+            self.scrut_args = prev;
+            return;
+        }
+        syn::visit::visit_expr_match(self, node);
+        self.scrut_args = prev;
+    }
+}
+
 impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
     /// STEP 0b sidecar: key each call this expression's walk records to its site (`sidecar::claim`). With the sidecar off,
     /// `mark` is `None` and this is exactly the default walk.
@@ -16070,6 +16373,19 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        // SOUNDNESS R2194 — the closure a `Result`'s error-position adapter hands its `Err` (`r.map_err(|e| format!("{e}"))`,
+        // `or_else`, `inspect_err`, `unwrap_or_else`, `is_err_and`, `map_or_else`'s first): the parameter is the error payload of a
+        // DECLARED `r: Result<_, E>`. Filed by the closure's address; `visit_expr_closure` binds it for the body.
+        if matches!(node.method.to_string().as_str(), "map_err" | "or_else" | "inspect_err" | "unwrap_or_else" | "is_err_and" | "map_or_else") {
+            if let Some(b) = self.err_payload_bound(&node.receiver) {
+                let want = if node.method == "map_or_else" { 1 } else { node.args.len() };
+                if let Some(syn::Expr::Closure(cl)) = node.args.iter().take(want).next() {
+                    if cl.inputs.len() == 1 && single_pat_ident(&cl.inputs[0]).is_some() && !matches!(cl.inputs[0], syn::Pat::Type(_)) {
+                        self.err_closures.insert(cl as *const syn::ExprClosure as usize, b);
+                    }
+                }
+            }
+        }
         // SOUNDNESS R1657 stage 1b (UFCS deref; row ID to be assigned) — `Deref::deref(x).m()` / `DerefMut::deref_mut(x).m()` is `x.deref().m()`: the UFCS spelling left the
         // receiver untyped, so a method on a deref target that is an impl type PARAMETER formed no bound dispatch and no
         // disclosure (dashmap's `serialize_impl!`: `std::ops::Deref::deref(self).serialize(serializer)` under `V: Serialize`
@@ -17883,6 +18199,17 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
         // read silent-pure. Scoped to the then-branch (trait_vars is fn-wide) so it can't leak; the
         // scrutinee + else are visited normally. A concrete/non-dyn payload yields no leaves → default walk.
         if let syn::Expr::Let(el) = &*node.cond {
+            // SOUNDNESS R2194 — `if let Err(e) = r { format!("{e}") }` over a DECLARED `r: Result<_, E>`: the error payload is
+            // typed from the declaration (`err_payload_bound`), scoped to the then-branch like every other payload binder.
+            if let Some((name, bound)) = self.err_arm(&el.pat, &el.expr) {
+                self.visit_expr(&el.expr);
+                let then_branch = &node.then_branch;
+                self.scoped_binding(&name, bound, |s| s.visit_block(then_branch));
+                if let Some((_, else_b)) = &node.else_branch {
+                    self.visit_expr(else_b);
+                }
+                return;
+            }
             // SOUNDNESS R1429 — `if let Some((n, k)) = c { k.encrypt(..) }` over `c: Option<(u64, &dyn PacketKey)>`:
             // each tuple position that is a trait object dispatches as the plain `if let Some(k) = c` does. Unbound
             // before, `k.encrypt` fell to the bare-leaf route, met the crate's own `impl PacketKey for Box<dyn ..>`
@@ -18016,6 +18343,12 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
     /// re-evaluated each iteration so it's visited on every pass via the default walk below, not specially.
     fn visit_expr_while(&mut self, node: &'ast syn::ExprWhile) {
         if let syn::Expr::Let(el) = &*node.cond {
+            // SOUNDNESS R2194 — the while-let twin of `visit_expr_if`'s `Err` payload route.
+            if let Some((name, bound)) = self.err_arm(&el.pat, &el.expr) {
+                self.visit_expr(&el.expr);
+                self.scoped_binding(&name, bound, |s| s.visit_block(&node.body));
+                return;
+            }
             if let Some(binding) = some_ok_binding(&el.pat) {
                 let leaves = self.resolve_elem_trait_leaves(&el.expr);
                 if !leaves.is_empty() {
@@ -18072,117 +18405,16 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
         syn::visit::visit_expr_while(self, node);
     }
     fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
-        // SOUNDNESS R1267 — the scrutinee's written generic arguments, for the arms' payload bindings.
-        let sa = self.scrut_evidence(&node.expr);
-        let prev = std::mem::replace(&mut self.scrut_args, sa);
-        // `match <opt> { Some(d) => d.go(), None => {} }` — when the scrutinee is an Option/Result OF A
-        // TRAIT OBJECT, type each `Some(d)`/`Ok(d)` arm's payload into `trait_vars` for that arm's body
-        // (bounded-CHA dispatch), else silent-pure. Non-Some/Ok arms keep the normal `visit_arm` route (a
-        // LOCAL enum payload); an empty-leaves scrutinee falls through to the default walk.
-        let leaves = self.resolve_elem_trait_leaves(&node.expr);
-        if !leaves.is_empty() {
-            self.visit_expr(&node.expr);
-            for arm in &node.arms {
-                if let Some(binding) = some_ok_binding(&arm.pat) {
-                    // R71: hedge a callable-leaved arm payload into `fn_typed_vars` — `d()` is
-                    // invoked with call syntax, which `trait_vars`' method-dispatch route never sees.
-                    if Self::leaves_are_callable(&leaves) {
-                        self.fn_typed_vars.insert(binding.clone());
-                    }
-                    self.scoped_binding(&binding, Bound::Traits(leaves.clone()), |s| {
-                        if let Some((_, guard)) = &arm.guard {
-                            s.visit_expr(guard);
-                        }
-                        s.visit_expr(&arm.body);
-                    });
-                } else {
-                    self.visit_arm(arm);
-                }
-            }
-            self.scrut_args = prev;
-            return;
-        }
-        // SOUNDNESS R185 — the MATCH twin of the concrete fallthrough. The comment above says an
-        // "empty-leaves scrutinee falls through to the default walk", and the default walk types the
-        // arm payload as nothing: `match &self.o { Some(h) => h.run(), None => {} }` over an
-        // `Option<Guard>` read the caller ABSENT. `visit_arm` cannot fix this on its own — it never
-        // sees the scrutinee — which is why it belongs here beside the dispatch route rather than there.
-        // R946 — the payload fallback is asked through a std `Some`/`Ok` arm (`some_ok_binding` now admits
-        // no other); with none, `resolve_elem_type` answers exactly as before.
-        let payload = match node.arms.iter().find(|a| some_ok_binding(&a.pat).is_some()) {
-            Some(a) => self.resolve_payload_type(&a.pat, &node.expr),
-            None => self.resolve_elem_type(&node.expr),
+        // SOUNDNESS R2194 — whether this match's `Err(x)` arms (or `Some(x)` arms over `r.err()`) bind a payload typed by the
+        // scrutinee's DECLARED `Result`; read by `visit_arm`, which every route walks a non-`Ok`/`Some` arm through.
+        let (via_err, inner) = match peel_value(&node.expr) {
+            syn::Expr::MethodCall(m) if m.method == "err" && m.args.is_empty() => (true, &*m.receiver),
+            other => (false, other),
         };
-        if let Some(elem) = payload {
-            if node.arms.iter().any(|a| some_ok_binding(&a.pat).is_some()) {
-                self.visit_expr(&node.expr);
-                for arm in &node.arms {
-                    // R1023 — per arm: a LAYERED payload is peeled by THIS arm's pattern kind; an arm that
-                    // does not peel its top layer keeps the normal route, as when nothing resolved.
-                    match some_ok_binding(&arm.pat).and_then(|b| Some((b, self.payload_bound(&arm.pat, elem.clone())?))) {
-                        Some((binding, bound)) => self.scoped_binding(&binding, bound, |s| {
-                            if let Some((_, guard)) = &arm.guard {
-                                s.visit_expr(guard);
-                            }
-                            s.visit_expr(&arm.body);
-                        }),
-                        // A non-`Some`/`Ok` arm (`None`, `_`, a local enum variant) keeps the normal
-                        // route — the payload type resolved here is not its binding's type.
-                        None => self.visit_arm(arm),
-                    }
-                }
-                self.scrut_args = prev;
-                return;
-            }
-        }
-        // SOUNDNESS R1571 — an arm binding the payload of a DEPENDENCY enum's variant (`so2::ConnType::Shared(c) => c.ping()`): the
-        // binding is a dependency value the hand typer does not type (the variant's payload type is in the dependency), so it keeps
-        // the variant path as PEELED provenance and a member call on it forms the cross-package marker. Without it the only
-        // cover was the κ ledger's `invisible` for the scrutinee's own dependency call, which chaining removes (SPEC.md:5407).
-        // (`CANDOR_R1657_OFF` restores the pre-R1667 reading of such an arm whole, so it stands this route down too.)
-        if !candor_report::env::switch("CANDOR_R1657_OFF") && node.arms.iter().any(|a| self.fh3_dep_variant_binding(&a.pat).is_some()) {
-            self.visit_expr(&node.expr);
-            for arm in &node.arms {
-                match self.fh3_dep_variant_binding(&arm.pat) {
-                    Some((binding, prov)) => {
-                        let b2 = binding.clone();
-                        self.scoped_binding(&binding, Bound::Unknown, |s| {
-                            s.dep_bound_vars.insert(b2, prov);
-                            if let Some((_, guard)) = &arm.guard {
-                                s.visit_expr(guard);
-                            }
-                            s.visit_expr(&arm.body);
-                        })
-                    }
-                    None => self.visit_arm(arm),
-                }
-            }
-            self.scrut_args = prev;
-            return;
-        }
-        // SOUNDNESS R1323 (dependency half) — the match twin of the `if let` route: `match h.inner() { Some(inner) => inner.queue(), .. }`.
-        if let Some(prov) = node.arms.iter().any(|a| some_ok_binding(&a.pat).is_some()).then(|| self.fh3_payload_dep_prov(&node.expr)).flatten() {
-            self.visit_expr(&node.expr);
-            for arm in &node.arms {
-                match some_ok_binding(&arm.pat) {
-                    Some(binding) => {
-                        let (b2, p2) = (binding.clone(), prov.clone());
-                        self.scoped_binding(&binding, Bound::Unknown, |s| {
-                            s.dep_bound_vars.insert(b2, p2);
-                            if let Some((_, guard)) = &arm.guard {
-                                s.visit_expr(guard);
-                            }
-                            s.visit_expr(&arm.body);
-                        })
-                    }
-                    None => self.visit_arm(arm),
-                }
-            }
-            self.scrut_args = prev;
-            return;
-        }
-        syn::visit::visit_expr_match(self, node);
-        self.scrut_args = prev;
+        let eb = self.err_payload_bound(inner).map(|b| (b, via_err));
+        let prev_err = std::mem::replace(&mut self.scrut_err, eb);
+        self.visit_expr_match_routes(node);
+        self.scrut_err = prev_err;
     }
     fn visit_expr_for_loop(&mut self, node: &'ast syn::ExprForLoop) {
         // `for c in xs { c.send() }` / `for c in xs.iter()` / `for c in &self.senders` — type the
@@ -18267,6 +18499,23 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
         }
     }
     fn visit_arm(&mut self, node: &'ast syn::Arm) {
+        // SOUNDNESS R2194 — an `Err(x)` arm over a DECLARED `Result<_, E>` binds `x` to `E` (see `err_payload_bound`).
+        if let Some((bound, via_err)) = self.scrut_err.clone() {
+            let name = if via_err {
+                std_some_pat_only(&node.pat).then(|| crate::lang::some_ok_binding(&node.pat)).flatten()
+            } else {
+                self.std_err_pat_binding(&node.pat)
+            };
+            if let Some(name) = name {
+                self.scoped_binding(&name, bound, |s| {
+                    if let Some((_, guard)) = &node.guard {
+                        s.visit_expr(guard);
+                    }
+                    s.visit_expr(&node.body);
+                });
+                return;
+            }
+        }
         // ENUM-PAYLOAD MATCH BINDING: `match c { Conn::Active(s) => s.send() }` — the arm pattern
         // `Conn::Active(s)` is a `Pat::TupleStruct` whose single field binds `s` to the variant's
         // payload type. Type `s` from the Pass-A enum-variant index so `s.method()` resolves (else
@@ -18609,6 +18858,13 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
         self.in_pattern = saved;
     }
     fn visit_expr_closure(&mut self, node: &'ast syn::ExprClosure) {
+        // SOUNDNESS R2194 — see `visit_expr_method_call`: this closure's parameter is an `Err` payload of known type.
+        if let Some(bound) = self.err_closures.remove(&(node as *const syn::ExprClosure as usize)) {
+            if let Some(name) = node.inputs.first().and_then(single_pat_ident) {
+                self.scoped_binding(&name, bound, |s| s.visit_expr_closure(node));
+                return;
+            }
+        }
         // SOUNDNESS R1129 (closure half) — `let f = |_h: H| {}; f(H::new())`: the closure's typed by-value
         // parameter dies in its body (EXECUTED: 1 drop), and the call of a local VALUE carries no callee row.
         for leaf in crate::lang::closure_param_releases(node, &self.uses) {
@@ -19861,6 +20117,39 @@ impl<'a, 'ast> Visit<'ast> for CallCollector<'a> {
         self.restore_bindings(&pre_bindings);
         syn::visit::visit_local(self, node);
         self.restore_bindings(&post);
+        // SOUNDNESS R2194 — the let-else twin of the `Err` payload route (`let Err(e) = r else { return };`), and the plain
+        // `let e = r.unwrap_err();` / `r.expect_err(..)`: the binding is the `Err` payload of a DECLARED `Result<_, E>`,
+        // fn-wide like the other let binders (`err_payload_bound`). Written AFTER the statement's own
+        // binders and the self-shadow window, which clear a destructured or unannotated name's tables.
+        {
+            let direct = node.init.as_ref().and_then(|init| {
+                let name = single_pat_ident(match &node.pat { syn::Pat::Type(pt) => &pt.pat, p => p })?;
+                match peel_value(&init.expr) {
+                    syn::Expr::MethodCall(m) if init.diverge.is_none() && matches!(m.method.to_string().as_str(), "unwrap_err" | "expect_err") => {
+                        let b = self.err_payload_bound(&m.receiver)?;
+                        Some((name, b))
+                    }
+                    _ => None,
+                }
+            });
+            let via_pat = node.init.as_ref().filter(|i| i.diverge.is_some()).and_then(|init| {
+                let (name, b) = self.err_arm(&node.pat, &init.expr)?;
+                Some((name, b))
+            });
+            if let Some((name, bound)) = direct.or(via_pat) {
+                self.vars.remove(&name);
+                self.trait_vars.remove(&name);
+                match bound {
+                    Bound::Concrete(t) => {
+                        self.vars.insert(name, t);
+                    }
+                    Bound::Traits(l) => {
+                        self.trait_vars.insert(name, l);
+                    }
+                    _ => {}
+                }
+            }
+        }
         // SOUNDNESS R963 — A STRUCT PATTERN BINDS WHAT THE FIELD ACCESS WOULD. `let B { address, .. } = self;
         // address.to_socket_addrs()` (mysql's `MyTcpBuilder::connect`, `address: T` under `T: ToSocketAddrs`)
         // left `address` in no table, so the DNS resolution was ABSENT while `let a = self.address;
@@ -20576,6 +20865,16 @@ fn struct_variant_enum(pat: &syn::Pat) -> Option<String> {
             (n >= 2).then(|| ps.path.segments[n - 2].ident.to_string())
         }
         _ => None,
+    }
+}
+
+/// SOUNDNESS R2194 — a std `Some(x)` pattern and no other std payload pattern (`Ok(x)` is `std_some_ok_pat` too).
+fn std_some_pat_only(pat: &syn::Pat) -> bool {
+    match pat {
+        syn::Pat::Reference(r) => std_some_pat_only(&r.pat),
+        syn::Pat::Paren(p) => std_some_pat_only(&p.pat),
+        syn::Pat::TupleStruct(ts) => crate::lang::std_some_ok_pat(pat) && ts.path.segments.last().is_some_and(|s| s.ident == "Some"),
+        _ => false,
     }
 }
 

@@ -14590,6 +14590,28 @@ pub(crate) fn impl_trait_leaf(tr: &syn::Path, uses: &HashMap<String, String>) ->
     Some(if is_ident { last.to_string() } else { written })
 }
 
+/// SOUNDNESS R2194 — the written ERROR type argument of a two-argument `Result<_, E>` (references and parens peeled off the
+/// `Result`), whatever `E` is: a path, `Box<dyn ..>`, `impl Tr`, `&dyn Tr`.
+pub(crate) fn result_err_syn_type(ty: &syn::Type) -> Option<&syn::Type> {
+    let mut t = ty;
+    loop {
+        match t {
+            syn::Type::Reference(r) => t = &r.elem,
+            syn::Type::Paren(p) => t = &p.elem,
+            syn::Type::Group(g) => t = &g.elem,
+            _ => break,
+        }
+    }
+    let syn::Type::Path(tp) = t else { return None };
+    let seg = tp.path.segments.last()?;
+    if tp.qself.is_some() || seg.ident != "Result" {
+        return None;
+    }
+    let syn::PathArguments::AngleBracketed(a) = &seg.arguments else { return None };
+    let args: Vec<&syn::Type> = a.args.iter().filter_map(|g| if let syn::GenericArgument::Type(t) = g { Some(t) } else { None }).collect();
+    (args.len() == 2 && !matches!(args[1], syn::Type::Infer(_))).then(|| args[1])
+}
+
 /// SOUNDNESS R1196 — the ERROR type a `Result` TYPE carries, as the expanded path of its outer nominal (`Le`,
 /// `crate::err::Le`, `Box`, `std::io::Error`): the second argument of a two-argument `Result<_, E>` (std's, or a
 /// two-parameter alias of it — the second parameter is the error in every alias of `Result` that has one),

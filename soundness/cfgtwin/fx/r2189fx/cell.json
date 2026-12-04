@@ -3,7 +3,7 @@
  "deps": [],
  "id": "r2189fx",
  "lib": false,
- "note": "R2189 executed fixture: stringification of a value whose type is a std `Error` bound or a std pointer over a trait object, with one MODULE-level `impl Display` (and `impl Debug`) that writes. `format!`/`.to_string()` over `&dyn Error`, `Box<dyn Error>`, `Box<dyn Error + Send + Sync>`, `T: Error`, `Box<dyn Display>`.to_string(). `req` E (the bounded CHA over the crate's formatter implementors). `_ctl` probes read E on 0.44.3 already. `r2189_reserr_e` (an `if let Err(e)` binder over `Result<(), Box<dyn Error>>`) is a separate untyped-binder silence, reported, no `req`.",
+ "note": "R2189 executed fixture: stringification of a value whose type is a std `Error` bound or a std pointer over a trait object, with one MODULE-level `impl Display` (and `impl Debug`) that writes. `format!`/`.to_string()` over `&dyn Error`, `Box<dyn Error>`, `Box<dyn Error + Send + Sync>`, `T: Error`, `Box<dyn Display>`.to_string(). `req` E (the bounded CHA over the crate's formatter implementors). `_ctl` probes read E on 0.44.3 already. `r2189_reserr_e` (an `if let Err(e)` binder over `Result<(), Box<dyn Error>>`) is the R2194 Err-payload binder: `req` E since R2194.",
  "probes": [
   {
    "kind": "e",
@@ -56,8 +56,8 @@
   {
    "kind": "e",
    "name": "r2189_reserr_e",
-   "req": "",
-   "req_typed": ""
+   "req": "E",
+   "req_typed": "E"
   }
  ]
 }

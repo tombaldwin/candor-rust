@@ -5283,7 +5283,7 @@ pub(crate) fn fninfo(
         marked_cross_ctors: std::collections::HashSet::new(),
         opaque_ret: crate::lang::ret_mentions_opaque(&sig.output),
         ret_drops: Default::default(),
-        in_pattern: false, scrut_args: None,
+        in_pattern: false, scrut_args: None, scrut_err: None, err_closures: Default::default(),
         // SOUNDNESS R1280 — a generic fn with a non-Rust ABI (see the collector field).
         foreign_abi_generic: sig.abi.as_ref().is_some_and(|a| a.name.as_ref().is_none_or(|n| n.value() != "Rust"))
             && sig.generics.type_params().next().is_some(), untyped_methods: Default::default(), self_disp: Default::default(),
@@ -6133,6 +6133,26 @@ fn note_err_return(
         })
         .collect();
     generics.extend(impl_generics.iter().cloned());
+    // SOUNDNESS R2194 — the error type's DISPATCH leaves (`Result<_, Box<dyn Error>>` / `impl Error` / `E: Display`), filed beside
+    // the outer-nominal name below (which reads `Box` for a `Box<dyn ..>` and names nothing for `impl ..`).
+    if let Some(et) = crate::lang::result_err_syn_type(t) {
+        let leaves = crate::lang::trait_leaves(et, &crate::lang::generic_bounds_of(sig));
+        if !leaves.is_empty() {
+            let leaf = sig.ident.to_string();
+            let mut keys = vec![crate::model::ret_errdyn_key(&leaf)];
+            if let Some(ty) = impl_ty {
+                keys.push(crate::model::impl_errdyn_key(ty.rsplit("::").next().unwrap_or(ty), &leaf));
+            }
+            let joined = leaves.join(&crate::model::RET_ERR_SEP.to_string());
+            for k in keys {
+                let v = match rets.get(&k) {
+                    Some(Some(prev)) => crate::model::union_err_types(prev, &joined),
+                    _ => joined.clone(),
+                };
+                rets.insert(k, Some(v));
+            }
+        }
+    }
     let Some(e) = crate::lang::result_err_type(t, uses_ty, &generics) else { return };
     let leaf = sig.ident.to_string();
     let mut keys = vec![crate::model::ret_err_key(&leaf)];

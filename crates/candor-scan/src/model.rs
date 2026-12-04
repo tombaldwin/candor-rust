@@ -1313,6 +1313,18 @@ pub(crate) fn result_alias_key(alias: &str) -> String {
 }
 pub(crate) const RESULT_ALIAS_MARK: &str = "<ralias>";
 
+/// SOUNDNESS R2194 — the DISPATCH LEAVES of a fn's declared `Result<_, E>` error type (`E` = `Box<dyn Error>`, `impl Error`, a
+/// bounded generic), which `RET_ERR`'s outer-nominal name (`Box`) cannot carry. Filed beside `ret_err_key` / `impl_err_key` under
+/// the same `RET_ERR` prefix, so it merges as the same UNION (leaves `RET_ERR_SEP`-joined); its one reader types the `Err`
+/// payload a caller binds from a call of that fn (`CallCollector::err_payload_bound`).
+pub(crate) fn ret_errdyn_key(fn_leaf: &str) -> String {
+    format!("{RET_ERR}<dyn>{fn_leaf}")
+}
+
+pub(crate) fn impl_errdyn_key(type_leaf: &str, fn_leaf: &str) -> String {
+    format!("{RET_ERR}<dyn>{type_leaf}\u{1f}{fn_leaf}")
+}
+
 pub(crate) fn is_ret_err_key(key: &str) -> bool {
     key.starts_with(RET_ERR)
 }
