@@ -133,3 +133,60 @@ fn the_drop_glue_matrix_reads_no_lower_than_its_recorded_main_column() {
     assert!(judged > 700, "only {judged} matrix rows judged");
     assert!(bad.is_empty(), "{} matrix cell(s) read lower than the recorded main column:\n{}", bad.len(), bad.join("\n"));
 }
+
+fn cell(cell: &str) -> Rows {
+    scan(&cfgtwin().join("fx").join(cell), cell, None).0
+}
+
+/// SOUNDNESS R2193 (drop-glue design S0): a by-value `dyn`/`impl`/generic parameter bounded by a LOCAL trait, released in its
+/// own frame, is charged with the destructors of the crate's module-level implementors (an edge), or discloses
+/// `dispatch:Drop.drop` where naming them is unsafe. Every `_e`-shaped cell below executed its destructor's write and read
+/// ABSENT on 0.44.3 and on 975d7f36 (`deny Fs` and `deny Unknown` exit 0; expect.tsv `pub` / `main`).
+#[test]
+fn r2193_an_opaque_parameter_released_in_its_frame_is_charged_with_the_local_implementors_destructor() {
+    // R2193's own three cells (`let _g = g;` over `Box<dyn Tr>`, `T: Tr`, `impl Drop`): the edge, not a hedge.
+    let c = cell("r2187ctl");
+    for p in ["r2187c_dropdynscope_ctl", "r2187c_dropgenscope_ctl", "r2187c_dropimplscope_ctl"] {
+        assert_eq!(reading(&c, p), "E", "`{p}` runs `Loud2187c::drop` (executed):\n{c:#?}");
+    }
+    // The design's S0 cells (`dg_mod_l`, and `dg_mod2_l` where a second, pure `Drop` type takes R2192's leaf route away).
+    for cl in ["dg_mod_l", "dg_mod2_l"] {
+        let r = cell(cl);
+        for sh in ["gen", "dyn", "impl", "arc", "field"] {
+            for rel in ["drop", "scope", "letscope"] {
+                let p = format!("p_{sh}_{rel}");
+                assert!(concrete(reading(&r, &p)), "{cl} `{p}` releases a `G` (executed) in its own frame:\n{r:#?}");
+            }
+            if sh != "impl" {
+                let p = format!("p_{sh}_replace");
+                assert!(visible(reading(&r, &p)), "{cl} `{p}` releases a `G` (executed):\n{r:#?}");
+            }
+        }
+        // §4's CHA over-approximation, not a fabrication (Fable §3.1(c)): any visible implementor of `Tr` could be the value.
+        assert!(visible(reading(&r, "c_quiet_dyn_drop")), "{cl}: the CHA reading of `c_quiet_dyn_drop` was lost:\n{r:#?}");
+        // No `Drop` implementor of `Other` exists: nothing to charge (R2192's leaf route aside, which S0 does not touch).
+        assert_eq!(reading(&r, "c_other_scope"), "-", "{cl} `c_other_scope` (`dyn Other`, no Drop implementor) was charged:\n{r:#?}");
+    }
+    // Pure twin: the edge reaches a pure destructor. A hedge may read Unknown; a concrete effect is a fabrication.
+    let q = cell("dg_mod_q");
+    for (p, _) in q.iter() {
+        let n = p.rsplit("::").next().unwrap();
+        if n.starts_with("p_") || n.starts_with("c_") {
+            assert!(!concrete(reading(&q, n)), "dg_mod_q `{n}`: every destructor is pure:\n{q:#?}");
+        }
+    }
+    // Fable's controls (FABLE-REVIEW §3.1(a)/(b)).
+    let f = cell("dg_fdg");
+    for p in ["p_store_dyn", "p_forget_dyn", "t_scope_a"] {
+        assert!(!concrete(reading(&f, p)), "`{p}` runs no destructor in its frame (NOWRITE), and was charged one:\n{f:#?}");
+    }
+    assert_eq!(reading(&f, "t_scope_b"), "U", "`t_scope_b` (twin-leaf trait `b::Tw`, executed) must be disclosed, not edged:\n{f:#?}");
+    // `p_pass_dyn` hands the value to `p_scope_dyn`: charged THROUGH the callee, never with a direct destructor edge.
+    assert!(concrete(reading(&f, "p_scope_dyn")) && concrete(reading(&f, "p_pass_dyn")), "the callee / caller pair lost its charge:\n{f:#?}");
+    // Vacuity: no module-level type satisfies a LOCAL bound with an effectful destructor here; the `impl Drop` release resolves
+    // to the crate's only (pure) `Drop`, so nothing is hedged and nothing is charged.
+    let n = cell("r2187none");
+    for p in ["r2187n_dropdyn_q", "r2187n_dropany_q", "r2187n_dropgen_q", "r2187n_dropimpl_q"] {
+        assert_eq!(reading(&n, p), "-", "`{p}`: nothing effectful can be released here:\n{n:#?}");
+    }
+}

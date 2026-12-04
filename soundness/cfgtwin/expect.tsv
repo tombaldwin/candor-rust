@@ -484,795 +484,795 @@ d9v6	d9v6_q	none	-	U	U	U0F0	U1F0	U1F0
 d9v7	d9v7_e	Fs	-	U	U	U0F0	U1F0	U1F0		
 d9v8	d9v8_e	Fs	-	U	U	U0F0	U1F0	U1F0		
 d9v8	d9v8_q	none	-	U	U	U0F0	U1F0	U1F0		
-dg_blk_l	c_other_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	c_other_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	c_quiet_dyn_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	c_string_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	c_u32_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_any_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_any_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_any_drop	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_any_letscope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_any_replace	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_any_scope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_any_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_any_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_any_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_arc_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_arc_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_arc_drop	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_arc_letscope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_arc_replace	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_arc_scope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_arc_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_arc_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_arc_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_dyn_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_dyn_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_dyn_drop	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_dyn_letscope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_dyn_replace	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_dyn_scope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_dyn_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_dyn_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_dyn_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_field_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_field_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_field_drop	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_field_letscope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_field_replace	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_field_scope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_field_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_field_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_field_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_gen_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_gen_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_gen_drop	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_gen_letscope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_gen_replace	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_gen_scope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_gen_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_gen_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_gen_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_impl_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_impl_drop	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_impl_letscope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_impl_scope	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_blk_l	p_impl_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_impl_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_impl_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_rdyn_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rdyn_fwd	none	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rdyn_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rdyn_temp	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rdyn_under	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rpit_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rpit_fwd	none	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rpit_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rpit_temp	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_rpit_under	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_blk_l	p_slot_stdisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_slot_stdrop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_slot_stlocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_l	p_slot_stnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	c_other_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	c_other_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	c_quiet_dyn_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	c_string_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	c_u32_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_any_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_any_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_any_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_any_letscope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_any_replace	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_any_scope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_any_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_any_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_any_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_arc_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_arc_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_arc_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_arc_letscope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_arc_replace	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_arc_scope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_arc_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_arc_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_arc_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_dyn_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_dyn_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_dyn_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_dyn_letscope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_dyn_replace	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_dyn_scope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_dyn_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_dyn_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_dyn_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_field_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_field_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_field_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_field_letscope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_field_replace	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_field_scope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_field_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_field_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_field_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_gen_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_gen_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_gen_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_gen_letscope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_gen_replace	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_gen_scope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_gen_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_gen_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_gen_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_impl_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_impl_drop	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_impl_letscope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_impl_scope	none	-	U		U0F0	U1F0		U	U1F0
-dg_blk_q	p_impl_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_impl_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_impl_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rdyn_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rdyn_fwd	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rdyn_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rdyn_temp	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rdyn_under	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rpit_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rpit_fwd	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rpit_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rpit_temp	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_rpit_under	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_slot_stdisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_slot_stdrop	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_slot_stlocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_blk_q	p_slot_stnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_other_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_other_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_other_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_other_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_quiet_dyn_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_quiet_dyn_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_string_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_string_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_u32_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	c_u32_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_assign@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_clear@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_letscope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_replace@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_setnone@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_takedisc@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_any_takelocal@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_assign@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_clear@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_letscope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_replace@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_setnone@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_arc_takedisc	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_arc_takedisc@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_arc_takelocal	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_arc_takelocal@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_dyn_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_assign@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_clear@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_letscope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_replace@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_setnone@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_dyn_takedisc	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_dyn_takedisc@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_dyn_takelocal	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_dyn_takelocal@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_field_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_assign@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_clear@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_letscope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_replace@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_setnone@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_takedisc@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_field_takelocal@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_assign@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_clear@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_letscope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_replace@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_setnone@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_gen_takedisc	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_gen_takedisc@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_gen_takelocal	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_gen_takelocal@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_impl_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_clear@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_letscope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_setnone@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_impl_takedisc	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_impl_takedisc@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_impl_takelocal	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_impl_takelocal@chained	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_dep_l	p_named_assign	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_named_assign@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_dep_l	p_named_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_clear@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_dep_l	p_named_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_letscope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_replace@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_scope@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_dep_l	p_named_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_setnone@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_dep_l	p_named_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_takedisc@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_named_takelocal@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rdyn_drop	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rdyn_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rdyn_fwd	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rdyn_fwd@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rdyn_scope	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rdyn_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rdyn_temp	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rdyn_temp@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rdyn_under	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rdyn_under@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rnamed_drop	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rnamed_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rnamed_fwd	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rnamed_fwd@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rnamed_scope	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rnamed_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rnamed_temp	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rnamed_temp@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rnamed_under	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rnamed_under@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rpit_drop	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rpit_drop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rpit_fwd	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rpit_fwd@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rpit_scope	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rpit_scope@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rpit_temp	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rpit_temp@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_rpit_under	Fs	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_l	p_rpit_under@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stdisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stdisc@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stdrop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stdrop@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stlocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stlocal@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_l	p_slot_stnone@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_other_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_other_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_other_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_other_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_quiet_dyn_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_quiet_dyn_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_string_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_string_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_u32_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	c_u32_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_assign@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_clear@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_letscope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_replace@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_setnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_takedisc@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_any_takelocal@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_assign@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_clear@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_letscope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_replace@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_setnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_arc_takedisc	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_arc_takedisc@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_arc_takelocal	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_arc_takelocal@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_dyn_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_assign@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_clear@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_letscope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_replace@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_setnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_dyn_takedisc	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_dyn_takedisc@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_dyn_takelocal	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_dyn_takelocal@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_field_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_assign@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_clear@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_letscope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_replace@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_setnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_takedisc@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_field_takelocal@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_assign@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_clear@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_letscope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_replace@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_setnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_gen_takedisc	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_gen_takedisc@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_gen_takelocal	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_gen_takelocal@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_impl_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_clear@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_letscope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_setnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_impl_takedisc	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_impl_takedisc@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_impl_takelocal	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_impl_takelocal@chained	none	U	U		U1F0	U1F0		U	U1F0
-dg_dep_q	p_named_assign	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_named_assign@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_clear@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_letscope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_replace@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_setnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_takedisc@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_named_takelocal@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rdyn_drop	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rdyn_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rdyn_fwd	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rdyn_fwd@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rdyn_scope	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rdyn_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rdyn_temp	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rdyn_temp@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rdyn_under	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rdyn_under@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rnamed_drop	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rnamed_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rnamed_fwd	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rnamed_fwd@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rnamed_scope	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rnamed_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rnamed_temp	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rnamed_temp@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rnamed_under	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rnamed_under@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rpit_drop	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rpit_drop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rpit_fwd	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rpit_fwd@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rpit_scope	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rpit_scope@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rpit_temp	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rpit_temp@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_rpit_under	none	[]	[]		U0F0	U0F0		[]	U0F0
-dg_dep_q	p_rpit_under@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stdisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stdisc@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stdrop	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stdrop@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stlocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stlocal@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_dep_q	p_slot_stnone@chained	none	-	-		U0F0	U0F0		-	U0F0
-dg_fdg	p_forget_dyn	none	-	-		U0F0	U0F0		-	U0F0
-dg_fdg	p_forget_named	none	-	-		U0F0	U0F0		-	U0F0
-dg_fdg	p_pass_dyn	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_fdg	p_scope_dyn	Fs	-	U		U0F0	U1F0		U	U1F0
-dg_fdg	p_scope_named	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_fdg	p_store_dyn	none	-	U		U0F0	U1F0		U	U1F0
-dg_fdg	p_store_named	none	E	E		U0F1	U0F1		E	U0F1
-dg_fdg	q_dyn	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_fdg	q_gen	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_fdg	q_impl	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_fdg	t_dyn_a	none	U	U		U1F0	U1F0		U	U1F0
-dg_fdg	t_dyn_b	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_fdg	t_scope_a	none	-	-		U0F0	U0F0		-	U0F0
-dg_fdg	t_scope_b	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_fdg2	s_box_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_fdg2	s_box_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_fdg2	s_let_box	none	E	E		U0F1	U0F1		E	U0F1
-dg_fdg2	s_push_box	none	E	E		U0F1	U0F1		E	U0F1
-dg_fdg2	s_push_plain	none	E	E		U0F1	U0F1		E	U0F1
-dg_fdg2	s_push_some	none	E	E		U0F1	U0F1		E	U0F1
-dg_fdg2	s_ret_box	none	-	-		U0F0	U0F0		-	U0F0
-dg_leaf	p_dropdynother_q	none	E	E		U0F1	U0F1		E	U0F1
-dg_leaf	p_dropstring_q	none	E	E		U0F1	U0F1		E	U0F1
-dg_leaf	p_dropu32_q	none	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	c_other_drop	none	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	c_other_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	c_quiet_dyn_drop	none	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	c_string_drop	none	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	c_u32_drop	none	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_any_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_any_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_any_drop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_any_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_any_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_any_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_any_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_any_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_any_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_drop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_arc_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_arc_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_drop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_dyn_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_dyn_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_drop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_field_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_field_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_drop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_gen_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_gen_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_impl_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_impl_drop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_impl_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_impl_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_impl_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_impl_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_impl_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_named_assign	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_named_clear	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_named_drop	Fs	E+U	E+U		U1F1	U1F1		E+U	U1F1
-dg_mod2_l	p_named_letscope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_named_replace	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_named_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_named_setnone	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_named_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_named_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_rdyn_drop	Fs	U	E+U		U1F0	U1F1		E+U	U1F1
-dg_mod2_l	p_rdyn_fwd	none	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_rdyn_scope	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_rdyn_temp	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_rdyn_under	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_rnamed_drop	Fs	E+U	E+U		U1F1	U1F1		E+U	U1F1
-dg_mod2_l	p_rnamed_fwd	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_rnamed_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_rnamed_temp	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_rnamed_under	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod2_l	p_rpit_drop	Fs	U	E+U		U1F0	U1F1		E+U	U1F1
-dg_mod2_l	p_rpit_fwd	none	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_rpit_scope	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_rpit_temp	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_rpit_under	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod2_l	p_slot_stdisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_slot_stdrop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_mod2_l	p_slot_stlocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod2_l	p_slot_stnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	c_other_drop	none	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	c_other_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	c_quiet_dyn_drop	none	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	c_string_drop	none	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	c_u32_drop	none	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_any_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_any_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_any_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_any_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_any_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_any_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_any_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_any_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_any_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_arc_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_arc_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_dyn_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_dyn_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_field_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_field_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_assign	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_gen_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_replace	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_gen_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_impl_clear	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_impl_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_impl_letscope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_impl_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_impl_setnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_impl_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_impl_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_named_assign	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_named_clear	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_named_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_named_letscope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_named_replace	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_named_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_named_setnone	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_named_takedisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_named_takelocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_rdyn_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_rdyn_fwd	none	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_rdyn_scope	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_rdyn_temp	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_rdyn_under	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_rnamed_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_rnamed_fwd	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_rnamed_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_rnamed_temp	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_rnamed_under	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_rpit_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_rpit_fwd	none	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_rpit_scope	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_rpit_temp	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_rpit_under	Fs	-	E		U0F0	U0F1		E	U0F1
-dg_mod_l	p_slot_stdisc	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_slot_stdrop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_mod_l	p_slot_stlocal	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_l	p_slot_stnone	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	c_other_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	c_other_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	c_quiet_dyn_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	c_string_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	c_u32_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_any_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_arc_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_dyn_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_field_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_gen_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_impl_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_impl_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_impl_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_impl_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_impl_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_impl_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_impl_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_assign	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_clear	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_letscope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_replace	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_setnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_takedisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_named_takelocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rdyn_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rdyn_fwd	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rdyn_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rdyn_temp	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rdyn_under	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rnamed_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rnamed_fwd	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rnamed_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rnamed_temp	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rnamed_under	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rpit_drop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rpit_fwd	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rpit_scope	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rpit_temp	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_rpit_under	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_slot_stdisc	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_slot_stdrop	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_slot_stlocal	none	-	-		U0F0	U0F0		-	U0F0
-dg_mod_q	p_slot_stnone	none	-	-		U0F0	U0F0		-	U0F0
-dg_two	c_two_u32_drop	none	U	U		U1F0	U1F0		U	U1F0
-dg_two	p_two_dyn_drop	Fs	U	U		U1F0	U1F0		U	U1F0
-dg_two	p_two_named_drop	Fs	E+U	E+U		U1F1	U1F1		E+U	U1F1
-dg_two	p_two_named_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_dep_l	w_any_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_any_scope@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_dep_l	w_dyn_fwd	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_dyn_fwd@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_dyn_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_dyn_scope@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_dep_l	w_gen_drop	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_gen_drop@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_dep_l	w_gen_fwd	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_gen_fwd@chained	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_gen_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_gen_scope@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_dep_l	w_impl_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_impl_scope@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_dep_l	w_ugen_scope	Fs	-	-		U0F0	U0F0		-	U0F0
-dg_wit_dep_l	w_ugen_scope@chained	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_any_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_dyn_fwd	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_dyn_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_gen_drop	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_gen_fwd	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_gen_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_impl_scope	Fs	E	E		U0F1	U0F1		E	U0F1
-dg_wit_mod_l	w_ugen_scope	Fs	E	E		U0F1	U0F1		E	U0F1
+dg_blk_l	c_other_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	c_other_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	c_quiet_dyn_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	c_string_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	c_u32_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_any_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_any_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_any_drop	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_any_letscope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_any_replace	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_any_scope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_any_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_any_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_any_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_arc_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_arc_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_arc_drop	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_arc_letscope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_arc_replace	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_arc_scope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_arc_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_arc_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_arc_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_dyn_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_dyn_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_dyn_drop	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_dyn_letscope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_dyn_replace	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_dyn_scope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_dyn_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_dyn_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_dyn_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_field_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_field_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_field_drop	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_field_letscope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_field_replace	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_field_scope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_field_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_field_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_field_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_gen_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_gen_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_gen_drop	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_gen_letscope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_gen_replace	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_gen_scope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_gen_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_gen_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_gen_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_impl_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_impl_drop	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_impl_letscope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_impl_scope	Fs	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_l	p_impl_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_impl_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_impl_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_rdyn_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rdyn_fwd	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rdyn_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rdyn_temp	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rdyn_under	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rpit_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rpit_fwd	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rpit_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rpit_temp	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_rpit_under	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_blk_l	p_slot_stdisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_slot_stdrop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_slot_stlocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_l	p_slot_stnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	c_other_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	c_other_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	c_quiet_dyn_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	c_string_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	c_u32_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_any_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_any_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_any_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_any_letscope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_any_replace	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_any_scope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_any_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_any_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_any_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_arc_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_arc_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_arc_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_arc_letscope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_arc_replace	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_arc_scope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_arc_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_arc_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_arc_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_dyn_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_dyn_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_dyn_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_dyn_letscope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_dyn_replace	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_dyn_scope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_dyn_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_dyn_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_dyn_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_field_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_field_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_field_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_field_letscope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_field_replace	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_field_scope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_field_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_field_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_field_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_gen_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_gen_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_gen_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_gen_letscope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_gen_replace	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_gen_scope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_gen_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_gen_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_gen_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_impl_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_impl_drop	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_impl_letscope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_impl_scope	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_blk_q	p_impl_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_impl_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_impl_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rdyn_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rdyn_fwd	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rdyn_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rdyn_temp	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rdyn_under	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rpit_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rpit_fwd	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rpit_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rpit_temp	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_rpit_under	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_slot_stdisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_slot_stdrop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_slot_stlocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_blk_q	p_slot_stnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_other_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_other_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_other_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_other_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_quiet_dyn_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_quiet_dyn_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_string_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_string_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_u32_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	c_u32_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_assign@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_clear@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_letscope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_replace@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_setnone@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_takedisc@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_any_takelocal@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_assign@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_clear@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_letscope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_replace@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_setnone@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_arc_takedisc	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_arc_takedisc@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_arc_takelocal	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_arc_takelocal@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_dyn_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_assign@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_clear@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_letscope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_replace@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_setnone@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_dyn_takedisc	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_dyn_takedisc@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_dyn_takelocal	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_dyn_takelocal@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_field_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_assign@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_clear@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_letscope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_replace@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_setnone@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_takedisc@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_field_takelocal@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_assign@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_clear@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_letscope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_replace@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_setnone@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_gen_takedisc	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_gen_takedisc@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_gen_takelocal	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_gen_takelocal@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_impl_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_clear@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_letscope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_setnone@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_impl_takedisc	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_impl_takedisc@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_impl_takelocal	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_impl_takelocal@chained	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_l	p_named_assign	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_named_assign@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_dep_l	p_named_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_clear@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_dep_l	p_named_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_letscope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_replace@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_scope@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_dep_l	p_named_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_setnone@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_dep_l	p_named_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_takedisc@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_named_takelocal@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rdyn_drop	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rdyn_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rdyn_fwd	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rdyn_fwd@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rdyn_scope	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rdyn_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rdyn_temp	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rdyn_temp@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rdyn_under	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rdyn_under@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rnamed_drop	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rnamed_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rnamed_fwd	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rnamed_fwd@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rnamed_scope	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rnamed_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rnamed_temp	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rnamed_temp@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rnamed_under	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rnamed_under@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rpit_drop	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rpit_drop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rpit_fwd	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rpit_fwd@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rpit_scope	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rpit_scope@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rpit_temp	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rpit_temp@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_rpit_under	Fs	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_l	p_rpit_under@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stdisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stdisc@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stdrop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stdrop@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stlocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stlocal@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_l	p_slot_stnone@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_other_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_other_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_other_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_other_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_quiet_dyn_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_quiet_dyn_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_string_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_string_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_u32_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	c_u32_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_assign@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_clear@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_letscope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_replace@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_setnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_takedisc@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_any_takelocal@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_assign@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_clear@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_letscope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_replace@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_setnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_arc_takedisc	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_arc_takedisc@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_arc_takelocal	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_arc_takelocal@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_dyn_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_assign@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_clear@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_letscope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_replace@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_setnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_dyn_takedisc	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_dyn_takedisc@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_dyn_takelocal	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_dyn_takelocal@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_field_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_assign@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_clear@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_letscope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_replace@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_setnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_takedisc@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_field_takelocal@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_assign@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_clear@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_letscope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_replace@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_setnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_gen_takedisc	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_gen_takedisc@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_gen_takelocal	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_gen_takelocal@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_impl_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_clear@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_letscope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_setnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_impl_takedisc	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_impl_takedisc@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_impl_takelocal	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_impl_takelocal@chained	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_dep_q	p_named_assign	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_named_assign@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_clear@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_letscope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_replace@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_setnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_takedisc@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_named_takelocal@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rdyn_drop	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rdyn_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rdyn_fwd	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rdyn_fwd@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rdyn_scope	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rdyn_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rdyn_temp	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rdyn_temp@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rdyn_under	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rdyn_under@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rnamed_drop	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rnamed_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rnamed_fwd	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rnamed_fwd@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rnamed_scope	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rnamed_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rnamed_temp	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rnamed_temp@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rnamed_under	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rnamed_under@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rpit_drop	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rpit_drop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rpit_fwd	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rpit_fwd@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rpit_scope	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rpit_scope@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rpit_temp	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rpit_temp@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_rpit_under	none	[]	[]	[]	U0F0	U0F0	U0F0	[]	U0F0
+dg_dep_q	p_rpit_under@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stdisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stdisc@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stdrop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stdrop@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stlocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stlocal@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_dep_q	p_slot_stnone@chained	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_fdg	p_forget_dyn	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_fdg	p_forget_named	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_fdg	p_pass_dyn	Fs	-	U	E+U	U0F0	U1F0	U1F1	E+U	U1F1
+dg_fdg	p_scope_dyn	Fs	-	U	E+U	U0F0	U1F0	U1F1	E+U	U1F1
+dg_fdg	p_scope_named	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg	p_store_dyn	none	-	U	U	U0F0	U1F0	U1F0	U	U1F0
+dg_fdg	p_store_named	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg	q_dyn	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg	q_gen	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg	q_impl	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg	t_dyn_a	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_fdg	t_dyn_b	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_fdg	t_scope_a	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_fdg	t_scope_b	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_fdg2	s_box_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg2	s_box_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg2	s_let_box	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg2	s_push_box	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg2	s_push_plain	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg2	s_push_some	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_fdg2	s_ret_box	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_leaf	p_dropdynother_q	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_leaf	p_dropstring_q	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_leaf	p_dropu32_q	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	c_other_drop	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_mod2_l	c_other_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	c_quiet_dyn_drop	none	U	U	E+U	U1F0	U1F0	U1F1	E+U	U1F1
+dg_mod2_l	c_string_drop	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_mod2_l	c_u32_drop	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_mod2_l	p_any_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_any_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_any_drop	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_mod2_l	p_any_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_any_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_any_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_any_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_any_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_any_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_arc_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_arc_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_arc_drop	Fs	U	U	E+U	U1F0	U1F0	U1F1	E+U	U1F1
+dg_mod2_l	p_arc_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_arc_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod2_l	p_arc_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_arc_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_arc_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_arc_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_dyn_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_dyn_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_dyn_drop	Fs	U	U	E+U	U1F0	U1F0	U1F1	E+U	U1F1
+dg_mod2_l	p_dyn_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_dyn_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod2_l	p_dyn_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_dyn_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_dyn_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_dyn_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_field_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_field_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_field_drop	Fs	U	U	E+U	U1F0	U1F0	U1F1	E+U	U1F1
+dg_mod2_l	p_field_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_field_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod2_l	p_field_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_field_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_field_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_field_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_gen_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_gen_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_gen_drop	Fs	U	U	E+U	U1F0	U1F0	U1F1	E+U	U1F1
+dg_mod2_l	p_gen_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_gen_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod2_l	p_gen_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_gen_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_gen_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_gen_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_impl_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_impl_drop	Fs	U	U	E+U	U1F0	U1F0	U1F1	E+U	U1F1
+dg_mod2_l	p_impl_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_impl_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod2_l	p_impl_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_impl_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_impl_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_named_assign	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_named_clear	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_named_drop	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1	E+U	U1F1
+dg_mod2_l	p_named_letscope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_named_replace	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_named_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_named_setnone	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_named_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_named_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_rdyn_drop	Fs	U	E+U	E+U	U1F0	U1F1	U1F1	E+U	U1F1
+dg_mod2_l	p_rdyn_fwd	none	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rdyn_scope	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rdyn_temp	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rdyn_under	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rnamed_drop	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1	E+U	U1F1
+dg_mod2_l	p_rnamed_fwd	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_rnamed_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rnamed_temp	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rnamed_under	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rpit_drop	Fs	U	E+U	E+U	U1F0	U1F1	U1F1	E+U	U1F1
+dg_mod2_l	p_rpit_fwd	none	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rpit_scope	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rpit_temp	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_rpit_under	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod2_l	p_slot_stdisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_slot_stdrop	Fs	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_mod2_l	p_slot_stlocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod2_l	p_slot_stnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	c_other_drop	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	c_other_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	c_quiet_dyn_drop	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	c_string_drop	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	c_u32_drop	none	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_any_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_any_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_any_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_any_letscope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_any_replace	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_any_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_any_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_any_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_any_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_arc_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_arc_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_arc_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_arc_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_arc_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_l	p_arc_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_arc_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_arc_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_arc_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_dyn_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_dyn_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_dyn_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_dyn_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_dyn_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_l	p_dyn_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_dyn_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_dyn_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_dyn_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_field_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_field_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_field_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_field_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_field_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_l	p_field_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_field_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_field_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_field_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_gen_assign	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_gen_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_gen_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_gen_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_gen_replace	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_l	p_gen_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_gen_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_gen_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_gen_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_impl_clear	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_impl_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_impl_letscope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_impl_scope	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+dg_mod_l	p_impl_setnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_impl_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_impl_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_named_assign	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_named_clear	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_named_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_named_letscope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_named_replace	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_named_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_named_setnone	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_named_takedisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_named_takelocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_rdyn_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rdyn_fwd	none	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rdyn_scope	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rdyn_temp	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rdyn_under	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rnamed_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rnamed_fwd	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_rnamed_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rnamed_temp	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rnamed_under	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rpit_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rpit_fwd	none	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rpit_scope	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rpit_temp	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_rpit_under	Fs	-	E	E	U0F0	U0F1	U0F1	E	U0F1
+dg_mod_l	p_slot_stdisc	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_slot_stdrop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_mod_l	p_slot_stlocal	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_l	p_slot_stnone	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	c_other_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	c_other_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	c_quiet_dyn_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	c_string_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	c_u32_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_any_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_replace	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_q	p_arc_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_arc_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_replace	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_q	p_dyn_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_dyn_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_replace	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_q	p_field_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_field_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_replace	none	-	-	U	U0F0	U0F0	U1F0	U	U1F0
+dg_mod_q	p_gen_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_gen_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_impl_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_impl_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_impl_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_impl_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_impl_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_impl_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_impl_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_assign	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_clear	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_letscope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_replace	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_setnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_takedisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_named_takelocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rdyn_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rdyn_fwd	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rdyn_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rdyn_temp	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rdyn_under	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rnamed_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rnamed_fwd	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rnamed_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rnamed_temp	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rnamed_under	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rpit_drop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rpit_fwd	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rpit_scope	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rpit_temp	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_rpit_under	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_slot_stdisc	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_slot_stdrop	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_slot_stlocal	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_mod_q	p_slot_stnone	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_two	c_two_u32_drop	none	U	U	U	U1F0	U1F0	U1F0	U	U1F0
+dg_two	p_two_dyn_drop	Fs	U	U	E+U	U1F0	U1F0	U1F1	E+U	U1F1
+dg_two	p_two_named_drop	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1	E+U	U1F1
+dg_two	p_two_named_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_dep_l	w_any_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_any_scope@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_dep_l	w_dyn_fwd	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_dyn_fwd@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_dyn_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_dyn_scope@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_dep_l	w_gen_drop	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_gen_drop@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_dep_l	w_gen_fwd	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_gen_fwd@chained	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_gen_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_gen_scope@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_dep_l	w_impl_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_impl_scope@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_dep_l	w_ugen_scope	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+dg_wit_dep_l	w_ugen_scope@chained	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_any_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_dyn_fwd	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_dyn_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_gen_drop	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_gen_fwd	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_gen_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_impl_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
+dg_wit_mod_l	w_ugen_scope	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
 e1	e1_e	Fs	U	E+U	E+U	U1F0	U1F1	U1F1		
 e10	e10_e	none	U	U	U	U1F0	U1F0	U1F0		
 e11	e11_e	none	U	U	U	U1F0	U1F0	U1F0		
@@ -1964,10 +1964,10 @@ r2178fx	r2178_userename_e	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2178fx	r2178_vac_q	none	-	-	-	U0F0	U0F0	U0F0	-	U0F0
 r2187ctl	r2187c_dropany_ctl	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
 r2187ctl	r2187c_dropdyn_ctl	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
-r2187ctl	r2187c_dropdynscope_ctl	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2187ctl	r2187c_dropdynscope_ctl	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2187ctl	r2187c_dropgen_ctl	Fs	E	E	E	U0F1	U0F1	U0F1	E	U0F1
-r2187ctl	r2187c_dropgenscope_ctl	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
-r2187ctl	r2187c_dropimplscope_ctl	Fs	-	-	-	U0F0	U0F0	U0F0	-	U0F0
+r2187ctl	r2187c_dropgenscope_ctl	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
+r2187ctl	r2187c_dropimplscope_ctl	Fs	-	-	E	U0F0	U0F0	U0F1	E	U0F1
 r2187fx	r2187_deferdrop_e	Fs	-	-	U	U0F0	U0F0	U1F0	U	U1F0
 r2187fx	r2187_deferhost_ctl	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1	E+U	U1F1
 r2187fx	r2187_deferpass_ctl	Fs	E+U	E+U	E+U	U1F1	U1F1	U1F1	E+U	U1F1

@@ -429,6 +429,11 @@ pub(crate) struct FnInfo {
     /// (`cache_schema` rev258).
     #[serde(rename = "or", default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) opaque_releases: Vec<String>,
+    /// SOUNDNESS R2193 (drop-glue S0) — the subset of `opaque_releases` whose parameter the body never moves, stores or passes on
+    /// (`lang::param_never_consumed`): the destructor provably runs in THIS frame, so `scan.rs` may EDGE it to the visible
+    /// module-level implementors' `drop`. The rest are hedged only. Cached (`cache_schema` rev259).
+    #[serde(rename = "ou", default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) opaque_unconsumed: Vec<String>,
     /// SOUNDNESS R2190 — `lang::r2190_opaque_drives`: the driven std traits (`Iterator`, `Future`, `Stream`) this fn returns
     /// behind `impl`/`dyn` while building a local implementor. `scan.rs` hands the member to every caller. Cached (rev258).
     #[serde(rename = "od", default, skip_serializing_if = "Vec::is_empty")]

@@ -5433,6 +5433,46 @@ pub(crate) fn fninfo(
     }
     opaque_releases.sort();
     opaque_releases.dedup();
+    // SOUNDNESS R2193 (drop-glue S0) — the subset of those bound sets whose parameter this body provably RELEASES: never moved,
+    // stored or passed on, only borrowed or handed to `drop` (`param_never_consumed`, the named route's own test). `scan.rs`
+    // (`opaque_param_released_here`: also a top-level `let _g = g;`) EDGES these to the visible module-level implementors'
+    // destructors; a set whose parameter may go elsewhere (`REG.push(g)`,
+    // `forget(g)`, `callee(g)`) keeps only the hedge, so no destructor is charged to a frame that does not run it.
+    let opaque_unconsumed: Vec<String> = {
+        let mut gone = escapes.names.clone();
+        for input in &sig.inputs {
+            let syn::FnArg::Typed(pt) = input else { continue };
+            let Some(name) = crate::lang::single_pat_ident(&pt.pat) else { continue };
+            if !crate::lang::opaque_param_released_here(&name, block) {
+                gone.insert(name);
+            }
+        }
+        let mut v = crate::lang::r2187_opaque_param_releases(sig, impl_generics, &gone);
+        for input in &sig.inputs {
+            let syn::FnArg::Typed(pt) = input else { continue };
+            let Some(name) = crate::lang::single_pat_ident(&pt.pat) else { continue };
+            if gone.contains(&name) || crate::lang::type_borrows(&pt.ty) {
+                continue;
+            }
+            let Some((t, false)) = crate::lang::type_path_b(&pt.ty, uses) else { continue };
+            let leaf = t.rsplit("::").next().unwrap_or(&t).to_string();
+            if let Some(fs) = c.trait_fields.get(&leaf) {
+                for (fname, ls) in fs {
+                    let borrowed = c.assign_drop.field_borrows.and_then(|fb| fb.get(&leaf)).and_then(|m| m.get(fname)).is_some_and(|b| b.leaf == Some(true) || b.elem == Some(true));
+                    if borrowed {
+                        continue;
+                    }
+                    let mut s: Vec<String> = ls.clone();
+                    s.sort();
+                    s.dedup();
+                    v.push(s.join("+"));
+                }
+            }
+        }
+        v.sort();
+        v.dedup();
+        v
+    };
     let opaque_drives = crate::lang::r2190_opaque_drives(&sig.output, block, &c.escaping_ctors, c.trait_impls);
     let alias_prev = c.bind_block_aliases(&block.stmts); // R1143 — the body's own `type` aliases
     c.walk_stmts(&block.stmts);
@@ -5538,6 +5578,7 @@ pub(crate) fn fninfo(
         unread_hints,
         ret_drops: c.ret_drops.into_iter().collect(),
         opaque_releases,
+        opaque_unconsumed,
         opaque_drives,
         sc_notes: crate::sidecar::take_notes_from(sc_mark),
     }

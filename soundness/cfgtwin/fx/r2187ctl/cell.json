@@ -3,7 +3,7 @@
  "deps": [],
  "id": "r2187ctl",
  "lib": false,
- "note": "R2187 control (Fable's fxdropctl): the same release sites, the effectful `Drop` written at MODULE level. Must keep reading E (charged today through the `drop` leaf). `r2187c_dropdynscope_ctl` / `r2187c_dropgenscope_ctl` / `r2187c_dropimplscope_ctl` are the SCOPE-END twins, ABSENT on 0.44.3 and main with a module-level `Drop` too: not decline-local, a separate pre-existing silence (reported, no `req`).",
+ "note": "R2187 control (Fable's fxdropctl): the same release sites, the effectful `Drop` written at MODULE level. Must keep reading E (charged today through the `drop` leaf). `r2187c_dropdynscope_ctl` / `r2187c_dropgenscope_ctl` / `r2187c_dropimplscope_ctl` are the SCOPE-END twins, ABSENT on 0.44.3 and 975d7f36 with a module-level `Drop` too: SOUNDNESS R2193, closed by drop-glue S0 (`req` E: the opaque parameter is released in its frame and edged to `Loud2187c::drop`).",
  "probes": [
   {
    "kind": "e",
@@ -26,20 +26,20 @@
   {
    "kind": "e",
    "name": "r2187c_dropdynscope_ctl",
-   "req": "",
-   "req_typed": ""
+   "req": "E",
+   "req_typed": "E"
   },
   {
    "kind": "e",
    "name": "r2187c_dropgenscope_ctl",
-   "req": "",
-   "req_typed": ""
+   "req": "E",
+   "req_typed": "E"
   },
   {
    "kind": "e",
    "name": "r2187c_dropimplscope_ctl",
-   "req": "",
-   "req_typed": ""
+   "req": "E",
+   "req_typed": "E"
   }
  ]
 }
