@@ -212,9 +212,11 @@ fn every_trait_vars_writer_is_in_a_region_that_clears_the_r571_denylist() {
     // 12 since SOUNDNESS R1657 stage 1b F4: `visit_item_impl` RESTORES the enclosing scope's `trait_vars["self"]` after a
     // nested impl's methods are walked with `self` bound to the nested impl's own type; the same function restores the
     // outer `mono_recv_traits` wholesale (`outer_m`), so the pair is put back together exactly as R1140's site does.
+    // 13 since SOUNDNESS R2194: `visit_local`'s `Err`-payload binder (`let Err(e) = r else ..`, `let e = r.unwrap_err()`) writes the payload's
+    // dispatch leaves AFTER the statement's own binders, inside `visit_local`, the region that clears the denylist for every name it binds.
     let writers = src.matches("self.trait_vars.insert(").count();
-    assert_eq!(writers, 12,
-               "a `trait_vars` writer was ADDED or REMOVED ({writers} found, 12 expected). Each one \
+    assert_eq!(writers, 13,
+               "a `trait_vars` writer was ADDED or REMOVED ({writers} found, 13 expected). Each one \
                 binds a NAME to a dispatch meaning, and if that meaning is ERASED while a stale R571 \
                 `mono_recv_traits` entry survives for the same name, the CHA is subtracted and a real \
                 dispatch is lost with nothing disclosed. Confirm the new site is inside \

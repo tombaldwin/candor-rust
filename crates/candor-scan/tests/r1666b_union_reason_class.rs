@@ -49,11 +49,14 @@ fn why(v: &serde_json::Value, f: &str) -> Vec<String> {
     row(v, f).and_then(|r| r["unknownWhy"].as_array()).map(|a| a.iter().filter_map(|e| e.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
+// R2194: the scrutinee is a FIELD (`h.r`), which names no declaration, so the closure parameter stays untyped and the R1666 floor is reached.
+// (Over a declared `r: Result<u8, E>` parameter the parameter is typed `E` and the floor is not reached.)
 const SRC: &str = "pub struct E { pub cb: Box<dyn Fn()> }\n\
 impl E { pub fn fire_zq(&self) { (self.cb)(); } }\n\
-pub trait Tr { fn m_zq(&self, r: Result<u8, E>) -> Result<u8, E> { r.map_err(|e| { e.fire_zq(); e }) } }\n\
+pub struct H { pub r: Result<u8, E> }\n\
+pub trait Tr { fn m_zq(&self, h: H) -> Result<u8, E> { h.r.map_err(|e| { e.fire_zq(); e }) } }\n\
 pub struct X { pub cb: Box<dyn Fn()> }\n\
-impl Tr for X { fn m_zq(&self, r: Result<u8, E>) -> Result<u8, E> { (self.cb)(); r } }\n";
+impl Tr for X { fn m_zq(&self, h: H) -> Result<u8, E> { (self.cb)(); h.r } }\n";
 
 fn union_why(v: &serde_json::Value) -> Vec<String> {
     v["functions"].as_array().unwrap().iter().find(|r| r["fn"].as_str() == Some("Tr::m_zq") && r["interfaceUnion"].as_bool() == Some(true))

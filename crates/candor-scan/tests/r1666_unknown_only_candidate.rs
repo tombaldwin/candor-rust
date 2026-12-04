@@ -1,6 +1,6 @@
 //! SOUNDNESS R1666 — THE R1095 UNTYPED-RECEIVER FLOOR MUST COUNT A CANDIDATE WHOSE ONLY EFFECT IS `Unknown`.
 //!
-//! `r.map_err(|e| { e.fire_zq(); e })`: the closure parameter is typed by no route, and the only crate method of that name,
+//! `h.r.map_err(|e| { e.fire_zq(); e })` (a FIELD scrutinee): the closure parameter is typed by no route, and the only crate method of that name,
 //! `E::fire_zq`, calls a stored callback, so its report is `Unknown` and nothing else. The floor excluded such a candidate (the
 //! std-trait names dominated its first measurement), so the caller read ABSENT. EXECUTED (lane scratch `rustagent-floors/fx/f66`,
 //! the binary writes the marker through the stored callback): `caller_zq` was ABSENT on published 0.41.3 and on 791649c,
@@ -57,9 +57,10 @@ fn why(v: &serde_json::Value, f: &str) -> Vec<String> {
 const SRC: &str = "pub struct E { pub cb: Box<dyn Fn()> }\n\
 impl E { pub fn fire_zq(&self) { (self.cb)(); } pub fn calm_zq(&self) { let _ = 1 + 1; } pub fn clone_w_zq(&self) { (self.cb)(); } pub fn len(&self) { (self.cb)(); } }\n\
 pub fn mk() -> E { E { cb: Box::new(|| { std::fs::write(std::env::temp_dir().join(\"r1666\"), b\"x\").unwrap(); }) } }\n\
-pub fn caller_zq(r: Result<u8, E>) -> Result<u8, E> { r.map_err(|e| { e.fire_zq(); e }) }\n\
-pub fn pure_twin_zq(r: Result<u8, E>) -> Result<u8, E> { r.map_err(|e| { e.calm_zq(); e }) }\n\
-pub fn std_named_zq(r: Result<u8, E>) -> Result<u8, E> { r.map_err(|e| { e.len(); e }) }\n";
+pub struct H { pub r: Result<u8, E> }\n\
+pub fn caller_zq(h: H) -> Result<u8, E> { h.r.map_err(|e| { e.fire_zq(); e }) }\n\
+pub fn pure_twin_zq(h: H) -> Result<u8, E> { h.r.map_err(|e| { e.calm_zq(); e }) }\n\
+pub fn std_named_zq(h: H) -> Result<u8, E> { h.r.map_err(|e| { e.len(); e }) }\n";
 
 #[test]
 fn r1666_an_unknown_only_candidate_counts_for_a_name_std_lacks() {
@@ -78,5 +79,37 @@ fn r1666_an_unknown_only_candidate_counts_for_a_name_std_lacks() {
     assert!(row(&off, "caller_zq").is_none(), "CANDOR_R1666_OFF restores the ABSENT row {off:#}");
     let (refused, _) = scan(&d, Some("deny Unknown caller_zq\n"), true);
     assert_eq!(refused, 2);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// R2194 twin: the SAME three bodies over a DECLARED `r: Result<u8, E>` parameter. The closure parameter is now typed `E` from the
+// declaration, so the untyped-receiver floor is not reached at all (no R1666 route, hence no `CANDOR_R1666_OFF` dependence).
+const TYPED: &str = "pub struct E { pub cb: Box<dyn Fn()> }\n\
+impl E { pub fn fire_zq(&self) { (self.cb)(); } pub fn calm_zq(&self) { let _ = 1 + 1; } pub fn len(&self) { (self.cb)(); } }\n\
+pub fn caller_zq(r: Result<u8, E>) -> Result<u8, E> { r.map_err(|e| { e.fire_zq(); e }) }\n\
+pub fn pure_twin_zq(r: Result<u8, E>) -> Result<u8, E> { r.map_err(|e| { e.calm_zq(); e }) }\n\
+pub fn std_named_zq(r: Result<u8, E>) -> Result<u8, E> { r.map_err(|e| { e.len(); e }) }\n";
+
+#[test]
+fn r2194_a_declared_result_types_the_map_err_closure_parameter() {
+    let d = fixture("typed", TYPED);
+    for off in [false, true] {
+        let (_, rep) = scan(&d, None, off);
+        // `e: E`, so `e.fire_zq()` is the edge to `E::fire_zq` (a stored callback: `Unknown`), disclosed through that callee and NOT
+        // through an untyped receiver.
+        assert_eq!(inferred(&rep, "caller_zq"), ["Unknown"], "{rep:#}");
+        assert!(!why(&rep, "caller_zq").iter().any(|w| w.contains("untyped receiver")), "{rep:#}");
+        assert!(row(&rep, "caller_zq").is_some_and(|r| r["calls"].as_array().is_some_and(|c| c.iter().any(|x| x.as_str() == Some("E::fire_zq")))), "{rep:#}");
+        // a pure candidate discloses nothing
+        assert!(row(&rep, "pure_twin_zq").is_none(), "{rep:#}");
+        // `e` IS an `E`, so `e.len()` is `E::len` (the crate's method, a stored callback), never std's `len`: `Unknown` through that edge is
+        // correct. The untyped route's std-name decline exists because an UNTYPED receiver might be a std value; a typed one cannot be.
+        assert_eq!(inferred(&rep, "std_named_zq"), ["Unknown"], "{rep:#}");
+        assert!(row(&rep, "std_named_zq").is_some_and(|r| r["calls"].as_array().is_some_and(|c| c.iter().any(|x| x.as_str() == Some("E::len")))), "{rep:#}");
+    }
+    let (rc, _) = scan(&d, Some("deny Unknown caller_zq\n"), false);
+    assert_eq!(rc, 1);
+    let (rc_pure, _) = scan(&d, Some("deny Unknown pure_twin_zq\n"), false);
+    assert_eq!(rc_pure, 0);
     let _ = std::fs::remove_dir_all(&d);
 }
