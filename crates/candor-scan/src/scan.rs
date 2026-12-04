@@ -11039,6 +11039,21 @@ pub(crate) fn scan_one(dir: &str, opts: ScanOpts, run: &crate::gate::RunToken)
             }
         }
     }
+    apply_opaque_param_drops(
+        &fns,
+        &by_tail2,
+        &OpaqueDropUniverse {
+            drop_types: &merged.drop_types,
+            owned_drops: &owned_drops,
+            t2p_open_drop: &t2p_open_drop,
+            type_to_traits: &type_to_traits,
+            trait_quals: &merged.trait_quals,
+            blanket_methods: &merged.blanket_methods,
+        },
+        &mut calls,
+        &mut direct,
+        &mut unknown_why,
+    ); // R2193 — drop-glue S0
     apply_ret_drops(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why);
     apply_ret_drives(&fns, &by_tail2, &mut calls, &mut direct, &mut unknown_why); // R2190
     let mut inferred = propagate(&direct, &calls, &all);
@@ -15657,6 +15672,132 @@ fn apply_ret_drives(
     for (c, w) in hedge {
         direct.entry(c.clone()).or_default().insert("Unknown");
         unknown_why.entry(c).or_default().insert(w);
+    }
+}
+
+/// SOUNDNESS R2193 — what `apply_opaque_param_drops` reads: the crate's MODULE-LEVEL drop-relevant types and the traits they
+/// implement, and the two facts that make a leaf-keyed trait index unsafe to edge through (a twin trait leaf, a blanket impl).
+struct OpaqueDropUniverse<'a> {
+    drop_types: &'a HashSet<String>,
+    owned_drops: &'a HashMap<String, BTreeSet<String>>,
+    t2p_open_drop: &'a HashSet<String>,
+    type_to_traits: &'a HashMap<String, Vec<String>>,
+    trait_quals: &'a HashMap<String, BTreeSet<String>>,
+    blanket_methods: &'a HashMap<String, String>,
+}
+
+/// SOUNDNESS R2193 (drop-glue design S0) — A BY-VALUE PARAMETER OF AN OPAQUE TYPE WHOSE BOUND IS A LOCAL TRAIT RUNS THE
+/// DESTRUCTOR OF WHICHEVER VISIBLE MODULE-LEVEL TYPE IT HOLDS, and no release route could name one: every route keys on a type
+/// leaf, and `dyn Tr` / `impl Tr` / `T: Tr` has none. `fn p(g: Box<dyn Tr>) { let _g = g; }` over a module-level `G: Tr` with an
+/// effectful `Drop` ran the write and read ABSENT on 0.44.3 and on main (EXECUTED, cfgtwin `r2187ctl` scope cells, `dg_mod_l`).
+///
+/// The value's type is bounded CHA over the bound, the discipline SPEC §4 already applies to a METHOD called through the same
+/// bound (`q_gen<T: Tr>(g: &T) { g.tag() }` is charged `G::tag` on both arms): the universe is the module-level drop-relevant
+/// types implementing every LOCAL trait of the bound (and `Drop` itself, when the bound names it: only types with their own
+/// `impl Drop`). A bound with no local trait — unbounded `T`, `dyn Any`, `T: Send + 'static`, `W: Write` — is std's abstraction,
+/// R1126's documented MAY (Fable's ruling, R2201): nothing here.
+///
+/// RESOLUTION where it is safe: an EDGE to each implementor's `drop` unit when the parameter is provably released in this frame
+/// (`FnInfo::opaque_unconsumed`), every trait in the bound has ONE local declaration, no blanket impl widens it, the universe has
+/// at most 12 types and each destructor is a unique unit. HEDGE otherwise, `dispatch:Drop.drop` (R2187's own reason, the same
+/// site): a twin trait leaf (`a::Tw` / `b::Tw` share the index entry, so the implementor may belong to the other trait), a
+/// parameter that may be stored or passed on (`REG.push(g)`: a destructor that does not run here must not be charged here), a
+/// wider or ambiguous universe, or a type a proc macro may give a `Drop`.
+fn apply_opaque_param_drops(
+    fns: &[FnInfo],
+    by_tail2: &HashMap<String, Vec<String>>,
+    u: &OpaqueDropUniverse<'_>,
+    calls: &mut HashMap<String, BTreeSet<String>>,
+    direct: &mut HashMap<String, BTreeSet<&'static str>>,
+    unknown_why: &mut HashMap<String, BTreeSet<String>>,
+) {
+    if u.drop_types.is_empty() && u.t2p_open_drop.is_empty() {
+        return;
+    }
+    // The module-level drop-relevant types: own `Drop`, a field that owns one (R49), or a proc-macro-open type.
+    let mut types: BTreeSet<&str> = u.drop_types.iter().map(|s| s.as_str()).collect();
+    types.extend(u.owned_drops.keys().map(|s| s.as_str()));
+    types.extend(u.t2p_open_drop.iter().map(|s| s.as_str()));
+    let markers = crate::lang::R2187_MARKER_BOUNDS;
+    let mut add: Vec<(String, String)> = Vec::new();
+    let mut hedge: Vec<String> = Vec::new();
+    for f in fns {
+        for set in &f.opaque_releases {
+            let need: Vec<&str> = set.split('+').filter(|b| !b.is_empty() && (*b == "Drop" || !markers.contains(b))).collect();
+            let local: Vec<&str> = need.iter().copied().filter(|b| *b != "Drop" && u.trait_quals.contains_key(*b)).collect();
+            let wants_drop = need.contains(&"Drop");
+            if local.is_empty() && !wants_drop {
+                continue; // std's abstraction (R1126 MAY)
+            }
+            let universe: Vec<&str> = types
+                .iter()
+                .copied()
+                .filter(|t| {
+                    let tr = u.type_to_traits.get(*t);
+                    local.iter().all(|b| tr.is_some_and(|v| v.iter().any(|x| x == b)))
+                        && (!wants_drop || u.drop_types.contains(*t))
+                })
+                .collect();
+            if universe.is_empty() {
+                continue; // no visible type can be the value: a dependency implementor is S4's (DESIGN §5)
+            }
+            let twin = local.iter().any(|b| u.trait_quals.get(*b).is_some_and(|q| q.len() >= 2));
+            let blanket = local.iter().any(|b| u.blanket_methods.contains_key(&crate::model::blanket_trait_key(b)));
+            let released = f.opaque_unconsumed.iter().any(|s| s == set);
+            let mut targets: BTreeSet<String> = BTreeSet::new();
+            let mut ok = released && !twin && !blanket && universe.len() <= 12;
+            for t in &universe {
+                if !ok {
+                    break;
+                }
+                if u.t2p_open_drop.contains(*t) && !u.drop_types.contains(*t) {
+                    ok = false;
+                    break;
+                }
+                let mut leaves: Vec<&str> = Vec::new();
+                if u.drop_types.contains(*t) {
+                    leaves.push(t);
+                }
+                if let Some(o) = u.owned_drops.get(*t) {
+                    leaves.extend(o.iter().map(|s| s.as_str()));
+                }
+                for l in leaves {
+                    match by_tail2.get(&format!("{l}::drop")) {
+                        Some(v) if v.len() == 1 => {
+                            if v[0] != f.qual {
+                                targets.insert(v[0].clone());
+                            }
+                        }
+                        _ => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            if crate::lang::reach_debug() {
+                eprintln!(
+                    "R2193OPAQUE\t{}\t{set}\t{}\t{}",
+                    f.qual,
+                    if ok { "edge" } else { "hedge" },
+                    universe.join(",")
+                ); // §E1 REACH COUNTER, on the ADDED branch only
+            }
+            if ok {
+                for t in targets {
+                    add.push((f.qual.clone(), t));
+                }
+            } else {
+                hedge.push(f.qual.clone());
+            }
+        }
+    }
+    for (c, t) in add {
+        calls.entry(c).or_default().insert(t);
+    }
+    for c in hedge {
+        direct.entry(c.clone()).or_default().insert("Unknown");
+        unknown_why.entry(c).or_default().insert("dispatch:Drop.drop".to_string());
     }
 }
 

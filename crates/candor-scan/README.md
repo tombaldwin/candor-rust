@@ -45,8 +45,12 @@ under-report, never a wrong label — which also means a miss is not marked: see
 - **Misses (silently):** effects reached only through external-trait (`dyn`) dispatch or an
   uninferrable receiver, **`Deref`-coercion receivers** (`self.agent.run()` where the field is a wrapper that derefs
   to the type owning `run`), **generic-parameter fields** (`struct B<S>(S)` — `self.0.method()` can't be
-  typed without instantiating `S`), overloaded operators / `?` / `.await` desugars, RAII drops (an
-  effectful `Drop::drop` has no call expression — it runs at scope end), a custom `Iterator::next`
+  typed without instantiating `S`), overloaded operators / `?` / `.await` desugars, a destructor the scan cannot name
+  the type of at the point the value dies (SOUNDNESS R2198: a `dyn`/`impl`/generic value released by an assignment,
+  `Option::take` (a NAMED type too), `*s = None`, a container `clear`, a value taken out of a `static`, or a
+  dependency's opaque return;
+  scope-end drops of NAMED local types, and of by-value `dyn`/`impl`/generic parameters bounded by a local trait, are
+  charged), a custom `Iterator::next`
   reached only via a `for`-loop desugar, and cross-crate propagation by stable identity. These need
   semantic resolution the scanner does not have; the family's oracle (a rustc-integrated lint in the
   [candor-rust](https://github.com/tombaldwin/candor-rust) repo, an instrument rather than a user route)
@@ -54,8 +58,12 @@ under-report, never a wrong label — which also means a miss is not marked: see
   `op_add`/`index`/`deref`/`try_from`/`await_poll`/`drop`/`iterator`/`eq`/`add_assign`).
   Named explicitly because neither looks like a call: an operator on a GENERIC type parameter
   (`fn f<T: PartialEq>(a: T, b: T) { a == b }` runs `T`'s `eq`, which may be effectful) and the implicit
-  `Drop` of a value of a generic type `T` (`fn eat<T>(_t: T) {}`) are SILENT in that generic body — the
-  scan cannot name `T`'s impl (SPEC §4's external-abstraction dispatch, SOUNDNESS R1126). A caller that
+  `Drop` of a value of an unbounded or std-bounded generic type `T` (`fn eat<T>(_t: T) {}`, `T: Send + 'static`,
+  `W: Write`, `Box<dyn Any>`) are SILENT in that generic body — the scan cannot name `T`'s impl (SPEC §4's
+  external-abstraction dispatch, SOUNDNESS R1126). A `T`, `impl` or `dyn` bounded by a LOCAL trait is not in that set:
+  its release is charged with the destructors of the crate's module-level types that implement the bound, or reads
+  `Unknown` (`dispatch:Drop.drop`) where that set is unsafe to name (SOUNDNESS R2193, R2201); a DEPENDENCY's type
+  that implements the local trait is not in the set and its destructor stays silent there. A caller that
   passes a concrete value by value to an otherwise-unnamed generic parameter is charged instead.
   When that generic body is in a CHAINED dependency, its report cannot say it runs the caller's impl, so a caller
   that hands a CHAINED dependency a value of a local type whose hand-written std-trait impl (`PartialEq`, `Hash`,

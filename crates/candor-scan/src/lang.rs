@@ -11660,7 +11660,39 @@ pub(crate) fn closure_param_releases(c: &syn::ExprClosure, uses: &HashMap<String
     out
 }
 
-fn param_never_consumed(name: &str, block: &syn::Block) -> bool {
+/// SOUNDNESS R2193 (drop-glue S0) — `param_never_consumed`, plus a TOP-LEVEL `let x = name;` / `let _ = name;` in the fn's own
+/// block: the value moves into a local (or stays put) and dies at the same scope end, so the destructor still runs in this
+/// frame, provided `x` is itself never consumed. Only the body's own statements count: a `let` inside a closure or a nested
+/// block is visited as a mention, which is a consumption (the closure may be stored). A same-name rebinding, a typed or
+/// destructuring pattern, and `let .. else` are all left to the base test, which reads them as consumed: the direction that
+/// can cost an edge (the hedge stands instead), never charge a frame that does not run the destructor.
+pub(crate) fn opaque_param_released_here(name: &str, block: &syn::Block) -> bool {
+    let is_name = |x: &syn::Expr| matches!(x, syn::Expr::Path(p) if p.qself.is_none() && p.path.is_ident(name));
+    let mut rest: Vec<syn::Stmt> = Vec::new();
+    let mut renames: Vec<String> = Vec::new();
+    for st in &block.stmts {
+        if let syn::Stmt::Local(l) = st {
+            if l.init.as_ref().is_some_and(|i| i.diverge.is_none() && is_name(&i.expr)) {
+                match &l.pat {
+                    syn::Pat::Ident(pi) if pi.by_ref.is_none() && pi.subpat.is_none() && pi.ident != name => {
+                        renames.push(pi.ident.to_string());
+                        continue;
+                    }
+                    syn::Pat::Wild(_) => continue,
+                    _ => {}
+                }
+            }
+        }
+        rest.push(st.clone());
+    }
+    if rest.len() == block.stmts.len() {
+        return param_never_consumed(name, block);
+    }
+    let b2 = syn::Block { brace_token: block.brace_token, stmts: rest };
+    param_never_consumed(name, &b2) && renames.iter().all(|r| param_never_consumed(r, &b2))
+}
+
+pub(crate) fn param_never_consumed(name: &str, block: &syn::Block) -> bool {
     struct V<'n> {
         name: &'n str,
         ok: bool,
