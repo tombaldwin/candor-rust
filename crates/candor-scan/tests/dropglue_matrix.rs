@@ -169,7 +169,7 @@ fn r2193_an_opaque_parameter_released_in_its_frame_is_charged_with_the_local_imp
     }
     // Pure twin: the edge reaches a pure destructor. A hedge may read Unknown; a concrete effect is a fabrication.
     let q = cell("dg_mod_q");
-    for (p, _) in q.iter() {
+    for p in q.keys() {
         let n = p.rsplit("::").next().unwrap();
         if n.starts_with("p_") || n.starts_with("c_") {
             assert!(!concrete(reading(&q, n)), "dg_mod_q `{n}`: every destructor is pure:\n{q:#?}");
